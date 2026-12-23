@@ -300,3 +300,31 @@ test("the Queue works from the keyboard alone, focus is never lost, and clearing
   await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
 });
+
+test("a page with a song and its Queue does not load the empty Queue or the voice channel picker (#187)", async ({
+  page,
+}) => {
+  await setFakeDiscordUser(owner, [{ id: GUILD, name: "Queue Club", icon: null, owner: true }]);
+  await signInThroughPopup(page, "Quinn");
+  model.current = track("Lemon");
+  model.queue = [track("Idol")];
+  await publish();
+  const scripts: Array<Promise<string>> = [];
+  page.on("response", (res) => {
+    if (res.url().endsWith(".js")) scripts.push(res.text().catch(() => ""));
+  });
+  /** Words that only one component's code has. */
+  const loaded = async (word: string) => (await Promise.all(scripts)).some((text) => text.includes(word));
+  await page.goto(`/guilds/${GUILD}`);
+  await expect(rows(page)).toHaveText(["Idol"]);
+  await page.waitForLoadState("networkidle");
+  // The Queue's own code is among them, so the words can be found.
+  expect(await loaded("queue-title")).toBe(true);
+  expect(await loaded("empty-queue")).toBe(false);
+  expect(await loaded("picker-title")).toBe(false);
+
+  model.queue = [];
+  await publish();
+  await expect(page.getByTestId("empty-queue")).toBeVisible();
+  expect(await loaded("empty-queue")).toBe(true);
+});

@@ -9,12 +9,11 @@ import { Cover } from "@/components/cover";
 import { LikeButton, libraryTrack } from "@/components/like-button";
 import { formatTime } from "@/components/now-playing/progress";
 import { ADDED } from "@/components/now-playing/quick-add";
+import { SkeletonRows } from "@/components/skeleton";
 import { explain, playInGuild, sendCommand } from "@/lib/control";
 import { keysOf } from "@/lib/queue-keys";
-import { useSession } from "@/lib/session";
 import { useTokenHex } from "@/lib/tokens";
-import { type Permission, usePlayer } from "@/lib/use-player";
-import { EmptyQueue } from "./empty-queue";
+import type { PlayerView } from "@/lib/use-player";
 import styles from "./queue-panel.module.css";
 
 /** DESIGN.md §7: `row` 360 ms in from −6px, a reorder glides 320 ms, both on `--ease`. */
@@ -25,6 +24,16 @@ const EXIT = { duration: 0.24, ease: EASE };
 
 // Touch: swipe a row to remove it (the supplied SwipeRow); client-only, like every supplied canvas/gesture.
 const SwipeRow = dynamic(() => import("@/components/vendor/swipe-row/SwipeRow"), { ssr: false });
+
+// A Queue with songs never loads it (#187).
+const EmptyQueue = dynamic(() => import("./empty-queue").then((m) => m.EmptyQueue), {
+  ssr: false,
+  loading: () => (
+    <div role="status" aria-busy="true" aria-label="กำลังโหลดเพลงแนะนำ">
+      <SkeletonRows rows={3} />
+    </div>
+  ),
+});
 
 /**
  * SwipeRow captures the pointer on its surface at pointerdown, which retargets the click away from
@@ -37,21 +46,14 @@ const removeAt = (queue: Track[], index: number) => queue.filter((_, i) => i !==
 /** An acknowledged edit whose state update never arrives (lost event) stops showing the guess. */
 const GUESS_TIMEOUT_MS = 5_000;
 
-interface QueuePanelProps {
-  guildId: string;
-  queue: Track[];
-  revision: number;
-  permission: Permission;
-  /** Index announced by `queue:jump`: that row animates out before the update (spec #39). */
-  jumping: number | null;
-}
-
 /**
  * The upcoming queue (#102): play-now, remove, clear with confirm, and reorder by pointer drag,
  * keyboard (handle + arrow keys, announced) or, on touch, swipe-to-remove. Edits are optimistic and
  * the server's next state (or a refusal) replaces them.
  */
-export function QueuePanel({ guildId, queue, revision, permission, jumping }: QueuePanelProps) {
+export function QueuePanel({ guildId, player }: { guildId: string; player: Extract<PlayerView, { status: "ready" }> }) {
+  const { state, permission, jumping } = player;
+  const revision = state?.revision ?? 0;
   const [optimistic, setOptimistic] = useState<Track[] | null>(null);
   // The supplied SwipeRow picks its drawer text from a hex colour; a CSS variable always gave white,
   // which is 2.79:1 on the dark theme's red (#114). The theme's own hex lets it choose.
@@ -61,13 +63,9 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const list = useRef<HTMLOListElement>(null);
-  const shown = optimistic ?? queue;
+  const shown = optimistic ?? state?.queue ?? [];
   const keys = useMemo(() => keysOf(shown), [shown]);
   const canEdit = permission.canControl;
-  /** What plays, for the empty Queue's words. The same store this Queue comes from. */
-  const session = useSession();
-  const player = usePlayer(guildId, session.status === "signed-in" ? session.userId : "");
-  const state = player.status === "ready" ? player.state : null;
 
   // A new server state is the truth: drop the optimistic copy.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new revision should clear it
@@ -333,6 +331,7 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
                   data-row
                   data-key={key}
                   data-testid="queue-row"
+                  // Announced by `queue:jump`: it animates out before the update (spec #39).
                   data-jumping={jumping === i ? "" : undefined}
                   data-dragging={drag?.from === i ? "" : undefined}
                   data-drop-before={drag && drag.to === i && drag.to !== drag.from ? "" : undefined}

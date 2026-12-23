@@ -1,6 +1,7 @@
 "use client";
 
 import type { PlayerAction, PlayerState } from "@narze/shared";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import type { ControlAck } from "@/lib/control";
 import { useFocusHandover } from "@/lib/use-focus-handover";
@@ -9,7 +10,9 @@ import type { Permission } from "@/lib/use-player";
 import { usePresence } from "@/lib/use-presence";
 import styles from "./controls.module.css";
 import { LockReason, LoopButton, PauseButton, RestartButton, ShuffleButton, SkipButton, Volume } from "./parts";
-import { VoicePicker } from "./voice-picker";
+
+// Only for an owner who chooses the voice channel (#187).
+const VoicePicker = dynamic(() => import("./voice-picker").then((m) => m.VoicePicker), { ssr: false });
 
 interface ControlsProps {
   guildId: string;

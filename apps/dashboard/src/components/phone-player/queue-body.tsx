@@ -40,13 +40,7 @@ export function QueueBody({
       <SongStrip state={state} track={track} permission={permission} playback={playback} />
       <div className={styles.list} data-queue-list>
         {permission.canControl ? null : <LockReason className={styles.reason} permission={permission} />}
-        <QueuePanel
-          guildId={guildId}
-          queue={state.queue}
-          revision={state.revision}
-          permission={permission}
-          jumping={player.jumping}
-        />
+        <QueuePanel guildId={guildId} player={player} />
       </div>
       {message ? (
         <p role="alert" className={styles.message}>

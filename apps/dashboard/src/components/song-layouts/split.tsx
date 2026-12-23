@@ -19,13 +19,7 @@ export function Split({ guildId, userId }: { guildId: string; userId: string }) 
       <NowPlaying guildId={guildId} userId={userId} alone={false} />
       <div className={styles.column} data-testid="split-queue">
         {player.status === "ready" ? (
-          <QueuePanel
-            guildId={guildId}
-            queue={player.state?.queue ?? []}
-            revision={player.state?.revision ?? 0}
-            permission={player.permission}
-            jumping={player.jumping}
-          />
+          <QueuePanel guildId={guildId} player={player} />
         ) : (
           <div role="status" aria-busy="true" aria-label="กำลังโหลดคิว">
             <SkeletonRows rows={3} />

@@ -28,7 +28,6 @@ export function SidePanel({
   const [searchOpened, setSearchOpened] = useState(false);
 
   const shown = queueOnly ? "queue" : tab;
-  const { state } = player;
   return (
     <div className={styles.panel}>
       {queueOnly ? null : (
@@ -63,13 +62,7 @@ export function SidePanel({
         className={styles.pane}
         hidden={shown !== "queue"}
       >
-        <QueuePanel
-          guildId={guildId}
-          queue={state?.queue ?? []}
-          revision={state?.revision ?? 0}
-          permission={player.permission}
-          jumping={player.jumping}
-        />
+        <QueuePanel guildId={guildId} player={player} />
       </div>
       <div
         id="pane-search"
