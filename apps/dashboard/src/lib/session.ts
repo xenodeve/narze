@@ -69,6 +69,8 @@ function follow(): Promise<SupabaseClient> {
       // The popup's client announces its session before the Backend has the server list, and before
       // the sign-in can still fail (#192). A signed-out tab waits for the callback's own message.
       if (event === "SIGNED_IN" && view.status === "signed-out") return;
+      // It could not be renewed right now, and is still stored: `refresh` says so.
+      if (event === "INITIAL_SESSION" && !session && hasStoredSession()) return;
       publish(toView(session));
     });
     return supabase;
@@ -82,7 +84,9 @@ function follow(): Promise<SupabaseClient> {
 
 async function refresh(): Promise<void> {
   const supabase = await follow();
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  // Such as a network that is down: the session is still stored, and a dead one is not.
+  if (error && hasStoredSession()) throw error;
   publish(toView(data.session));
 }
 
