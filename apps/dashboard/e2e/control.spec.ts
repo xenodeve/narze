@@ -91,7 +91,7 @@ async function voiceUpdate(inVoice: Array<{ id: string; name: string }>): Promis
 }
 
 const contexts: BrowserContext[] = [];
-// Each open song page draws its Aurora; left open they slow down the tests after them.
+// Left open they slow down the tests after them.
 test.afterEach(async () => {
   await Promise.all(contexts.splice(0).map((context) => context.close()));
 });
@@ -152,7 +152,7 @@ test("two users: the owner pauses; a member outside voice is refused, then allow
 
   // The member is not in voice: controls locked, with the reason.
   await expect(milo.getByTestId("control-reason")).toHaveText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้");
-  await expect(milo.getByTestId("toggle-pause")).toBeDisabled();
+  await expect(milo.getByTestId("toggle-pause")).toHaveCount(0);
 
   // The owner may control from anywhere; the command reaches the Bot as Olive.
   answer = (cmd) => {
@@ -164,7 +164,7 @@ test("two users: the owner pauses; a member outside voice is refused, then allow
   // The button flips optimistically on click, before the command reaches the Bot: wait for it (#162).
   await expect.poll(() => commands.at(-1)).toMatchObject({ actor: { id: owner.id }, command: { action: "pause" } });
 
-  // The member joins the Bot's channel: their controls turn on within 2 s.
+  // The member joins the Bot's channel: their controls come within 2 s.
   await voiceUpdate([{ id: member.id, name: "Milo" }]);
   await expect(milo.getByTestId("toggle-pause")).toBeEnabled({ timeout: 2000 });
   await expect(milo.getByTestId("control-reason")).toHaveCount(0);
@@ -225,8 +225,9 @@ test("with no Player, the owner picks a voice channel and playback starts there"
     cmd.command.action === "play" && cmd.command.voiceChannelId === null
       ? { ok: false, error: "voice-channel-required" }
       : { ok: true };
-  await olive.getByLabel("ชื่อเพลงหรือลิงก์").fill("lemon");
-  await olive.getByRole("button", { name: "เพิ่มคิว" }).click();
+  const link = "https://music.youtube.com/watch?v=lemon";
+  await olive.getByRole("searchbox", { name: "เพิ่มเพลง ค้นหาหรือวางลิงก์" }).fill(link);
+  await olive.getByRole("button", { name: "เล่นลิงก์นี้" }).click();
   const picker = olive.getByRole("dialog", { name: "เลือกห้องเสียง" });
   await expect(picker).toBeVisible();
   await expect(picker.getByTestId("voice-channel").first()).toContainText("Milo");
@@ -234,5 +235,13 @@ test("with no Player, the owner picks a voice channel and playback starts there"
   await expect(picker).toBeHidden();
   await expect
     .poll(() => commands.at(-1))
-    .toMatchObject({ command: { action: "play", query: "lemon", voiceChannelId: VOICE } });
+    .toMatchObject({ command: { action: "play", query: link, voiceChannelId: VOICE } });
+
+  // Chosen beforehand, the next song goes there without a question; closing the question adds nothing.
+  await olive.getByRole("button", { name: "ห้อง: Lounge" }).click();
+  await picker.getByTestId("voice-channel").filter({ hasText: "Quiet room" }).click();
+  await expect(picker).toBeHidden();
+  await olive.getByRole("button", { name: "เล่นลิงก์นี้" }).click();
+  await expect.poll(() => commands.at(-1)).toMatchObject({ command: { query: link, voiceChannelId: "92" } });
+  await expect(picker).toBeHidden();
 });

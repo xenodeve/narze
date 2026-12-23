@@ -52,7 +52,7 @@ test("a wide song page says when the Bot is offline and keeps no space for it ot
     await expect(status).toContainText("บอทออฟไลน์");
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
     await expect(status).toHaveCount(0);
 
     await page.setViewportSize({ width: 1440, height: 900 });

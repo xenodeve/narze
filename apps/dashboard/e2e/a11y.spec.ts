@@ -153,7 +153,7 @@ const ROUTES: Array<[string, (page: Page) => ReturnType<Page["locator"]>]> = [
   [`/sessions/${SESSION}`, (p) => p.getByTestId("session-track").first()],
   ["/artist/a1", (p) => p.getByRole("heading", { name: "YOASOBI" })],
   ["/album/al2", (p) => p.getByRole("heading", { name: "THE BOOK" })],
-  [`/guilds/${G_IDLE}`, (p) => p.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })],
+  [`/guilds/${G_IDLE}`, (p) => p.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })],
   [`/guilds/${G}/settings`, (p) => p.getByRole("heading", { name: "ตั้งค่าเซิร์ฟเวอร์" })],
   ["/admin", (p) => p.getByRole("heading", { name: "ภาพรวมบอท" })],
   ["/admin/logs", (p) => p.getByRole("heading", { name: "Log สดของบอท" })],
@@ -429,14 +429,15 @@ for (const [name, setup, query] of [
     "",
   ],
 ] as const) {
-  test(`${name}: the player page renders fully with the flat wash, no errors (#114)`, async ({ page }) => {
+  test(`${name}: the player page renders fully, no errors (#114)`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await setup(page);
     await signedIn(page);
     await open(page, `/guilds/${G}${query}`, (p) => p.getByTestId("queue-row").first());
-    await expect(page.locator('[data-fx="wash"]')).toHaveCount(1);
-    await expect(page.locator('[data-fx="aurora"]')).toHaveCount(0);
+    await expect(page.getByTestId("toggle-pause")).toBeVisible();
+    // One field over the Queue draws, and only while it listens (DESIGN.md).
+    await expect(page.locator("canvas")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }
@@ -476,7 +477,7 @@ test("keyboard only: Tab reaches playback and queue controls, they show focus, a
   await tabTo(page.getByTestId("toggle-pause"));
   await page.keyboard.press("Space");
   await expect.poll(() => heard).toContain("pause");
-  await tabTo(page.getByRole("button", { name: "เล่น Idol ตอนนี้" }));
+  await tabTo(page.getByRole("button", { name: "เล่นตอนนี้ Idol" }));
   await page.keyboard.press("Enter");
   await expect.poll(() => heard).toContain("playNow");
   await bot.quit();

@@ -529,17 +529,6 @@ test("a browser that refuses to show a notification keeps the page, and its bell
   await expect(bell).toHaveAttribute("aria-pressed", "false");
 });
 
-test("the Aurora rests while the Queue covers it (#189)", async ({ page }) => {
-  await publish("Lemon", ["Idol"], { paused: false });
-  const aurora = player(page).locator("[data-fx]");
-  await expect(aurora).toHaveAttribute("data-paused", "false");
-  await pullUp(page).click();
-  await expectQueue(page, true);
-  await expect(aurora).toHaveAttribute("data-paused", "true");
-  await pushDown(page).click();
-  await expect(aurora).toHaveAttribute("data-paused", "false");
-});
-
 test("with reduced motion it changes state without sliding (#188)", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await onSearch(page);
@@ -576,7 +565,7 @@ test("the player leaves with the song, and the next one does not open it by itse
   await page.goto(`/guilds/${GUILD}`);
   await expectOpen(page);
   await publish(null);
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
 });
 

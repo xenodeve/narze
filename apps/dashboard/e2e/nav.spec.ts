@@ -85,7 +85,11 @@ test("moving between pages keeps the document and the shell; only the content ch
 
   await sidebar.getByRole("button", { name: /Picture Club/ }).click();
   await expect(page).toHaveURL(`/guilds/${G_ICON}`);
-  await page.getByRole("link", { name: "ตั้งค่าเซิร์ฟเวอร์" }).click();
+  await menu.getByRole("link", { name: "ตั้งค่า", exact: true }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Picture Club/ })
+    .click();
   await expect(page).toHaveURL(`/guilds/${G_ICON}/settings`);
   expect(await kept()).toEqual({ document: true, sidebar: true });
   expect(guildFetches).toBe(0);

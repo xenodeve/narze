@@ -75,14 +75,17 @@ test("a track started elsewhere shows on every open tab within 1 s, and the serv
   context,
 }) => {
   await signInThroughPopup(page, "Frank");
-  await page.getByRole("link", { name: "Now Playing Club" }).click();
+  await page
+    .getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" })
+    .getByRole("button", { name: /Now Playing Club/ })
+    .click();
   await expect(page).toHaveURL(`/guilds/${GUILD}`);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("narze.lastGuild"))).toBe(GUILD);
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
 
   const second = await context.newPage();
   await second.goto(`/guilds/${GUILD}`);
-  await expect(second.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(second.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
 
   await botPublishes(state("Lemon"));
   await expect(page.getByTestId("now-title")).toHaveText("Lemon", { timeout: 1000 });
@@ -115,7 +118,7 @@ test("an Idle Player with 24/7 shows as waiting in voice, not as no Player (#103
   await botPublishes(state("Last Song"));
   await expect(page.getByTestId("now-title")).toHaveText("Last Song");
   await botPublishes(state("", { current: null, twentyFourSeven: true, positionMs: 0 }));
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(page.getByTestId("idle-247")).toHaveText("24/7 · บอทรออยู่ในห้องเสียง");
 });
 
