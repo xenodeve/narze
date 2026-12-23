@@ -51,20 +51,42 @@ export const ERROR_TH: Record<string, string> = {
   invalid: "คำสั่งไม่ถูกต้อง",
   "invalid-index": "ไม่พบเพลงนี้ในคิวแล้ว",
   stale: "คิวเปลี่ยนไประหว่างนั้น ลองอีกครั้ง",
+  "undo-gone": "เลิกทำไปแล้ว หรือมีคนเล่นเพลงอื่นแทนแล้ว",
+  "undo-changed": "คิวเปลี่ยนไปแล้ว",
   failed: "ทำไม่สำเร็จ ลองอีกครั้ง",
 };
 
-/** Where a song from a browse page goes: the end of the Queue, or right after the current song (#190). */
-export type PlayHow = "add" | "next";
+/**
+ * Where a song from a browse page goes: the end of the Queue, right after the current song (#190), or
+ * in place of the current song (#191).
+ */
+export type PlayHow = "add" | "next" | "now";
 
-/** Adds a track or link to a Guild's queue from a browse page or the Search tab (#105). */
+/**
+ * Adds a track or link to a Guild's queue from a browse page or the Search tab (#105). `undo` comes
+ * back from a play now that cut a song.
+ */
 export async function playInGuild(
   guildId: string,
   query: string,
   how: PlayHow = "add",
-): Promise<{ ok: boolean; text: string | null }> {
-  const ack = await sendCommand(guildId, { action: "play", query, next: how === "next", voiceChannelId: null });
-  return { ok: ack.ok, text: ack.ok ? null : (explain(ack) ?? ERROR_TH.failed ?? null) };
+): Promise<{ ok: boolean; text: string | null; undo?: string }> {
+  const ack = await sendCommand(guildId, {
+    action: "play",
+    query,
+    next: how === "next",
+    now: how === "now",
+    voiceChannelId: null,
+  });
+  return ack.ok ? { ok: true, text: null, undo: ack.undo } : { ok: false, text: explain(ack) };
+}
+
+/** Brings back the song a play now cut (#191); says how it went. */
+export async function undoPlayNow(guildId: string, id: string): Promise<{ ok: boolean; text: string }> {
+  const ack = await sendCommand(guildId, { action: "undoPlayNow", id });
+  return ack.ok
+    ? { ok: true, text: "กลับไปเล่นเพลงเดิมต่อแล้ว" }
+    : { ok: false, text: `เลิกทำไม่ได้: ${explain(ack) ?? "ลองอีกครั้ง"}` };
 }
 
 export function explain(ack: ControlAck): string | null {

@@ -109,10 +109,25 @@
   transform: translateY(1px);
 }
 
+.main {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
 @media (hover: hover) {
   .action:hover {
     border-color: var(--ink-3);
   }
+}
+
+/* On its own line below the buttons. */
+.cut {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
 }
 
 @container (min-width: 560px) {

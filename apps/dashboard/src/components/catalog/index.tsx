@@ -2,12 +2,15 @@
 
 import type { SearchAlbum, SearchArtist, SearchResponse, SearchSource, SearchTrack } from "@narze/shared";
 import Link from "next/link";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { LikeButton } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
 import { formatTime } from "@/components/now-playing/progress";
 import type { PlayTarget } from "@/components/select-server";
 import { isSoundCloudLink, isSpotifyCollectionLink, searchCatalog, sourceBadge, useSources } from "@/lib/catalog";
+import { REASON_TH } from "@/lib/control";
+import { useSession } from "@/lib/session";
+import { usePlayer } from "@/lib/use-player";
 import pill from "@/styles/pill-tabs.module.css";
 import styles from "./catalog.module.css";
 import { Thinking } from "./thinking";
@@ -102,11 +105,34 @@ export function SongRow({ track, onPlay }: { track: SearchTrack; onPlay: (item: 
   );
 }
 
+/** Said before "เล่นเลย" is pressed (#191): the song it would cut, or why it cannot. Mounted per Guild. */
+function CutNote({ guildId }: { guildId: string }) {
+  const session = useSession();
+  const view = usePlayer(guildId, session.status === "signed-in" ? session.userId : "");
+  if (view.status !== "ready") return CUT_UNKNOWN;
+  if (!view.permission.canControl) return REASON_TH[view.permission.reason];
+  // Paused counts: it is cut all the same.
+  const current = view.state?.current;
+  return current ? `เล่นเลย จะตัดเพลง “${current.title}” ที่เล่นอยู่` : "ตอนนี้ไม่มีเพลงเล่นอยู่";
+}
+const CUT_UNKNOWN = "เล่นเลย จะตัดเพลงที่เล่นอยู่ ถ้ามี";
+
 /**
  * The best match as a large card (#190): its cover, and what people came to do as real buttons. An
- * artist has a page instead; an album has one too, and goes in the Queue whole.
+ * artist has a page instead; an album has one too, and goes in the Queue whole. Only a song plays
+ * now (#191): the Bot can undo that for one song, not for an album.
  */
-function TopResult({ result, onPlay }: { result: TopResultData; onPlay: (item: PlayTarget) => void }) {
+function TopResult({
+  result,
+  guildId,
+  onPlay,
+}: {
+  result: TopResultData;
+  guildId?: string;
+  onPlay: (item: PlayTarget) => void;
+}) {
+  const noteId = useId();
+  const playsNow = result.type === "track";
   // Spec #90: the top result says how well it matched.
   const percent = Math.min(100, Math.round(result.score * 100));
   const { name, image, query, page } = cardOf(result);
@@ -134,6 +160,19 @@ function TopResult({ result, onPlay }: { result: TopResultData; onPlay: (item: P
         ) : null}
       </div>
       <div className={styles.actions}>
+        {query && playsNow ? (
+          <button
+            type="button"
+            className={`${styles.action} ${styles.main}`}
+            onClick={() => onPlay({ title: name, query, how: "now" })}
+            aria-describedby={noteId}
+          >
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
+              <path d="M4 2.5v11l9-5.5z" fill="currentColor" />
+            </svg>
+            เล่นเลย
+          </button>
+        ) : null}
         {query ? (
           <>
             <button type="button" className={styles.action} onClick={() => onPlay({ title: name, query })}>
@@ -151,6 +190,11 @@ function TopResult({ result, onPlay }: { result: TopResultData; onPlay: (item: P
           </Link>
         ) : null}
         {result.type === "track" ? <LikeButton track={result.data} size={28} /> : null}
+        {playsNow ? (
+          <p id={noteId} className={styles.cut}>
+            {guildId ? <CutNote key={guildId} guildId={guildId} /> : CUT_UNKNOWN}
+          </p>
+        ) : null}
       </div>
     </section>
   );
@@ -189,9 +233,12 @@ function cardOf(result: TopResultData): {
  */
 export function CatalogSearch({
   onPlay,
+  guildId,
   idle,
 }: {
   onPlay: (item: PlayTarget) => void;
+  /** Where a song would go, when that is known. */
+  guildId?: string;
   /** Shown until something is typed. */
   idle?: ReactNode;
 }) {
@@ -283,7 +330,7 @@ export function CatalogSearch({
           {isPlaylistLink(text) ? "เล่น Playlist นี้" : "เล่นลิงก์นี้"}
         </button>
       ) : found ? (
-        <Results result={found} onPlay={onPlay} />
+        <Results result={found} guildId={guildId} onPlay={onPlay} />
       ) : searching ? (
         <div className={styles.wait}>
           <Thinking label="กำลังค้นหา" size={64} />
@@ -306,13 +353,21 @@ export function CatalogSearch({
 
 const isEmpty = (r: SearchResponse) => r.tracks.length === 0 && r.artists.length === 0 && r.albums.length === 0;
 
-function Results({ result, onPlay }: { result: SearchResponse; onPlay: (item: PlayTarget) => void }) {
+function Results({
+  result,
+  guildId,
+  onPlay,
+}: {
+  result: SearchResponse;
+  guildId?: string;
+  onPlay: (item: PlayTarget) => void;
+}) {
   // The card is that song: it is not listed a second time below it.
   const best = result.topResult?.type === "track" ? result.topResult.data : null;
   const songs = result.tracks.filter((t) => t.id !== best?.id || t.uri !== best.uri);
   return (
     <>
-      {result.topResult ? <TopResult result={result.topResult} onPlay={onPlay} /> : null}
+      {result.topResult ? <TopResult result={result.topResult} guildId={guildId} onPlay={onPlay} /> : null}
       {songs.length > 0 ? (
         <section aria-labelledby="songs-title">
           <h2 id="songs-title" className={styles.heading}>

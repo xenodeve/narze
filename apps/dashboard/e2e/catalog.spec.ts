@@ -1,5 +1,12 @@
 import { setFakeDiscordUser } from "@narze/fake-discord";
-import { Channels, type CommandResult, DEFAULT_REDIS_URL, PlayerCommandSchema, RedisKeys } from "@narze/shared";
+import {
+  Channels,
+  type CommandResult,
+  DEFAULT_REDIS_URL,
+  PlayerCommandSchema,
+  type PlayerState,
+  RedisKeys,
+} from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
@@ -32,7 +39,7 @@ test.beforeEach(() => {
 
 test.afterAll(async () => {
   await redis.srem(RedisKeys.botGuilds, G_PLAY, G_FAR);
-  await redis.del(RedisKeys.voiceStates(G_PLAY));
+  await redis.del(RedisKeys.voiceStates(G_PLAY), RedisKeys.playerState(G_PLAY), RedisKeys.playerSummary(G_PLAY));
   await bot.quit();
   await redis.quit();
 });
@@ -265,4 +272,79 @@ test("a late answer to an older search never replaces a newer one (#190)", async
   release();
   await page.waitForTimeout(500);
   await expect(card.getByRole("heading")).toHaveText("Lemon");
+});
+
+test("play now says what it cuts before the press, and can be undone after it (#191)", async ({ page }) => {
+  // Paused still counts as the current song.
+  const state: PlayerState = {
+    guildId: G_PLAY,
+    current: {
+      uri: "https://music.youtube.com/watch?v=idol",
+      source: "youtubemusic",
+      title: "Idol",
+      author: "YOASOBI",
+      durationMs: 213_000,
+      artworkUrl: null,
+      requester: { id: hana.id, name: "Hana", avatarUrl: null },
+    },
+    positionMs: 10_000,
+    syncedAt: Date.now(),
+    paused: true,
+    volume: 15,
+    loop: "off",
+    twentyFourSeven: false,
+    queue: [],
+    revision: 1,
+    epoch: "catalog-e2e",
+    lastSeekAt: null,
+    voiceChannelId: "93",
+  };
+  await redis.set(RedisKeys.playerState(G_PLAY), JSON.stringify(state));
+  await redis.set(
+    RedisKeys.playerSummary(G_PLAY),
+    JSON.stringify({ playing: false, queueLength: 0, voiceChannelId: "93" }),
+  );
+  try {
+    await onSearch(page);
+    await page.getByRole("searchbox", BOX).fill("lemon");
+    const card = page.getByTestId("top-result");
+    await expect(card).toContainText("เล่นเลย จะตัดเพลง “Idol” ที่เล่นอยู่");
+    const playNow = card.getByRole("button", { name: "เล่นเลย" });
+    await expect(playNow).toHaveAccessibleDescription(/Idol/);
+
+    received.length = 0;
+    answer = { ok: true, undo: "u1" };
+    await playNow.click();
+    await expect(page.getByText("เล่น Lemon ใน Play Club แล้ว")).toBeVisible();
+    expect(received).toContainEqual(
+      expect.objectContaining({
+        guildId: G_PLAY,
+        command: expect.objectContaining({ action: "play", now: true, next: false }),
+      }),
+    );
+    const undo = page.getByRole("button", { name: "เลิกทำ" });
+    const box = await undo.boundingBox();
+    expect(Math.min(box?.height ?? 0, box?.width ?? 0)).toBeGreaterThanOrEqual(44);
+    answer = { ok: true };
+    await undo.click();
+    await expect(page.getByText("กลับไปเล่นเพลงเดิมต่อแล้ว")).toBeVisible();
+    await expect(undo).toHaveCount(0);
+    expect(received.at(-1)).toMatchObject({ guildId: G_PLAY, command: { action: "undoPlayNow", id: "u1" } });
+
+    // Someone changed the Queue in between.
+    answer = { ok: true, undo: "u2" };
+    await playNow.click();
+    await expect(undo).toBeVisible();
+    answer = { ok: false, error: "undo-changed" };
+    await undo.click();
+    await expect(page.getByText("เลิกทำไม่ได้: คิวเปลี่ยนไปแล้ว")).toBeVisible();
+
+    // Nothing was cut: nothing to undo.
+    answer = { ok: true };
+    await playNow.click();
+    await expect(page.getByText("เล่น Lemon ใน Play Club แล้ว")).toBeVisible();
+    await expect(undo).toHaveCount(0);
+  } finally {
+    await redis.del(RedisKeys.playerState(G_PLAY), RedisKeys.playerSummary(G_PLAY));
+  }
 });
