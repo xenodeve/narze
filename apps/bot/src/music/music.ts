@@ -538,7 +538,10 @@ export function createMusic({
   // With songs queued the next one starts right after this event, so the cut song waits for an undo.
   lavalink.on("trackEnd", (player, track, payload) => {
     const cut = player.get<Cut | undefined>(CUT);
-    if (cut && cut.by === track && payload.reason === "loadFailed") player.set(CUT, { ...cut, failed: true });
+    if (!cut || cut.by !== track) return;
+    if (payload.reason === "loadFailed") player.set(CUT, { ...cut, failed: true });
+    // It has played: when it repeats and fails later, the cut song is long gone.
+    if (payload.reason === "finished") player.set(CUT, undefined);
   });
   lavalink.on("playerDestroy", (player, reason) => {
     publisher.gone(player.guildId).catch(warn("publish player gone"));

@@ -531,6 +531,19 @@ describe("queue editing on the engine (#102)", () => {
         near(100_000);
       });
 
+      test("a song that has played to its end and repeats no longer brings the cut song back", async () => {
+        await play("lemon");
+        await current("Lemon");
+        await cutWith("gurenge");
+        await current("Gurenge");
+        await music.setLoop(GUILD, "track");
+        fake.finishTrack(GUILD);
+        await Bun.sleep(100);
+        expect((await stored())?.current?.title).toBe("Gurenge");
+        fake.failTrack(GUILD);
+        expect(await eventually(stored, (s) => s === null)).toBeNull();
+      });
+
       test("it is still refused once somebody changed the queue or skipped", async () => {
         await lemonAt100s();
         await play("lemon");
