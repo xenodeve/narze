@@ -118,7 +118,7 @@ test.beforeAll(async () => {
     // bot:commands is shared by every spec's pages: count only this spec's servers.
     if (command.guildId !== G_A && command.guildId !== G_B) return;
     received.push(command);
-    void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ok: true }));
+    void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ok: true, place: 1 }));
   });
 });
 
@@ -289,7 +289,7 @@ test("the real list: no hidden song and no hidden name, and the plus adds to thi
   await expect(page.getByTestId("page")).not.toContainText("Shy Person");
 
   await page.getByRole("button", { name: "เพิ่ม Shared ต่อคิว" }).click();
-  await expect(page.getByText("เพิ่ม Shared ใน Alpha Hall แล้ว")).toBeVisible();
+  await expect(page.getByText("เพิ่มแล้ว อยู่ลำดับที่ 1")).toBeVisible();
   expect(received.map((c) => [c.guildId, c.command])).toEqual([
     [G_A, expect.objectContaining({ action: "play", query: uriOf("Shared") })],
   ]);
