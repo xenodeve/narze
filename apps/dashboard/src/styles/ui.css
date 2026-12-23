@@ -240,7 +240,14 @@
   color: var(--ink-2);
   font-size: 0.8125rem;
   font-weight: 550;
+  text-decoration: none;
   white-space: nowrap;
+}
+
+/* A link gets no centring of its own. */
+a.text {
+  display: inline-flex;
+  align-items: center;
 }
 
 :is(.ib, .play, .btn):active:not(:disabled) {
@@ -362,7 +369,7 @@ input[type="range"]:disabled::-moz-range-thumb {
   gap: 8px 6px;
 }
 
-.tabs button {
+.tabs :is(button, a) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -373,16 +380,17 @@ input[type="range"]:disabled::-moz-range-thumb {
   border-radius: var(--r-pill);
   color: var(--ink-2);
   font-size: 0.875rem;
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.tabs button::after {
+.tabs :is(button, a)::after {
   content: "";
   position: absolute;
   inset: -5px -3px;
 }
 
-.tabs button:is([aria-pressed="true"], [aria-selected="true"]) {
+.tabs :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
