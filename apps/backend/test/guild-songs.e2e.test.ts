@@ -13,8 +13,11 @@ import {
   GuildSongPageSchema,
   GuildSongSchema,
   type PlayerSummary,
+  type PublishedVoiceChannelList,
   RedisKeys,
-  type VoiceChannelList,
+  type TopSong,
+  TopSongSchema,
+  trackKey,
   type VoiceMostPlayed,
   VoiceMostPlayedSchema,
 } from "@narze/shared";
@@ -123,6 +126,8 @@ async function signIn(user: typeof ann, guildId: string): Promise<FakeSession> {
 
 const forget = async () => {
   await admin.from("listening_sessions").delete().in("guild_id", [G, OTHER_G]);
+  await admin.from("play_history").delete().eq("guild_id", G);
+  await admin.from("play_history").delete().eq("discord_id", ann.id);
   await admin.from("song_sharing").delete().in("discord_id", [ann.id, ben.id, cat.id]);
   await redis.del(RedisKeys.voiceStates(G), RedisKeys.voiceChannels(G), RedisKeys.playerSummary(G));
 };
@@ -206,10 +211,72 @@ describe("a Guild's songs, for its members (#195)", () => {
   });
 
   test("someone who is not a member is refused, like a visitor", async () => {
-    for (const path of ["songs", "voice-most-played"]) {
-      expect((await call(catSession, `/api/guilds/${G}/${path}`)).status).toBe(403);
-      expect((await call(null, `/api/guilds/${G}/${path}`)).status).toBe(401);
+    for (const path of [`guilds/${G}/songs`, `guilds/${G}/voice-most-played`, `history/top?guildId=${G}`]) {
+      expect((await call(catSession, `/api/${path}`)).status).toBe(403);
+      expect((await call(null, `/api/${path}`)).status).toBe(401);
     }
+  });
+});
+
+describe("a Guild's most played songs, for its members (#195)", () => {
+  const top = async (session: FakeSession, limit = 20): Promise<TopSong[]> => {
+    const res = await call(session, `/api/history/top?guildId=${G}&limit=${limit}`);
+    expect(res.status).toBe(200);
+    return TopSongSchema.strict()
+      .array()
+      .parse(await res.json());
+  };
+  const counts = (list: TopSong[]) => list.map((s) => [s.title, s.playCount]);
+
+  test("most plays first, whoever played them; of equals the latest; the newest play describes the song", async () => {
+    await played(G, [
+      { title: "Lemon", at: start + 1 },
+      { title: "Idol", at: start + 2, uri: "https://x.test/old-upload" },
+      { title: "Yoru", at: start + 3 },
+      { title: "Idol", at: start + 4, by: asBen, uri: "https://x.test/new-upload" },
+    ]);
+    const list = await top(benSession);
+    expect(counts(list)).toEqual([
+      ["Idol", 2],
+      ["Yoru", 1],
+      ["Lemon", 1],
+    ]);
+    expect(list[0]).toEqual({
+      title: "Idol",
+      artist: "YOASOBI",
+      uri: "https://x.test/new-upload",
+      thumbnail: null,
+      durationMs: 1000,
+      playCount: 2,
+    });
+    expect(counts(await top(benSession, 1))).toEqual([["Idol", 2]]);
+  });
+
+  test("never a song from a hidden or unknown channel, from before the feature, or from another Guild", async () => {
+    await played(G, [
+      { title: "too-old", at: start - 1 },
+      { title: "seen", at: start + 1 },
+      { title: "hidden", at: start + 2, visible: false },
+      { title: "unknown", at: start + 3, visible: null },
+    ]);
+    await played(OTHER_G, [{ title: "elsewhere", at: start + 4 }]);
+    // Play History counts every one of them: it does not know the channel.
+    for (const title of ["too-old", "seen", "hidden", "unknown"]) {
+      const { error } = await admin.rpc("record_play", {
+        p_guild: G,
+        p_user: ann.id,
+        p_track: { trackId: trackKey(title, "YOASOBI"), title, artist: "YOASOBI", uri: "https://x.test", source: "x" },
+      });
+      if (error) throw new Error(error.message);
+    }
+    expect(counts(await top(benSession))).toEqual([["seen", 1]]);
+  });
+
+  test("a song counts when its person turned sharing off, and nobody is named", async () => {
+    await played(G, [{ title: "Idol", at: start + 1, by: asBen }]);
+    await share(benSession, { shared: false });
+    // The answer has no place for a person (strict).
+    expect(counts(await top(annSession))).toEqual([["Idol", 1]]);
   });
 });
 
@@ -304,7 +371,10 @@ describe("what the people in the voice channel play most here (#196)", () => {
       .array()
       .parse(await res.json());
   };
-  const channels = (list: VoiceChannelList) => redis.set(RedisKeys.voiceChannels(G), JSON.stringify(list));
+  const publish = (list: PublishedVoiceChannelList) => redis.set(RedisKeys.voiceChannels(G), JSON.stringify(list));
+  /** Channels every member can see. */
+  const channels = (list: PublishedVoiceChannelList) =>
+    publish(list.map((channel) => ({ ...channel, visibleToEveryMember: true })));
   const botIn = (voiceChannelId: string | null) =>
     redis.set(
       RedisKeys.playerSummary(G),
@@ -376,6 +446,20 @@ describe("what the people in the voice channel play most here (#196)", () => {
     expect(await most(benSession)).toEqual([]);
   });
 
+  test("neither does one hidden from a single role, or one the Bot said nothing about", async () => {
+    await played(G, [{ title: "Lemon", at: start + 1, by: asBen }]);
+    await redis.hset(RedisKeys.voiceStates(G), ben.id, STAGE);
+    await botIn(STAGE);
+    const stage = { id: STAGE, name: "Stage", members: [asBen] };
+    for (const said of [{ visibleToEveryMember: false }, {}]) {
+      await publish([{ ...stage, ...said }]);
+      expect(await most(annSession)).toEqual([]);
+      expect(await most(benSession)).toEqual([]);
+    }
+    await channels([stage]);
+    expect(found(await most(annSession))).toEqual([[ben.id, "Lemon", 1]]);
+  });
+
   test("someone who turned sharing off is not in the answer at all", async () => {
     await channels([{ id: LOUNGE, name: "Lounge", members: [asAnn, asBen] }]);
     await redis.hset(RedisKeys.voiceStates(G), ann.id, LOUNGE);
@@ -401,5 +485,6 @@ test("neither a visitor nor a signed-in user reads any of it from the database",
     expect((await db.from("song_sharing").insert({ discord_id: ben.id, shared: true })).error).toMatchObject(refused);
     expect((await db.rpc("guild_songs_page", { p_guild: G, p_limit: 1 })).error).toMatchObject(refused);
     expect((await db.rpc("guild_most_played", { p_guild: G, p_users: [ann.id] })).error).toMatchObject(refused);
+    expect((await db.rpc("guild_top_played", { p_guild: G, p_limit: 1 })).error).toMatchObject(refused);
   }
 });

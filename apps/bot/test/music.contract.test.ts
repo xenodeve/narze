@@ -467,6 +467,100 @@ describe("queue editing on the engine (#102)", () => {
       expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-gone");
     });
 
+    describe("when the song that cut cannot be loaded", () => {
+      /** Lemon at 1:40, nothing after it; Gurenge cuts it and fails. */
+      const aloneThenFailed = async (mode?: () => Promise<unknown>) => {
+        await play("lemon");
+        await current("Lemon");
+        await mode?.();
+        await music.seek(GUILD, 100_000);
+        const undo = await cutWith("gurenge");
+        await current("Gurenge");
+        fake.failTrack(GUILD);
+        return undo;
+      };
+
+      test.each([false, true])("nothing queued: the cut song goes on by itself (24/7: %p)", async (stay) => {
+        const undo = await aloneThenFailed(async () => stay && music.setTwentyFourSeven(GUILD));
+        const back = await current("Lemon");
+        expect(back?.current?.title).toBe("Lemon");
+        near(100_000);
+        // It is back already, so there is nothing left to undo.
+        expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-gone");
+        // Once only: when it cannot be loaded either, the queue ends as always.
+        fake.failTrack(GUILD);
+        if (stay) expect((await eventually(stored, (s) => s?.current === null))?.current).toBeNull();
+        else expect(await eventually(stored, (s) => s === null)).toBeNull();
+      });
+
+      test("songs queued: the next one plays, and undo still brings the cut song back", async () => {
+        await lemonAt100s();
+        const undo = await cutWith("gurenge");
+        await current("Gurenge");
+        fake.failTrack(GUILD);
+        await current("Idol");
+        expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+        await current("Lemon");
+        expect(await queued()).toEqual(["Idol"]);
+        near(100_000);
+        expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-gone");
+      });
+
+      test("the queue looping: the failed song leaves it, and the cut song is not in it twice", async () => {
+        await lemonAt100s();
+        await music.setLoop(GUILD, "queue");
+        const undo = await cutWith("gurenge");
+        await current("Gurenge");
+        fake.failTrack(GUILD);
+        await current("Idol");
+        expect(await queued()).toEqual(["Lemon", "Gurenge"]);
+        expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+        await current("Lemon");
+        expect(await queued()).toEqual(["Idol"]);
+        near(100_000);
+      });
+
+      test("the cut song looping alone starts over; undo puts it where it was", async () => {
+        const undo = await aloneThenFailed(() => music.setLoop(GUILD, "queue"));
+        await eventually(queued, (q) => q?.[0] === "Gurenge");
+        expect((await stored())?.current?.title).toBe("Lemon");
+        expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+        await eventually(queued, (q) => q?.length === 0);
+        expect((await stored())?.current?.title).toBe("Lemon");
+        expect(await queued()).toEqual([]);
+        near(100_000);
+      });
+
+      test("a song that has played to its end and repeats no longer brings the cut song back", async () => {
+        await play("lemon");
+        await current("Lemon");
+        await cutWith("gurenge");
+        await current("Gurenge");
+        await music.setLoop(GUILD, "track");
+        fake.finishTrack(GUILD);
+        await Bun.sleep(100);
+        expect((await stored())?.current?.title).toBe("Gurenge");
+        fake.failTrack(GUILD);
+        expect(await eventually(stored, (s) => s === null)).toBeNull();
+      });
+
+      test("it is still refused once somebody changed the queue or skipped", async () => {
+        await lemonAt100s();
+        await play("lemon");
+        await eventually(stored, (s) => s?.queue.length === 2);
+        const undo = await cutWith("gurenge");
+        await current("Gurenge");
+        fake.failTrack(GUILD);
+        await current("Idol");
+        await play("pretender");
+        expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-changed");
+        await music.remove(GUILD, 1, CATALOG[3]?.uri ?? "");
+        await music.skip(GUILD);
+        await current("Lemon");
+        expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-changed");
+      });
+    });
+
     test("nothing playing: play now starts the song, and there is nothing to undo", async () => {
       const result = await music.play({
         guildId: GUILD,

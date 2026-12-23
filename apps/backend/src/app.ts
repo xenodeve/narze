@@ -19,6 +19,7 @@ import { ChartsController } from "./charts/charts.controller";
 import { CommandRelay } from "./control/command-relay";
 import { DiscordApi } from "./discord/discord-api";
 import { GuildDirectory } from "./guilds/guild-directory";
+import { Membership } from "./guilds/membership";
 import { HistoryController } from "./history/history.controller";
 import { HistoryStore } from "./history/history-store";
 import { IMPORTER, LibraryController } from "./library/library.controller";
@@ -172,6 +173,7 @@ class AppModule implements OnApplicationShutdown {
             }),
         },
         GuildDirectory,
+        Membership,
         Presence,
         PlayerCache,
         CommandRelay,

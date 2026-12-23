@@ -5,8 +5,10 @@ import {
   type GuildSummary,
   type PlayerSummary,
   PlayerSummarySchema,
+  PublishedVoiceChannelListSchema,
   parseJson,
   RedisKeys,
+  type Requester,
   type VoiceChannelList,
   VoiceChannelListSchema,
 } from "@narze/shared";
@@ -152,5 +154,15 @@ export class GuildDirectory {
   /** The Guild's voice channels with members, as the Bot last published them (spec #86). */
   async voiceChannelList(guildId: string): Promise<VoiceChannelList> {
     return parseJson(VoiceChannelListSchema, await this.redis.get(RedisKeys.voiceChannels(guildId))) ?? [];
+  }
+
+  /**
+   * The people in one voice channel, when every member of the Guild can see it; nobody when it is
+   * hidden from any role or person, or the Bot did not say (#196).
+   */
+  async peopleInOpenVoice(guildId: string, channelId: string | null | undefined): Promise<Requester[]> {
+    const raw = await this.redis.get(RedisKeys.voiceChannels(guildId));
+    const channel = parseJson(PublishedVoiceChannelListSchema, raw)?.find((c) => c.id === channelId);
+    return channel?.visibleToEveryMember === true ? channel.members : [];
   }
 }

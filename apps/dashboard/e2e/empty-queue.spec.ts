@@ -95,7 +95,7 @@ async function gone(): Promise<void> {
 
 /** Who is in the voice channel, as the Bot says it. */
 async function inVoice(members: Requester[]): Promise<void> {
-  const list = [{ id: LOUNGE, name: "Lounge", members }];
+  const list = [{ id: LOUNGE, name: "Lounge", members, visibleToEveryMember: true }];
   await redis.set(RedisKeys.voiceChannels(G), JSON.stringify(list));
   await tell(GuildEventTypes.voiceUpdate, list);
 }

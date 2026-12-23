@@ -80,6 +80,20 @@ export const TopPlayedSchema = z.object({
 export type TopPlayed = z.infer<typeof TopPlayedSchema>;
 
 /**
+ * What a list of most played songs shows, and all that a Guild's members get (#195): counted from
+ * Guild Songs, which know no source or kind. A TopPlayed fits it.
+ */
+export const TopSongSchema = TopPlayedSchema.pick({
+  title: true,
+  artist: true,
+  uri: true,
+  thumbnail: true,
+  durationMs: true,
+  playCount: true,
+});
+export type TopSong = z.infer<typeof TopSongSchema>;
+
+/**
  * A song played in a Guild, as any of its members may see it (#195, #197). `requester` is null when
  * that person turned sharing off. `id` names this play and nothing else.
  */

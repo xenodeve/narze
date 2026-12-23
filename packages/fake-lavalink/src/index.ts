@@ -66,6 +66,8 @@ export interface FakeLavalink {
   searches(): string[];
   /** Ends the current track as a real node would (reason "finished"). */
   finishTrack(guildId: string): void;
+  /** Ends the current track as one the node could not load (an exception, then reason "loadFailed"). */
+  failTrack(guildId: string): void;
   /** Discord closed the voice websocket (a voice drop): the client gets a WebSocketClosedEvent (#103). */
   closeVoice(guildId: string, code: number, byRemote: boolean): void;
   stop(): void;
@@ -191,6 +193,14 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     });
   }
 
+  function endTrack(guildId: string, reason: "finished" | "loadFailed"): void {
+    const current = players.get(guildId);
+    if (!current?.track) return;
+    const track = current.track;
+    current.track = null;
+    send({ op: "event", type: "TrackEndEvent", guildId, track, reason });
+  }
+
   const server = Bun.serve<SocketData, never>({
     port: options.port ?? 0,
     hostname: "127.0.0.1",
@@ -234,12 +244,12 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     sessionIds: () => [...sessions],
     player: (guildId) => players.get(guildId),
     searches: () => [...searches],
-    finishTrack: (guildId) => {
-      const current = players.get(guildId);
-      if (!current?.track) return;
-      const track = current.track;
-      current.track = null;
-      send({ op: "event", type: "TrackEndEvent", guildId, track, reason: "finished" });
+    finishTrack: (guildId) => endTrack(guildId, "finished"),
+    failTrack: (guildId) => {
+      const track = players.get(guildId)?.track;
+      const exception = { message: "This video is not available", severity: "common", cause: "fake" };
+      if (track) send({ op: "event", type: "TrackExceptionEvent", guildId, track, exception });
+      endTrack(guildId, "loadFailed");
     },
     closeVoice: (guildId, code, byRemote) => {
       send({ op: "event", type: "WebSocketClosedEvent", guildId, code, reason: "fake voice drop", byRemote });

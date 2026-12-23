@@ -87,8 +87,19 @@ export type CommandResult = z.infer<typeof CommandResultSchema>;
 
 export const VoiceMemberSchema = z.object({ id: snowflake, name: z.string(), avatarUrl: z.string().url().nullable() });
 
-/** A Guild's voice channels with who is in each, for the voice-channel picker (spec #86). */
-export const VoiceChannelListSchema = z.array(
-  z.object({ id: snowflake, name: z.string(), members: z.array(VoiceMemberSchema) }),
-);
+const VoiceChannelSchema = z.object({ id: snowflake, name: z.string(), members: z.array(VoiceMemberSchema) });
+
+/** A Guild's voice channels with who is in each, for the voice-channel picker (spec #86): what clients get. */
+export const VoiceChannelListSchema = z.array(VoiceChannelSchema);
 export type VoiceChannelList = z.infer<typeof VoiceChannelListSchema>;
+
+/**
+ * The same list as the Bot publishes it (#196). `visibleToEveryMember` is false for a channel hidden
+ * from one role or one person; missing (an older Bot) counts as false. It stays on the server: no
+ * client may learn that a channel is hidden from someone, so what is sent out is parsed with
+ * VoiceChannelListSchema, which drops it.
+ */
+export const PublishedVoiceChannelListSchema = z.array(
+  VoiceChannelSchema.extend({ visibleToEveryMember: z.boolean().optional() }),
+);
+export type PublishedVoiceChannelList = z.infer<typeof PublishedVoiceChannelListSchema>;
