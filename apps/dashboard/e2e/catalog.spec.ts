@@ -11,7 +11,7 @@ import {
 } from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { signInHere, signInThroughPopup, signOut } from "./support";
 
 const G_PLAY = "936100000000000001";
 const G_FAR = "936100000000000002";
@@ -21,6 +21,16 @@ const redis = new Redis(url);
 const bot = new Redis(url);
 const received: unknown[] = [];
 let answer: Omit<CommandResult, "id"> = { ok: true };
+/** The Bot answers once this is done. */
+let held: Promise<void> = Promise.resolve();
+/** Keeps the Bot's answers back until the returned function is called. */
+function hold(): () => void {
+  let release: () => void = () => {};
+  held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return release;
+}
 
 test.beforeAll(async () => {
   await redis.sadd(RedisKeys.botGuilds, G_PLAY, G_FAR);
@@ -28,17 +38,19 @@ test.beforeAll(async () => {
   // Hana is in a voice channel of Play Club only; Far Club has no Player and she is not in voice.
   await redis.hset(RedisKeys.voiceStates(G_PLAY), hana.id, "93");
   await bot.subscribe(Channels.botCommands);
-  bot.on("message", (_channel, raw) => {
+  bot.on("message", async (_channel, raw) => {
     const command = PlayerCommandSchema.parse(JSON.parse(raw));
     // bot:commands is shared by every spec's pages: count only this spec's servers.
     if (command.guildId !== G_PLAY && command.guildId !== G_FAR) return;
     received.push(command);
+    await held;
     void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ...answer }));
   });
 });
 
 test.beforeEach(() => {
   answer = { ok: true };
+  held = Promise.resolve();
 });
 
 test.afterAll(async () => {
@@ -278,8 +290,8 @@ test("a late answer to an older search never replaces a newer one (#190)", async
   await expect(card.getByRole("heading")).toHaveText("Lemon");
 });
 
-test("play now says what it cuts before the press, and can be undone after it (#191)", async ({ page }) => {
-  // Paused still counts as the current song.
+/** Play Club has a song, Idol, until the returned function is called. Paused: it still counts as the current one. */
+async function playIdol(): Promise<() => Promise<void>> {
   const state: PlayerState = {
     guildId: G_PLAY,
     current: {
@@ -314,6 +326,14 @@ test("play now says what it cuts before the press, and can be undone after it (#
     JSON.stringify({ playing: false, queueLength: 0, voiceChannelId: "93" }),
   );
   await tell(GuildEventTypes.playerState, state);
+  return async () => {
+    await redis.del(RedisKeys.playerState(G_PLAY), RedisKeys.playerSummary(G_PLAY));
+    await tell(GuildEventTypes.playerGone, null);
+  };
+}
+
+test("play now says what it cuts before the press, and can be undone after it (#191)", async ({ page }) => {
+  const stop = await playIdol();
   try {
     await onSearch(page);
     await page.getByRole("searchbox", BOX).fill("lemon");
@@ -360,7 +380,94 @@ test("play now says what it cuts before the press, and can be undone after it (#
     await expect(page.getByText("เล่น Lemon ใน Play Club แล้ว")).toBeVisible();
     await expect(undo).toHaveCount(0);
   } finally {
-    await redis.del(RedisKeys.playerState(G_PLAY), RedisKeys.playerSummary(G_PLAY));
-    await tell(GuildEventTypes.playerGone, null);
+    await stop();
   }
+});
+
+const menu = (page: Page) => page.getByRole("navigation", { name: "เมนูหลัก" });
+
+test("beside the Queue, a second press while the first is on its way is not a second song (#191)", async ({ page }) => {
+  await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Hana");
+  await page.goto(`/guilds/${G_PLAY}`);
+  await page.getByRole("tab", { name: "ค้นหา" }).click();
+  const pane = page.getByRole("tabpanel");
+  await pane.getByRole("tab", { name: "YouTube Music" }).click();
+  await pane.getByRole("searchbox", BOX).fill("lemon");
+  const playNow = pane.getByRole("button", { name: "เล่นเลย" });
+  received.length = 0;
+  answer = { ok: true, undo: "u1" };
+  const release = hold();
+  await playNow.click();
+  await expect(pane.getByText("กำลังเปิด Lemon")).toBeVisible();
+  await playNow.click();
+  await page.waitForTimeout(500);
+  expect(received).toHaveLength(1);
+  release();
+  await expect(pane.getByText("เล่น Lemon แล้ว")).toBeVisible();
+  await expect(pane.getByRole("button", { name: "เลิกทำ" })).toBeVisible();
+});
+
+test("what became of a song, and its undo, follow the user to the next page (#190, #191)", async ({ page }) => {
+  const stop = await playIdol();
+  await onSearch(page);
+  await page.getByRole("searchbox", BOX).fill("lemon");
+  const playNow = page.getByTestId("top-result").getByRole("button", { name: "เล่นเลย" });
+  const undo = page.getByRole("button", { name: "เลิกทำ" });
+  answer = { ok: true, undo: "u1" };
+  await playNow.click();
+  await expect(undo).toBeVisible();
+  await menu(page).getByRole("link", { name: "เพลง" }).click();
+  await expect(page).toHaveURL(`/guilds/${G_PLAY}`);
+  answer = { ok: true };
+  await undo.click();
+  await expect(page.getByText("กลับไปเล่นเพลงเดิมต่อแล้ว")).toBeVisible();
+  await stop();
+  expect(received.at(-1)).toMatchObject({ guildId: G_PLAY, command: { action: "undoPlayNow", id: "u1" } });
+
+  // Refused after the page was left.
+  await menu(page).getByRole("link", { name: "ค้นหา" }).click();
+  await page.getByRole("tab", { name: "YouTube Music" }).click();
+  await page.getByRole("searchbox", BOX).fill("lemon");
+  received.length = 0;
+  answer = { ok: false, error: "not-found" };
+  const release = hold();
+  await playNow.click();
+  await expect.poll(() => received.length).toBe(1);
+  await menu(page).getByRole("link", { name: "ที่ถูกใจ" }).click();
+  await expect(page).toHaveURL("/library");
+  release();
+  await expect(page.getByText("เล่นใน Play Club ไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
+});
+
+test("an undo offered inside split screen is still there after leaving it (#191, #199)", async ({ page }) => {
+  await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Hana");
+  await page.evaluate(() => window.localStorage.setItem("narze.songLayout", "split"));
+  await page.goto(`/guilds/${G_PLAY}`);
+  const add = page.getByRole("region", { name: "เพิ่มเพลง" });
+  await add.getByRole("tab", { name: "YouTube Music" }).click();
+  await add.getByRole("searchbox", BOX).fill("lemon");
+  answer = { ok: true, undo: "u1" };
+  await add.getByRole("button", { name: "เล่นเลย" }).click();
+  const undo = page.getByRole("button", { name: "เลิกทำ" });
+  // Said once, beside the search.
+  await expect(add.getByRole("button", { name: "เลิกทำ" })).toBeVisible();
+  await expect(undo).toHaveCount(1);
+  await menu(page).getByRole("link", { name: "ที่ถูกใจ" }).click();
+  await expect(page).toHaveURL("/library");
+  await expect(undo).toBeVisible();
+});
+
+test("signing out takes the undo with it: the next user is not offered it (#191)", async ({ page }) => {
+  await onSearch(page);
+  await page.getByRole("searchbox", BOX).fill("lemon");
+  answer = { ok: true, undo: "u1" };
+  await page.getByTestId("top-result").getByRole("button", { name: "เล่นเลย" }).click();
+  const undo = page.getByRole("button", { name: "เลิกทำ" });
+  await expect(undo).toBeVisible();
+  await signOut(page);
+  await signInHere(page, "Hana");
+  await expect(page.getByRole("heading", { name: "ตั้งค่า", level: 1 })).toBeVisible();
+  await expect(undo).toHaveCount(0);
 });

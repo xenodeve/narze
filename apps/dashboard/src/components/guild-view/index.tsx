@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { BotStatusCard } from "@/components/bot-status-card";
 import { NowPlaying, PlayerSkeleton } from "@/components/now-playing";
-import { useSession } from "@/lib/session";
+import { useUserId } from "@/lib/session";
 import { useSongLayout } from "@/lib/song-layout";
 import { usePlayer } from "@/lib/use-player";
 import { useWide } from "@/lib/use-wide";
@@ -28,18 +28,18 @@ const Rooms = dynamic(() => import("@/components/song-layouts/rooms").then((m) =
  * goes past it to this page (#186), so the page says it too.
  */
 export function GuildView({ guildId }: { guildId: string }) {
-  const session = useSession();
+  const userId = useUserId();
   const wide = useWide();
   const layout = useSongLayout();
-  const player = usePlayer(guildId, session.status === "signed-in" ? session.userId : "");
+  const player = usePlayer(guildId, userId);
 
-  if (session.status !== "signed-in") return null;
+  if (!userId) return null;
   if (!wide && player.status === "ready" && player.state?.current) return <Home />;
   const Layout = !wide || layout === "sheet" ? NowPlaying : layout === "split" ? Split : Rooms;
   return (
     <div className={styles.view}>
       {wide ? <BotStatusCard /> : null}
-      <Layout guildId={guildId} userId={session.userId} />
+      <Layout guildId={guildId} userId={userId} />
     </div>
   );
 }

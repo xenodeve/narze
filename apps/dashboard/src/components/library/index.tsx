@@ -19,6 +19,7 @@ import { LoadError } from "@/components/load-error";
 import { formatTime } from "@/components/now-playing/progress";
 import { Toast, type ToastMessage, toastOf } from "@/components/toast";
 import { isSpotifyLink, useSources } from "@/lib/catalog";
+import { initial } from "@/lib/format";
 import {
   changePlaylist,
   createPlaylist,
@@ -125,7 +126,7 @@ function Playlists() {
                   <img className={styles.cover} src={p.thumbnail} alt="" width={160} height={160} loading="lazy" />
                 ) : (
                   <span className={styles.cover} aria-hidden="true">
-                    {Array.from(p.name)[0] ?? "♪"}
+                    {p.name ? initial(p.name) : "♪"}
                   </span>
                 )}
                 <span className={styles.name}>{p.name}</span>

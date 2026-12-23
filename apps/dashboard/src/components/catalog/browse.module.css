@@ -83,16 +83,3 @@
   padding: 0;
   list-style: none;
 }
-
-.loading {
-  height: 240px;
-  border-radius: var(--r3);
-  background: linear-gradient(90deg, transparent, var(--fill), transparent) 0 0 / 200% 100%;
-  animation: shimmer 1.4s linear infinite;
-}
-
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
-}

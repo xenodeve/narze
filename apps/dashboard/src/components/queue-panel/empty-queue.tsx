@@ -237,6 +237,13 @@ export function EmptyQueue({
   }, [guildId]);
   // Just cleared here, the Queue is not empty until the server says so.
   const wanted = useOnScreen(root) && !state?.queue.length;
+  // How long ago a song played is worked out as it is drawn, and nothing else may happen for hours.
+  const [, setMinutes] = useState(0);
+  useEffect(() => {
+    if (!wanted) return;
+    const timer = setInterval(() => setMinutes((n) => n + 1), 60_000);
+    return () => clearInterval(timer);
+  }, [wanted]);
   const played = `${both} ${playing}`;
   const [songs, retrySongs] = useAnswer<GuildSong>(recentSongs, guildId, wanted, played);
   const [most, retryMost] = useAnswer<VoiceMostPlayed>(

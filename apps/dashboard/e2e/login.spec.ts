@@ -1,6 +1,6 @@
 import { setFakeDiscordUser } from "@narze/fake-discord";
 import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Response, test } from "@playwright/test";
 import Redis from "ioredis";
 import { ART_ROWS } from "../src/lib/art";
 import { AUTH_STORAGE_KEY } from "../src/lib/supabase";
@@ -348,4 +348,41 @@ test("the sign-in page fits: nothing sideways, the button on screen, targets of 
     }
   }
   expect(wrong).toEqual([]);
+});
+
+test("signing out while Supabase Auth cannot be reached still leaves no session here (#185, #192)", async ({
+  page,
+}) => {
+  await signInThroughPopup(page, "May");
+  await page.route("**/auth/v1/logout**", (route) => route.abort());
+  await signOut(page);
+  expect(await storedSession(page)).toBeNull();
+  await page.reload();
+  await expect(signInButton(page)).toBeVisible();
+});
+
+test("signed in, but the account's code cannot be loaded: the page says so and can be tried again (#192)", async ({
+  page,
+}) => {
+  await signInThroughPopup(page, "May");
+  // From the network every time, so the scripts can be read and one of them cut off.
+  await page.route("**/_next/static/**/*.js*", (route) => route.continue());
+  const scripts: Response[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script") scripts.push(response);
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  const auth: string[] = [];
+  for (const script of scripts) if ((await script.text()).includes("grant_type=refresh_token")) auth.push(script.url());
+  expect(auth).toHaveLength(1);
+  await page.route(auth[0] ?? "", (route) => route.abort());
+  await page.reload();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("alert")).toContainText("โหลดบัญชีของคุณไม่ได้");
+  await expect(signInButton(page)).toHaveCount(0);
+  expect(await storedSession(page)).not.toBeNull();
+  await page.unroute(auth[0] ?? "");
+  await main.getByRole("button", { name: "ลองอีกครั้ง" }).click();
+  await expect(page.getByTestId("account-name")).toHaveText("May");
+  await expect(main.getByRole("alert")).toHaveCount(0);
 });

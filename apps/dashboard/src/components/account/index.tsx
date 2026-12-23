@@ -48,7 +48,7 @@ export function Account() {
 
   if (session.status === "loading") return <span className={styles.placeholder} aria-hidden="true" />;
 
-  if (session.status === "signed-out") return null;
+  if (session.status !== "signed-in") return null;
 
   return (
     <Link

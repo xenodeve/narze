@@ -12,6 +12,8 @@ export interface SessionUser {
 
 export type SessionView =
   | { status: "loading" }
+  /** A session is stored, but the code that reads it could not be downloaded. */
+  | { status: "failed" }
   | { status: "signed-out" }
   | { status: "signed-in"; userId: string; user: SessionUser; accessToken: string };
 
@@ -33,6 +35,7 @@ export function announceSignIn(result: SignInResult): void {
 
 const LOADING: SessionView = { status: "loading" };
 const SIGNED_OUT: SessionView = { status: "signed-out" };
+const FAILED: SessionView = { status: "failed" };
 
 let view: SessionView = LOADING;
 const listeners = new Set<() => void>();
@@ -70,6 +73,10 @@ function follow(): Promise<SupabaseClient> {
     });
     return supabase;
   });
+  // As in getSupabase: asked for again the next time.
+  following.catch(() => {
+    following = undefined;
+  });
   return following;
 }
 
@@ -79,16 +86,23 @@ async function refresh(): Promise<void> {
   publish(toView(data.session));
 }
 
+/** `refresh` for what nobody waits for. Never signed out when it fails: the session is still stored. */
+function load(): void {
+  refresh().catch(() => {
+    if (view.status === "loading") publish(FAILED);
+  });
+}
+
 function start(): void {
   if (started) return;
   started = true;
   fromRoot = returnedToRoot();
   // No stored session: show signed-out at once and never load the Supabase client for it.
-  if (hasStoredSession()) void refresh();
+  if (hasStoredSession()) load();
   else publish(SIGNED_OUT);
   results = openResults();
   results.addEventListener("message", (event: MessageEvent<SignInResult>) => {
-    if (event.data === "signed-in") void refresh();
+    if (event.data === "signed-in") load();
     else fromRoot = false;
   });
 }
@@ -105,6 +119,12 @@ export function useSession(): SessionView {
     () => view,
     () => LOADING,
   );
+}
+
+/** Who is signed in; empty while that is not known, and when nobody is. */
+export function useUserId(): string {
+  const session = useSession();
+  return session.status === "signed-in" ? session.userId : "";
 }
 
 /** The current access token, for REST calls. */
@@ -258,8 +278,14 @@ export async function signIn(signal: AbortSignal): Promise<void> {
   }
 }
 
+/** Leaves no session in this browser, even when Supabase Auth cannot be told; throws if one is still stored. */
 export async function signOut(): Promise<void> {
   const supabase = await getSupabase();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    // Supabase kept the session. This scope removes it before it asks the server, which may fail again.
+    await supabase.auth.signOut({ scope: "local" });
+    if (hasStoredSession()) throw error;
+  }
   publish(SIGNED_OUT);
 }

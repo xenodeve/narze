@@ -10,7 +10,8 @@ import { formatTime } from "@/components/now-playing/progress";
 import type { PlayTarget } from "@/components/select-server";
 import { isSoundCloudLink, isSpotifyCollectionLink, searchCatalog, sourceBadge, useSources } from "@/lib/catalog";
 import { REASON_TH } from "@/lib/control";
-import { useSession } from "@/lib/session";
+import { initial } from "@/lib/format";
+import { useUserId } from "@/lib/session";
 import { usePlayer } from "@/lib/use-player";
 import pill from "@/styles/pill-tabs.module.css";
 import styles from "./catalog.module.css";
@@ -31,14 +32,24 @@ const isLink = (text: string) => /^https?:\/\//i.test(text.trim());
 /** Where an artist card goes: Spotify artists have a page, YouTube channels theirs. */
 const artistHref = (a: SearchArtist) => (a.youtubeUrl ? `/channel/${a.id}` : `/artist/${a.id}`);
 
-/** An artist's or album's picture in the best match; the first letter when there is none. */
-function Art({ className, image, name }: { className: string | undefined; image?: string | null; name: string }) {
+/** An artist's or album's picture; the first letter when there is none. */
+function Art({
+  className,
+  image,
+  name,
+  size,
+}: {
+  className: string | undefined;
+  image?: string | null;
+  name: string;
+  size: number;
+}) {
   return image ? (
     // biome-ignore lint/performance/noImgElement: covers from the Spotify/YouTube CDNs
-    <img className={className} src={image} alt="" width={208} height={208} loading="lazy" />
+    <img className={className} src={image} alt="" width={size} height={size} loading="lazy" />
   ) : (
     <span className={className} aria-hidden="true">
-      {Array.from(name)[0] ?? "♪"}
+      {name ? initial(name) : "♪"}
     </span>
   );
 }
@@ -99,8 +110,7 @@ export function SongRow({ track, onPlay }: { track: SearchTrack; onPlay: (item: 
 
 /** Said before "เล่นเลย" is pressed (#191): the song it would cut, or why it cannot. Mounted per Guild. */
 function CutNote({ guildId }: { guildId: string }) {
-  const session = useSession();
-  const view = usePlayer(guildId, session.status === "signed-in" ? session.userId : "");
+  const view = usePlayer(guildId, useUserId());
   if (view.status !== "ready") return CUT_UNKNOWN;
   if (!view.permission.canControl) return REASON_TH[view.permission.reason];
   // Paused counts: it is cut all the same.
@@ -134,6 +144,7 @@ function TopResult({
         <Cover className={styles.cover} size={208} artwork={result.data.thumbnail} uri={result.data.uri} />
       ) : (
         <Art
+          size={208}
           className={`${styles.cover} ${result.type === "artist" ? styles.round : ""}`}
           image={result.data.imageUrl}
           name={name}
@@ -424,21 +435,7 @@ export function CardLink({
 }) {
   return (
     <Link href={href} className={styles.card}>
-      {image ? (
-        // biome-ignore lint/performance/noImgElement: artist/album cover from Spotify/YouTube CDNs
-        <img
-          className={round ? styles.round : styles.square}
-          src={image}
-          alt=""
-          width={120}
-          height={120}
-          loading="lazy"
-        />
-      ) : (
-        <span className={round ? styles.round : styles.square} aria-hidden="true">
-          {Array.from(name)[0] ?? "♪"}
-        </span>
-      )}
+      <Art className={round ? styles.round : styles.square} image={image} name={name} size={120} />
       <span className={styles.cardName}>{name}</span>
       {sub ? <span className={styles.sub}>{sub}</span> : null}
     </Link>
