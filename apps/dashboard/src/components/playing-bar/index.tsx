@@ -15,18 +15,23 @@ const MESSAGE_MS = 5000;
 
 /**
  * The song playing in the Current Guild, on every page but its own (#187, DESIGN.md §4). A press on
- * the song opens its page. Without Control Permission the reason is there instead of the buttons.
+ * the song opens its page, or on a phone unfolds the player over this one (`onUnfold`, #188). Without Control Permission the reason is there instead of the buttons.
  */
 export function PlayingBar({
   guildId,
   state,
   track,
   permission,
+  covered,
+  onUnfold,
 }: {
   guildId: string;
   state: PlayerState;
   track: Track;
   permission: Permission;
+  /** The player lies over the bar: nothing in it can be reached. */
+  covered?: boolean;
+  onUnfold?: () => void;
 }) {
   const { paused, message, run, togglePause, dismiss } = usePlayback(guildId, state);
   useEffect(() => {
@@ -39,6 +44,7 @@ export function PlayingBar({
     <section
       className={styles.bar}
       aria-label="เพลงที่กำลังเล่น"
+      inert={covered}
       data-playing-bar
       data-locked={permission.canControl ? undefined : ""}
       data-testid="playing-bar"
@@ -53,11 +59,18 @@ export function PlayingBar({
           )}
         </span>
         <div className={styles.text}>
-          {/* Not prefetched: it is on every page, and the song page is the heaviest (#140). */}
-          <Link className={styles.title} href={`/guilds/${guildId}`} prefetch={false}>
-            <span className="sr-only">เปิดหน้าเพลง </span>
-            {track.title}
-          </Link>
+          {onUnfold ? (
+            <button type="button" className={styles.title} onClick={onUnfold} data-unfold>
+              <span className="sr-only">เปิดหน้าเพลง </span>
+              {track.title}
+            </button>
+          ) : (
+            // Not prefetched: it is on every page, and the song page is the heaviest (#140).
+            <Link className={styles.title} href={`/guilds/${guildId}`} prefetch={false}>
+              <span className="sr-only">เปิดหน้าเพลง </span>
+              {track.title}
+            </Link>
+          )}
           {message ? (
             <p role="alert" className={styles.message} data-testid="control-message">
               {message}

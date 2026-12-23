@@ -4,15 +4,23 @@
   margin-top: 18px;
 }
 
-.row {
+/* Shuffle, restart, pause, skip, loop in one row, the volume under it (#188). */
+.transport {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  min-width: 0;
+}
+
+.row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 340px;
+  margin-inline: auto;
 }
 
 .icon,
@@ -59,6 +67,12 @@
   inset: -4px;
 }
 
+.icon[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
 /* Primary = ink fill, not blue (DESIGN.md §2 rule 2). */
 .primary {
   display: grid;
@@ -70,6 +84,29 @@
   color: var(--bg);
 }
 
+.row .icon {
+  width: 44px;
+  height: 44px;
+}
+
+.row .icon:not([aria-pressed="true"]) {
+  border-color: transparent;
+}
+
+.row .icon::after {
+  inset: 0;
+}
+
+.row .primary {
+  width: 64px;
+  height: 64px;
+}
+
+.row .primary svg {
+  width: 26px;
+  height: 26px;
+}
+
 .pill,
 .primaryPill {
   height: 36px;
@@ -79,12 +116,6 @@
   color: var(--ink);
   font-size: 0.875rem;
   white-space: nowrap;
-}
-
-.pill[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
 }
 
 .primaryPill {
@@ -110,6 +141,18 @@
 .volume input {
   flex: 1;
   accent-color: var(--accent);
+}
+
+.transport .volume {
+  width: 100%;
+  min-width: 0;
+  max-width: 340px;
+  margin-inline: auto;
+}
+
+.transport .volume input {
+  min-width: 0;
+  height: 44px;
 }
 
 .speaker {

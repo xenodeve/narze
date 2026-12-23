@@ -2,11 +2,18 @@
 
 import type { Track } from "@narze/shared";
 import dynamic from "next/dynamic";
+import { lazy, Suspense, useEffect } from "react";
+import { Skeleton } from "@/components/skeleton";
 import { useTrackNotifications } from "@/lib/notifications";
+import { dropPlayerEntry } from "@/lib/player-history";
 import { usePlayer } from "@/lib/use-player";
+import { useWide } from "@/lib/use-wide";
+import styles from "./room.module.css";
 
 // Not on the song page, so that page does not load it (#140).
 const PlayingBar = dynamic(() => import("@/components/playing-bar").then((m) => m.PlayingBar), { ssr: false });
+// Not next/dynamic: what stands in for it while it loads depends on the page.
+const PhonePlayer = lazy(() => import("@/components/phone-player").then((m) => ({ default: m.PhonePlayer })));
 
 /** Mounted once the Player is known, so the song already playing then is not news. */
 function TrackNotifier({ guildId, track }: { guildId: string; track: Track | null }) {
@@ -14,20 +21,56 @@ function TrackNotifier({ guildId, track }: { guildId: string; track: Track | nul
   return null;
 }
 
+interface RoomProps {
+  guildId: string;
+  userId: string;
+  songPage: boolean;
+  /** Told whether the phone's player lies over the page. */
+  onCover: (covered: boolean) => void;
+}
+
 /**
  * One Guild's Player while the user moves between pages (#187). Always mounted, so its live
- * subscription outlives every page; it notifies of new songs and shows the playing bar.
+ * subscription outlives every page; it notifies of new songs and shows the playing bar, which on a
+ * phone unfolds into the whole player (#188).
  */
-export function Room({ guildId, userId, songPage }: { guildId: string; userId: string; songPage: boolean }) {
+export function Room({ guildId, userId, songPage, onCover }: RoomProps) {
   const view = usePlayer(guildId, userId);
+  const wide = useWide();
+  const track = view.status === "ready" ? (view.state?.current ?? null) : null;
+  // Nothing to unfold any more: the next song must not open the player over a page by itself.
+  const idle = view.status === "ready" && !track;
+  useEffect(() => {
+    if (idle) dropPlayerEntry();
+  }, [idle]);
+
   if (view.status !== "ready") return null;
   const { state, permission } = view;
   return (
     <>
-      <TrackNotifier guildId={guildId} track={state?.current ?? null} />
-      {state?.current && !songPage ? (
-        <PlayingBar guildId={guildId} state={state} track={state.current} permission={permission} />
-      ) : null}
+      <TrackNotifier guildId={guildId} track={track} />
+      {!state || !track ? null : !wide ? (
+        <Suspense
+          fallback={
+            songPage ? (
+              <div className={styles.waiting} role="status" aria-busy="true" aria-label="กำลังโหลดเพลง">
+                <Skeleton />
+              </div>
+            ) : null
+          }
+        >
+          <PhonePlayer
+            guildId={guildId}
+            player={view}
+            state={state}
+            track={track}
+            songPage={songPage}
+            onCover={onCover}
+          />
+        </Suspense>
+      ) : songPage ? null : (
+        <PlayingBar guildId={guildId} state={state} track={track} permission={permission} />
+      )}
     </>
   );
 }

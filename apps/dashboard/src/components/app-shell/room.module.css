@@ -1,0 +1,13 @@
+/* The phone's player while its code loads: the same place, so the page under it never shows (#188). */
+.waiting {
+  position: fixed;
+  inset: var(--nav-h) 0 0;
+  z-index: 6;
+  background: var(--bg);
+}
+
+.waiting > span {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+}

@@ -30,18 +30,19 @@ interface QueueColumnProps {
 
 /**
  * The Queue of one Guild, beside every page of a wide screen (#187, DESIGN.md §4). In the app shell,
- * so it stays as it is while pages change. On a phone it is under the song page only, and does not
- * load anywhere else.
+ * so it stays as it is while pages change. On a phone it is under the song page only, while nothing
+ * plays: the player has its own (#188). It does not load anywhere else.
  */
 export function QueueColumn(props: QueueColumnProps) {
   const wide = useWide();
-  return wide || props.page === "song" ? <Column {...props} /> : null;
+  return wide || props.page === "song" ? <Column {...props} wide={wide} /> : null;
 }
 
-function Column({ guildId, userId, page }: QueueColumnProps) {
+function Column({ guildId, userId, page, wide }: QueueColumnProps & { wide: boolean }) {
   const view = usePlayer(guildId, userId);
   // Not this user's server: its page says so. A failed load says so once, on the song page itself.
   if (view.status === "forbidden" || (view.status === "failed" && page === "song")) return null;
+  if (!wide && view.status === "ready" && view.state?.current) return null;
   return (
     <aside className={styles.column} aria-label="คิวเพลง" data-queue-column data-testid="queue-column">
       {view.status === "loading" ? (

@@ -2,13 +2,12 @@
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(24px, 4vw, 48px);
 }
 
 .stage {
   position: relative;
   isolation: isolate;
-  container-type: inline-size;
+  container: stage / inline-size;
   overflow: hidden;
   min-height: 360px;
   border: 1px solid var(--line);
@@ -22,6 +21,31 @@
   min-height: min(640px, 78vh);
 }
 
+/*
+ * A song and all its controls fit one screen (#188): the height is the screen's, and the artwork
+ * takes what the controls leave. Nothing in here scrolls.
+ */
+.playing {
+  container-type: size;
+  min-height: 0;
+  height: clamp(520px, calc(100dvh - var(--nav-h) - 48px), 860px);
+}
+
+/* On a wide screen the page keeps 24px above and below the stage, not the usual padding (app-shell). */
+@media (min-width: 901px) {
+  .page {
+    margin-block: calc(24px - clamp(24px, 4vw, 48px));
+  }
+}
+
+/* In the phone's player: the player is the surface. */
+.stage[data-phone] {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
 .stageFill {
   position: absolute;
   inset: 0;
@@ -32,29 +56,63 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(20px, 3vw, 36px);
-  padding: clamp(20px, 3.5vw, 40px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: clamp(16px, 3cqw, 28px);
 }
 
-/* The stage, not the viewport, decides: beside a sidebar it can be narrow on a wide screen. */
-@container (max-width: 680px) {
-  .content {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
+.playing .content {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  height: 100%;
+  padding-top: 16px;
+}
+
+.stage[data-phone] .content {
+  padding: 8px max(var(--gutter), env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
+    max(var(--gutter), env(safe-area-inset-left));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+}
+
+.stage[data-phone] .status {
+  text-align: center;
+}
+
+/* Where the artwork may be: its box is a square of the smaller side. */
+.frame {
+  container: frame / size;
+  display: grid;
+  place-items: center;
+  min-height: 0;
 }
 
 /* Artwork reserves its box (CLS 0) and gets nothing tinted next to it (DESIGN.md §2 rule 7). */
 .art {
   position: relative;
-  width: clamp(200px, 26vw, 280px);
+  width: min(100cqw, 100cqh, 480px);
   aspect-ratio: 1;
   border-radius: var(--r3);
   overflow: hidden;
   background: var(--fill);
   box-shadow: var(--shadow-window);
+}
+
+/* No room left for a picture worth looking at. */
+@container frame (max-height: 48px) {
+  .art {
+    display: none;
+  }
 }
 
 .artEmpty {
@@ -79,8 +137,38 @@
 
 .meta {
   display: grid;
-  gap: 6px;
+  gap: 8px;
+  justify-self: center;
+  width: 100%;
   min-width: 0;
+  max-width: 460px;
+}
+
+/* The bell and the heart sit beside the words, which wrap in what is left. */
+.song {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.words {
+  min-width: 0;
+}
+
+/* Both load late; their place is kept, so the title does not wrap again. */
+.marks {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  min-width: 106px;
+  min-height: 52px;
+  margin-right: -10px;
+}
+
+/* The bell alone: its words are its name, for assistive technology. */
+.marks :global(.bell-toggle__say) {
+  display: none;
 }
 
 .label {
@@ -88,6 +176,10 @@
   color: var(--ink-2);
   font-size: 0.8125rem;
   font-weight: 500;
+}
+
+.status .label {
+  line-height: 1.5;
 }
 
 /* Track title swap: 280 ms, blur sharpening (DESIGN.md §7). */
@@ -108,9 +200,27 @@
   }
 }
 
+.playing .title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(1.25rem, 4cqw, 1.5rem);
+  /* Room for Thai marks above and below, which the clipping would cut. */
+  line-height: 1.45;
+}
+
 .author {
   margin: 0;
   color: var(--ink-2);
+}
+
+.playing .author {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .requester {
@@ -120,6 +230,10 @@
   gap: 8px;
   color: var(--ink-2);
   font-size: 0.875rem;
+}
+
+.playing .requester {
+  margin-top: 4px;
 }
 
 .requester img {
@@ -150,6 +264,23 @@
   margin: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+/* On the stage the seek bar has a full target around it; its row is that tall already. */
+.playing .progress {
+  margin: 0;
+  padding-top: 14px;
+}
+
+.playing .seek {
+  inset: -20px 0;
+  height: 44px;
+}
+
+/* One gap between all of them. */
+.playing .meta > :last-child {
+  gap: 8px;
+  margin: 0;
 }
 
 .track:has(.seek:focus-visible) {
@@ -183,16 +314,13 @@
 .idle {
   display: grid;
   gap: 8px;
-  grid-column: 1 / -1;
   max-width: 30em;
 }
 
 .avatar {
-  position: absolute;
-  top: clamp(16px, 2.5vw, 28px);
-  right: clamp(16px, 2.5vw, 28px);
-  width: 56px;
-  height: 56px;
+  flex: none;
+  width: 40px;
+  height: 40px;
 }
 
 .next {
@@ -259,15 +387,16 @@
   color: var(--ink-2);
 }
 
-/* In the flow, under the controls: the top-right corner belongs to the Bot Avatar. */
 .bell {
-  grid-column: 1 / -1;
   display: flex;
-  margin-top: 4px;
+  margin-top: 12px;
 }
 
 .settingsLink {
-  justify-self: end;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink-2);
   font-size: 0.8125rem;
 }
@@ -290,5 +419,52 @@
     opacity: 0;
     filter: blur(4px);
     transform: translateY(8px);
+  }
+}
+
+/* Short: who asked for it gives way to the controls. */
+@container stage (max-height: 540px) {
+  .playing .requester {
+    display: none;
+  }
+}
+
+/*
+ * A phone held sideways, or a short window: the artwork moves beside the controls, and the volume
+ * beside the transport.
+ */
+@container stage (max-height: 540px) and (min-width: 500px) {
+  .playing .content {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 20px;
+    row-gap: 4px;
+  }
+
+  .playing .head {
+    grid-area: 1 / 2;
+  }
+
+  .playing .frame {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .playing .meta {
+    grid-area: 2 / 2;
+    align-self: center;
+    gap: 4px;
+  }
+
+  .playing .title {
+    -webkit-line-clamp: 1;
+  }
+
+  .playing .progress {
+    padding-top: 10px;
+  }
+
+  .playing .meta fieldset {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 120px);
+    align-items: center;
   }
 }

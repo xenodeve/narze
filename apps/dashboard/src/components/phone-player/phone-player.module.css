@@ -1,0 +1,138 @@
+/*
+ * A phone's player (#188): it fills the screen under the top bar, and slides down until its top edge
+ * is the playing bar's. --y is how far the finger has dragged it, --show how much of it a drag from
+ * the bar has uncovered; both are set only while dragging.
+ */
+.sheet {
+  --folded: calc(100% - var(--dock-h));
+  position: fixed;
+  inset: var(--nav-h) 0 0;
+  /* Over the bar and the bottom menu, under the top bar and its voice sheet. */
+  z-index: 6;
+  overflow: clip;
+  background: var(--bg);
+  transform: translateY(clamp(0px, var(--y, 0px), var(--folded)));
+  /* Up and down is ours: no scroll, no pull-to-refresh. Sideways and pinching stay the browser's. */
+  touch-action: pan-x pinch-zoom;
+}
+
+/* Without this the browser may take a drag on the seek bar or the volume for a scroll. */
+.sheet input {
+  touch-action: none;
+}
+
+.sheet:focus-visible {
+  outline: none;
+}
+
+.root[data-open="false"] .sheet {
+  opacity: var(--show, 0);
+  transform: translateY(clamp(0px, calc(var(--folded) + var(--y, 0px)), var(--folded)));
+  pointer-events: none;
+}
+
+/* On the move it is a sheet; at rest it is the screen. */
+.root[data-slide] .sheet {
+  border-radius: var(--r-window) var(--r-window) 0 0;
+  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.3);
+}
+
+/* Under a finger it follows at once. */
+.root[data-slide]:not([data-drag]) .sheet {
+  transition:
+    transform var(--t-glide) var(--ease),
+    opacity 80ms linear;
+}
+
+/* The bar comes back only once the player is almost down on it. */
+.root[data-slide][data-open="false"]:not([data-drag]) .sheet {
+  transition:
+    transform var(--t-glide) var(--ease),
+    opacity 120ms linear 260ms;
+}
+
+.root[data-drag] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@starting-style {
+  .root[data-slide][data-open="true"] .sheet {
+    opacity: 0;
+    transform: translateY(var(--folded));
+  }
+}
+
+/* The handle says it can be pulled. */
+.sheet::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  z-index: 2;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 4px;
+  background: var(--ink-3);
+}
+
+.fold,
+.openQueue,
+.close {
+  flex: none;
+  height: 44px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fold {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  margin-left: -10px;
+  padding: 0;
+  border: 0;
+}
+
+.openQueue,
+.close {
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+:is(.fold, .openQueue, .close):active {
+  transform: translateY(1px);
+}
+
+@media (hover: hover) {
+  :is(.fold, .openQueue, .close):hover {
+    background: var(--fill);
+  }
+}
+
+/* The Queue, over the player and as tall. Its motion is the shared dialog rule (base.css). */
+.queue {
+  width: 100%;
+  max-width: 100%;
+  height: calc(100dvh - var(--nav-h));
+  max-height: none;
+  margin: auto 0 0;
+  padding: 8px max(var(--gutter), env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom))
+    max(var(--gutter), env(safe-area-inset-left));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--r-window) var(--r-window) 0 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.close {
+  display: block;
+  margin: 0 0 8px auto;
+}

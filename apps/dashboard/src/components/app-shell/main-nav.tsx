@@ -73,9 +73,9 @@ export function SideNav({ songHref, children }: { songHref: string; children: Re
 }
 
 /** The bottom menu of a phone (#185). CSS shows this or the left menu, never both. */
-export function BottomNav() {
+export function BottomNav({ inert }: { inert: boolean }) {
   return (
-    <nav aria-label="เมนูหลัก" className={styles.bottom}>
+    <nav aria-label="เมนูหลัก" className={styles.bottom} inert={inert}>
       <NavLink section="song" href="/" label="หน้าแรก" icon={Home01Icon} />
       {PAGES.map((page) => (
         <NavLink key={page.href} {...page} />

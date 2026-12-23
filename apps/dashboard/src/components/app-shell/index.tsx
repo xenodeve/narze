@@ -91,7 +91,8 @@ function Sidebar({ userId, currentId, pathId }: { userId: string; currentId: str
  * the bottom at ≤ 900px. The left one lists the user's servers in the supplied BranchedMenu. The
  * (app) layout renders it once, so it lives across page changes (#168). A server's page makes that
  * server the tab's Current Guild (#186), whose name the top bar shows on every page. Its song and
- * Queue (#187) are here too, outside the part a page change replaces.
+ * Queue (#187) are here too, outside the part a page change replaces. A phone's player (#188) lies over
+ * all of it but the top bar, and what it covers cannot be reached.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useSession();
@@ -111,7 +112,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const guild = current.status === "ready" && (member || !guildId) ? current.guild : null;
   // What the playing bar and the Queue are of: the server whose page this is, else the current one.
   const room = guildId || (current.status === "ready" ? (current.guild?.id ?? "") : "");
+  const [covered, setCovered] = useState(false);
   const songPage = guildId !== "" && pathname === `/guilds/${guildId}`;
+  // Voice Commands go with the song: on its page, and in the player wherever that is open.
+  const speakTo = guildId || (covered ? room : "");
   const change = (id: string) => {
     setCurrentGuild(id);
     // A server's own page has to follow; every other page stays where it is.
@@ -125,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         {guild ? <GuildSwitch guild={guild} onPick={change} /> : null}
         <span className={styles.barEnd}>
-          {guildId && session.status === "signed-in" ? <VoiceControl key={guildId} guildId={guildId} /> : null}
+          {speakTo && session.status === "signed-in" ? <VoiceControl key={speakTo} guildId={speakTo} /> : null}
           <Account />
         </span>
       </header>
@@ -135,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {session.status === "signed-in" ? (
           <Sidebar userId={session.userId} currentId={guild?.id} pathId={guildId} />
         ) : null}
-        <main className={styles.content}>
+        <main className={styles.content} inert={covered}>
           {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
               `page` motion; a search-param change (a tab) does not replay it (#172). */}
           <div key={pathname} className={styles.page} data-testid="page">
@@ -151,8 +155,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
         ) : null}
       </div>
-      {userId && room ? <Room key={room} guildId={room} userId={userId} songPage={songPage} /> : null}
-      {session.status === "signed-in" ? <BottomNav /> : null}
+      {userId && room ? (
+        <Room key={room} guildId={room} userId={userId} songPage={songPage} onCover={setCovered} />
+      ) : null}
+      {session.status === "signed-in" ? <BottomNav inert={covered} /> : null}
     </div>
   );
 }

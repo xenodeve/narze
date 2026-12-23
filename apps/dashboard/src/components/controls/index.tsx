@@ -1,5 +1,7 @@
 "use client";
 
+import { RefreshIcon, RepeatIcon, RepeatOne01Icon, ShuffleIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerAction, PlayerState } from "@narze/shared";
 import { useState } from "react";
 import { type ControlAck, REASON_TH } from "@/lib/control";
@@ -16,13 +18,17 @@ interface ControlsProps {
   guildId: string;
   state: PlayerState | null;
   permission: Permission;
+  /** With the field that adds a song. */
+  canAdd: boolean;
 }
 
 /** Playback controls (#101). Optimistic where the result is predictable; reverts when the server refuses. */
-export function Controls({ guildId, state, permission }: ControlsProps) {
+export function Controls({ guildId, state, permission, canAdd }: ControlsProps) {
   const { paused, message, run, togglePause } = usePlayback(guildId, state);
   const disabled = !permission.canControl;
   const playing = Boolean(state?.current);
+  const loop = state?.loop ?? "off";
+  const short = (state?.queue.length ?? 0) < 2;
 
   return (
     <div className={styles.controls} data-testid="controls" data-can-control={permission.canControl}>
@@ -34,57 +40,60 @@ export function Controls({ guildId, state, permission }: ControlsProps) {
       ) : null}
       {/* Nothing playing: no dead transport (#176), only adding a song (and picking the channel). */}
       {playing ? (
-        <fieldset className={styles.row}>
+        <fieldset className={styles.transport}>
           <legend className="sr-only">ควบคุมการเล่น</legend>
-          <button
-            type="button"
-            className={styles.icon}
-            onClick={() => void run({ action: "previous" })}
-            disabled={disabled}
-            aria-label="เริ่มเพลงนี้ใหม่"
-            title="เริ่มเพลงนี้ใหม่"
-          >
+          <div className={styles.row}>
+            <button
+              type="button"
+              className={styles.icon}
+              onClick={() => void run({ action: "shuffle" })}
+              disabled={disabled || short}
+              aria-label="สลับคิว"
+              title={short ? "สลับได้เมื่อคิวมีอย่างน้อย 2 เพลง" : "สลับลำดับคิว"}
+            >
+              <HugeiconsIcon icon={ShuffleIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
             {/* ↺, not |◀: it restarts this track; there is no previous one (spec #107). */}
-            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
-              <path
-                d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3M3.5 2.5v2.8h2.8"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            <button
+              type="button"
+              className={styles.icon}
+              onClick={() => void run({ action: "previous" })}
+              disabled={disabled}
+              aria-label="เริ่มเพลงนี้ใหม่"
+              title="เริ่มเพลงนี้ใหม่"
+            >
+              <HugeiconsIcon icon={RefreshIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <PauseButton paused={paused} onClick={togglePause} disabled={disabled} />
+            <SkipButton onClick={() => void run({ action: "skip" })} disabled={disabled} />
+            <button
+              type="button"
+              className={styles.icon}
+              onClick={() => void run({ action: "loop", mode: null })}
+              disabled={disabled}
+              aria-pressed={loop !== "off"}
+              aria-label={LOOP_LABEL[loop]}
+              title={LOOP_LABEL[loop]}
+            >
+              <HugeiconsIcon
+                icon={loop === "track" ? RepeatOne01Icon : RepeatIcon}
+                size={20}
+                strokeWidth={1.75}
+                aria-hidden="true"
               />
-            </svg>
-          </button>
-          <PauseButton paused={paused} onClick={togglePause} disabled={disabled} />
-          <SkipButton onClick={() => void run({ action: "skip" })} disabled={disabled} />
-          <button
-            type="button"
-            className={styles.pill}
-            onClick={() => void run({ action: "loop", mode: null })}
-            disabled={disabled}
-            aria-pressed={(state?.loop ?? "off") !== "off"}
-          >
-            {LOOP_LABEL[state?.loop ?? "off"]}
-          </button>
-          <button
-            type="button"
-            className={styles.pill}
-            onClick={() => void run({ action: "shuffle" })}
-            disabled={disabled || (state?.queue.length ?? 0) < 2}
-            title={(state?.queue.length ?? 0) < 2 ? "สลับได้เมื่อคิวมีอย่างน้อย 2 เพลง" : "สลับลำดับคิว"}
-          >
-            สลับคิว
-          </button>
+            </button>
+          </div>
           <Volume state={state} run={run} disabled={disabled} />
         </fieldset>
       ) : null}
-      <AddTrack
-        guildId={guildId}
-        disabled={disabled}
-        run={run}
-        canPickChannel={!playing && (permission.reason === "server-owner" || permission.reason === "bot-owner")}
-      />
+      {canAdd ? (
+        <AddTrack
+          guildId={guildId}
+          disabled={disabled}
+          run={run}
+          canPickChannel={!playing && (permission.reason === "server-owner" || permission.reason === "bot-owner")}
+        />
+      ) : null}
       {message ? (
         <p role="alert" className={styles.message} data-testid="control-message">
           {message}

@@ -66,11 +66,17 @@
 }
 
 .title {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
+  font-family: inherit;
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.6;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
 }
 
 /* The whole of the song's side opens its page, not only the words. */
@@ -197,6 +203,8 @@
   .bar {
     display: flex;
     gap: 8px;
+    /* A swipe up on it unfolds the player (#188): not a scroll, nor a pull-to-refresh. */
+    touch-action: pan-x pinch-zoom;
   }
 
   .song {
