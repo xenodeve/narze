@@ -50,6 +50,7 @@
 
 /* The best match (#190). */
 .search .tophit {
+  position: relative;
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
   align-items: center;
@@ -91,6 +92,13 @@
   text-decoration: none;
 }
 
+/* One line of letters is under 44px: an album's or artist's whole card opens its page. */
+.info > :global(.song) a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
 /* Inside the letters' box: the clamp clips anything outside it. */
 .info > :global(.song) a:focus-visible {
   outline-offset: -2px;
@@ -103,6 +111,7 @@
 }
 
 .info > .acts {
+  position: relative;
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: 1fr 1fr;

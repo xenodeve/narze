@@ -73,9 +73,13 @@ test("search, open an artist, and play a track; the server is asked for once, th
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("yoasobi");
   const top = page.getByTestId("top-result");
   await expect(top).toContainText("YOASOBI");
-  await top.getByRole("link", { name: "YOASOBI" }).click();
+  await expect(top.getByRole("link", { name: "YOASOBI" })).toBeVisible();
+  // The whole card opens the page, not only the one line of its name, once that name has faded in.
+  await expect(async () => {
+    await top.click({ position: { x: 40, y: 40 }, timeout: 1000 });
+    await expect(page).toHaveURL("/artist/a1", { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
 
-  await expect(page).toHaveURL("/artist/a1");
   await expect(page.getByRole("heading", { name: "YOASOBI", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "THE BOOK" })).toBeVisible();
   await page.getByRole("button", { name: "เพิ่ม Idol ต่อคิว" }).click();
