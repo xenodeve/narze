@@ -94,7 +94,7 @@ test("moving between pages keeps the document and the shell; only the content ch
   await page.setViewportSize({ width: 800, height: 800 });
   await menu.getByRole("link", { name: "หน้าแรก" }).click();
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "Picture Club", exact: true }).click();
+  await page.getByRole("link", { name: /^Picture Club/ }).click();
   await expect(page).toHaveURL(`/guilds/${G_ICON}`);
   expect((await kept()).document).toBe(true);
 });
@@ -235,7 +235,10 @@ test("on a phone each main page is one tap in the bottom menu, and a server is r
   }
   // No folded menu is left to open: the servers are on home.
   await expect(page.locator("details")).toHaveCount(0);
-  await page.getByRole("main").getByRole("link", { name: "Picture Club", exact: true }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /^Picture Club/ })
+    .click();
   await expect(page).toHaveURL(`/guilds/${G_ICON}`);
   await expect.poll(() => marks(menu)).toEqual(["หน้าแรก:true"]);
 });

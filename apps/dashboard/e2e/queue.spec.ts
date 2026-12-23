@@ -275,9 +275,9 @@ test("the Queue works from the keyboard alone, focus is never lost, and clearing
   await press("ลบ K4 ออกจากคิว");
   await expect(rows(page)).toHaveText(["K2", "K5"]);
   await expect(button("ลบ K5 ออกจากคิว")).toBeFocused();
-  await press("เล่น K2 ตอนนี้");
+  await press(/^เล่นตอนนี้ K2/);
   await expect(rows(page)).toHaveText(["K5"]);
-  await expect(button("เล่น K5 ตอนนี้")).toBeFocused();
+  await expect(button(/^เล่นตอนนี้ K5/)).toBeFocused();
 
   heard.length = 0;
   await press("ล้างคิว");
@@ -346,7 +346,7 @@ test.describe("on a touch screen", () => {
     await expect(page.locator(".swipe-row")).toHaveCount(3);
     heard.length = 0;
 
-    const song = page.getByRole("button", { name: "เล่น T2 ตอนนี้" });
+    const song = page.getByRole("button", { name: "เล่นตอนนี้ T2" });
     const box = await song.boundingBox();
     if (!box) throw new Error("no layout");
     const [x, y] = [box.x + box.width - 10, box.y + box.height / 2];
@@ -361,7 +361,7 @@ test.describe("on a touch screen", () => {
     await expect(rows(page)).toHaveText(["T1", "T3"]);
     await expect.poll(() => heard).toEqual(["remove"]);
 
-    await page.getByRole("button", { name: "เล่น T3 ตอนนี้" }).tap();
+    await page.getByRole("button", { name: "เล่นตอนนี้ T3" }).tap();
     await expect(page.getByTestId("now-title")).toHaveText("T3");
     expect(heard).toEqual(["remove", "playNow"]);
   });
