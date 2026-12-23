@@ -107,6 +107,10 @@ const TWENTY_FOUR_SEVEN = "narze.twentyFourSeven";
 const SILENT = "narze.silent";
 /** Queue Recovery is restoring this Player; the track start that follows clears it. */
 const RECOVERING = "narze.recovering";
+/** Where the song was when the Lavalink node went away (#209); set until it plays again. */
+const LOST_AT = "narze.lostAt";
+/** The next track start is a paused song coming back: lavalink-client counts every start as playing. */
+const START_PAUSED = "narze.startPaused";
 /** The song the last play now cut (#191). It goes with the Player: never in the Queue Snapshot. */
 const CUT = "narze.cut";
 /** The cut song an undo is bringing back; its track start clears it. */
@@ -132,6 +136,10 @@ interface Cut {
 const warn = (what: string) => (error: unknown) =>
   console.warn(`[bot] ${what}: ${error instanceof Error ? error.message : String(error)}`);
 
+/** A dying node refuses requests a moment before its socket closes: wait this long to tell why one failed. */
+const NODE_GONE_MS = 1000;
+
+const isLost = (player: Player) => player.get<number | undefined>(LOST_AT) !== undefined;
 const isSilent = (player: Player) => player.get<boolean | undefined>(SILENT) === true;
 const flagsOf = (player: Player): AnnounceFlags => player.get<AnnounceFlags | undefined>(FLAGS) ?? NO_FLAGS;
 /** lavalink-client's `position` keeps counting from its last update while the Player is paused. */
@@ -256,7 +264,8 @@ export function createMusic({
         current: player.queue.current,
         queue: player.queue.tracks as LavalinkTrack[],
         position: player.position,
-        paused: player.paused,
+        // Without its node the song stands still, so no client may count on.
+        paused: player.paused || isLost(player),
         volume: player.volume,
         repeatMode: player.repeatMode,
         voiceChannelId: player.voiceChannelId,
@@ -267,7 +276,7 @@ export function createMusic({
         now: now(),
         epoch,
         lastSeekAt: player.get<number | undefined>(LAST_SEEK) ?? null,
-        recovering: player.get<boolean | undefined>(RECOVERING) === true,
+        recovering: player.get<boolean | undefined>(RECOVERING) === true || isLost(player),
       },
     );
     // Every published change is also what a restart would need (Queue Snapshot, #103). The write
@@ -295,8 +304,9 @@ export function createMusic({
 
   /** Writes this Player's Queue Snapshot; best-effort, like publishing. */
   async function save(player: Player): Promise<void> {
-    // While restoring, the Player has no current track yet: writing now would lose it.
-    if (!snapshots || !player.voiceChannelId || player.get<boolean | undefined>(RECOVERING)) return;
+    // While restoring, the Player has no current track yet: writing now would lose it. Without its node
+    // the snapshot of the moment it went away stands.
+    if (!snapshots || !player.voiceChannelId || player.get<boolean | undefined>(RECOVERING) || isLost(player)) return;
     const current = player.queue.current ? toStoredTrack(player.queue.current) : null;
     const snapshot: QueueSnapshot = {
       guildId: player.guildId,
@@ -344,7 +354,83 @@ export function createMusic({
     // The Dashboard shows "recovering" until the track starts; the notice above replaces Now Playing.
     player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
     await commit(player);
-    await player.play({ clientTrack: current, position: positionMs, paused: snapshot.paused });
+    await playFrom(player, { clientTrack: current, position: positionMs, paused: snapshot.paused });
+  }
+
+  /** lavalink-client hands a node's refusal back like an answer, and only a Player's answer names its Guild. */
+  function accepted(player: Player, answer: unknown): void {
+    const { guildId, message } = (answer ?? {}) as { guildId?: string; message?: string };
+    if (guildId !== player.guildId) throw new Error(message ?? "refused by Lavalink");
+  }
+
+  /** Plays a song that goes on where it was, paused if it was. */
+  async function playFrom(
+    player: Player,
+    options: { clientTrack: LavalinkTrack; position: number; paused: boolean; voice?: Player["voice"] },
+  ): Promise<void> {
+    player.set(START_PAUSED, options.paused);
+    accepted(player, await player.play(options as Parameters<Player["play"]>[0]));
+  }
+
+  /** The session of the connected node; undefined while it is away. A node that returns has a new one. */
+  const nodeSession = () => lavalink.nodeManager.leastUsedNodes()[0]?.sessionId ?? undefined;
+
+  /** After a failed request: whether the node of that session is gone, not just unwilling. */
+  async function nodeLeft(session: string | undefined): Promise<boolean> {
+    await Bun.sleep(NODE_GONE_MS);
+    return session === undefined || nodeSession() !== session;
+  }
+
+  /** Restores a snapshot; one that failed because the node went away is kept for its return. */
+  async function restoreOrKeep(snapshot: QueueSnapshot): Promise<boolean> {
+    const session = nodeSession();
+    try {
+      await restore(snapshot);
+      return true;
+    } catch (error) {
+      const left = await nodeLeft(session);
+      if (!left) warn(`recover ${snapshot.guildId}`)(error);
+      await lavalink
+        .getPlayer(snapshot.guildId)
+        ?.destroy(left ? "NodeDestroy" : undefined)
+        .catch(() => {});
+      if (!left) await snapshots?.clear(snapshot.guildId).catch(warn("clear Queue Snapshot"));
+      // Back already: the recovery its return started may have passed this Guild by.
+      return left && nodeSession() !== undefined ? restoreOrKeep(snapshot) : false;
+    }
+  }
+
+  /** Puts a Player the node lost on the node that is back: voice, volume, song, place and pause (#209). */
+  async function bringBack(player: Player): Promise<void> {
+    const positionMs = player.get<number | undefined>(LOST_AT);
+    if (positionMs === undefined || lavalink.getPlayer(player.guildId) !== player) return;
+    const session = nodeSession();
+    // The voice connection Discord gave is still good. Without one yet, ask: it follows by itself.
+    const { token, endpoint, sessionId } = player.voice;
+    const voice = token && endpoint && sessionId ? player.voice : undefined;
+    try {
+      if (!voice) await player.connect();
+      if (player.queue.current) {
+        // The same song going on: no notice, and not a new play.
+        player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
+        player.set(RECOVERING, true);
+        await playFrom(player, {
+          clientTrack: player.queue.current,
+          position: positionMs,
+          paused: player.paused,
+          ...(voice ? { voice } : {}),
+        });
+      } else if (voice) {
+        const playerOptions = { voice, volume: player.lavalinkVolume };
+        accepted(player, await player.node.updatePlayer({ guildId: player.guildId, playerOptions }));
+      }
+      // The answer of a node that has gone away again since must not clear the new mark.
+      if (nodeSession() === session) player.set(LOST_AT, undefined);
+    } catch (error) {
+      if (await nodeLeft(session)) return;
+      warn(`bring back ${player.guildId}`)(error);
+      await player.destroy();
+    }
   }
 
   async function search(player: Player, query: string, requester: Requester) {
@@ -410,10 +496,19 @@ export function createMusic({
     // The cut song goes on where it was (#191): no fresh copy from the start, and not a new play.
     const resumed = player.get<LavalinkTrack | undefined>(RESUMED) === track;
     player.set(RESUMED, undefined);
+    const recovered = player.get<boolean | undefined>(RECOVERING) === true;
+    player.set(RECOVERING, false);
+    player.set(LOST_AT, undefined);
+    if (player.get<boolean | undefined>(START_PAUSED)) {
+      player.paused = true;
+      player.playing = false;
+      player.lastPositionChange = null;
+    }
+    player.set(START_PAUSED, undefined);
     const addedAt = addedAtOf(track);
     // Spec #26 — swap a stale track as soon as it starts (v5 only fixed the metadata and kept
     // playing the stale one). The first moment of the old stream can still be heard.
-    if (!resumed && addedAt !== undefined && now() - addedAt > STALE_AFTER_MS && track.info.uri) {
+    if (!resumed && !recovered && addedAt !== undefined && now() - addedAt > STALE_AFTER_MS && track.info.uri) {
       const fresh = await player.search({ query: track.info.uri }, track.requester);
       const replacement = fresh.tracks[0] as LavalinkTrack | undefined;
       if (replacement) {
@@ -423,8 +518,6 @@ export function createMusic({
       }
     }
     bump(player);
-    const recovered = player.get<boolean | undefined>(RECOVERING) === true;
-    player.set(RECOVERING, false);
     const flags = { ...flagsOf(player), trackLoop: player.repeatMode === "track" };
     // Spec #25: the per-track flags last one track.
     player.set(FLAGS, NO_FLAGS);
@@ -526,6 +619,8 @@ export function createMusic({
   });
   // Spec #27: the queue ended. Without 24/7 the Bot leaves; with it the Player stays as an Idle Player.
   lavalink.on("queueEnd", (player, track, payload) => {
+    // The song that was coming back could not be loaded: nothing is coming back any more.
+    player.set(RECOVERING, false);
     const end = () => (is247(player) ? commit(player) : player.destroy().then(() => {}));
     const cut = player.get<Cut | undefined>(CUT);
     // #191: the song that cut another could not be loaded, and nothing is queued: the cut song goes on.
@@ -692,6 +787,8 @@ export function createMusic({
       if (!snapshots) return 0;
       let restored = 0;
       for (const snapshot of await snapshots.all()) {
+        // Away again: its return starts the next recovery.
+        if (nodeSession() === undefined) break;
         if (lavalink.getPlayer(snapshot.guildId)) continue;
         if (!keep(snapshot)) {
           await snapshots.clear(snapshot.guildId).catch(warn("clear Queue Snapshot"));
@@ -699,25 +796,37 @@ export function createMusic({
           history?.playerGone(snapshot.guildId);
           continue;
         }
-        try {
-          // In the Guild's queue of work, so a /play arriving meanwhile waits for the restore. A
-          // /play that got there first started a Player of its own: that one wins.
-          const done = await serial(snapshot.guildId, async () => {
-            if (lavalink.getPlayer(snapshot.guildId)) return false;
-            await restore(snapshot);
-            return true;
-          });
-          if (done) restored += 1;
-        } catch (error) {
-          warn(`recover ${snapshot.guildId}`)(error);
-          await lavalink
-            .getPlayer(snapshot.guildId)
-            ?.destroy()
-            .catch(() => {});
-          await snapshots.clear(snapshot.guildId).catch(warn("clear Queue Snapshot"));
-        }
+        // In the Guild's queue of work, so a /play arriving meanwhile waits for the restore. A
+        // /play that got there first started a Player of its own: that one wins.
+        const done = await serial(snapshot.guildId, async () => {
+          if (lavalink.getPlayer(snapshot.guildId)) return false;
+          return restoreOrKeep(snapshot);
+        });
+        if (done) restored += 1;
       }
       return restored;
+    },
+
+    /**
+     * The Lavalink node went away (#209): lavalink-client keeps the Players, silent, their clocks
+     * running. Each one stops where it is, and the Dashboard is told. Called again at every failed try.
+     */
+    nodeLost(): void {
+      for (const player of lavalink.players.values()) {
+        // One that Queue Recovery is still building has no song yet; its snapshot has everything.
+        const building = player.get<boolean | undefined>(RECOVERING) && !player.queue.current;
+        if (isLost(player) || building) continue;
+        player.lastPosition = positionOf(player);
+        player.lastPositionChange = null;
+        void save(player);
+        player.set(LOST_AT, Math.max(0, Math.round(player.lastPosition)));
+        if (player.queue.current) void commit(player);
+      }
+    },
+
+    /** The node is back, with nothing on it: every Player it lost goes on where it was. */
+    async nodeBack(): Promise<void> {
+      await Promise.all([...lavalink.players.values()].map((p) => serial(p.guildId, () => bringBack(p))));
     },
 
     /** Writes every Player's snapshot with its current position (shutdown, and every few seconds). */
@@ -919,7 +1028,7 @@ export function createMusic({
       return {
         voiceChannelId: player.voiceChannelId,
         current: player.queue.current ? toTrack(player.queue.current) : null,
-        playing: Boolean(player.queue.current) && !player.paused,
+        playing: Boolean(player.queue.current) && !player.paused && !isLost(player),
         paused: player.paused,
         volume: player.volume,
         positionMs: player.position,
