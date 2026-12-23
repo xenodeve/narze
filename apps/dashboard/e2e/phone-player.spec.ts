@@ -710,6 +710,33 @@ test("the add sheet belongs to its page: another address closes it (#207)", asyn
   await expect(unfold(page)).toBeFocused();
 });
 
+test("an added song is said over the open sheet, moves nothing in it, and is said on once it closes (#207)", async ({
+  page,
+}) => {
+  await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
+  await add.getByRole("searchbox").fill("lemon");
+  await add.getByRole("tab", { name: "YouTube Music" }).click();
+  const card = add.getByTestId("top-result");
+  await expect(card).toBeVisible();
+  await page.waitForTimeout(500);
+  const before = await card.boundingBox();
+  await card.getByRole("button", { name: "เพิ่มต่อคิว" }).click();
+  const said = page.getByText("เพิ่มแล้ว อยู่ลำดับที่ 1");
+  await expect(said).toBeInViewport({ ratio: 1 });
+  expect(await card.boundingBox()).toEqual(before);
+  // On top, where it can be pressed and heard: not under the sheet's veil, nor in the page that is out of reach.
+  expect(
+    await said.evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    }),
+  ).toBe(true);
+  await add.getByRole("button", { name: "ปิด" }).click();
+  await expect(add).toHaveCount(0);
+  await expect(said).toBeInViewport({ ratio: 1 });
+});
+
 test("a Voice Command begun in the player is heard and answered after the song ended (#188)", async ({ page }) => {
   await page.addInitScript(() => {
     class SlowRecognition {
