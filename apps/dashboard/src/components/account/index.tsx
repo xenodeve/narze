@@ -49,11 +49,14 @@ export function SignInPrompt({ children }: { children: string }) {
   );
 }
 
-/** The user's Discord picture, or their initial when they have none. */
+/** The user's Discord picture, or their initial when they have none or it cannot load. */
 export function Face({ user, size }: { user: { name: string; avatarUrl: string | null }; size: number }) {
-  return user.avatarUrl ? (
+  // The URL that failed, not a flag: a new picture gets a fresh try (as GuildIcon does).
+  const [failed, setFailed] = useState<string | null>(null);
+  const url = user.avatarUrl;
+  return url && url !== failed ? (
     // biome-ignore lint/performance/noImgElement: a small avatar from Discord's CDN; next/image would add remote-pattern config for no gain
-    <img className={styles.face} src={user.avatarUrl} alt="" width={size} height={size} />
+    <img className={styles.face} src={url} alt="" width={size} height={size} onError={() => setFailed(url)} />
   ) : (
     <span className={styles.face} style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">
       {initial(user.name)}

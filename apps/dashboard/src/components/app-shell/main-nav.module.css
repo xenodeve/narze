@@ -55,6 +55,18 @@
   padding-left: 12px;
 }
 
+/* Too short for that (a large phone held sideways): the whole menu scrolls instead. */
+@media (max-height: 520px) {
+  .side {
+    overflow-y: auto;
+  }
+
+  .servers {
+    flex: none;
+    overflow: visible;
+  }
+}
+
 .bottom {
   position: fixed;
   inset: auto 0 0;
@@ -65,8 +77,8 @@
   height: var(--dock-h);
   padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
   border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
+  /* Solid: its small labels must stay readable whatever artwork scrolls under them. */
+  background: var(--bg);
 }
 
 .bottom .link {

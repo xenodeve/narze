@@ -213,4 +213,18 @@ test("before typing, Search offers my top-played and the last server's; a click 
     guildId: G,
     command: { action: "play", query: "https://www.youtube.com/watch?v=yoru" },
   });
+
+  // A server named with one long word wraps in the heading, inside a narrow phone (#185).
+  await page.route("**/api/me/guilds", async (route) => {
+    const res = await route.fetch();
+    const guilds = (await res.json()) as Array<Record<string, unknown>>;
+    await route.fulfill({ response: res, json: guilds.map((g) => ({ ...g, name: "W".repeat(90) })) });
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.reload();
+  const heading = page.getByRole("heading", { name: /^เพลงฮิตใน W+$/ });
+  await expect(heading).toBeVisible();
+  const box = await heading.evaluate((el) => ({ content: el.scrollWidth, own: el.clientWidth }));
+  expect(box.content).toBeLessThanOrEqual(box.own);
+  expect(box.own).toBeLessThanOrEqual(320);
 });

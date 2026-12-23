@@ -59,6 +59,8 @@ export function useLibraryUpdates(onUpdate: (playlistId: string) => void): void 
 // Likes: one store for the page, so every heart for a track agrees, and a toggle shows at once.
 // Every heart shares one load and one socket listener, however many rows are on screen.
 let likes: Like[] | null = null;
+/** The last load failed. What is already shown stays; without any, a page can offer a retry. */
+let failed = false;
 /** Whose likes `likes` holds: a sign-out and another sign-in on the same tab must not show them. */
 let owner: string | null = null;
 let loading: Promise<void> | null = null;
@@ -70,14 +72,18 @@ const emit = () => {
 function loadLikes(): Promise<void> {
   const forUser = owner;
   if (!forUser) return Promise.resolve();
+  if (failed) {
+    failed = false;
+    emit();
+  }
   const load: Promise<void> = answer(apiGet("/api/library/likes"))
     .then((res) => parsed<Like[]>(res, LikeSchema.array()))
     .then((list) => {
       // A load that finishes after the user changed belongs to nobody on screen.
-      if (list && owner === forUser) {
-        likes = list;
-        emit();
-      }
+      if (owner !== forUser) return;
+      if (list) likes = list;
+      failed = !list;
+      emit();
     })
     .finally(() => {
       if (loading === load) loading = null;
@@ -89,6 +95,7 @@ function setOwner(userId: string | null): void {
   if (owner === userId) return;
   owner = userId;
   likes = null;
+  failed = false;
   loading = null;
   emit();
   void loadLikes();
@@ -124,6 +131,18 @@ export function useLikes(): Like[] | null {
     () => null,
   );
 }
+
+/** The likes could not be loaded, and there are none to show meanwhile (#185). */
+export function useLikesFailed(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => failed && likes === null,
+    () => false,
+  );
+}
+
+/** Tries the likes again, after a failure. */
+export const retryLikes = (): void => void loadLikes();
 
 /**
  * Likes or unlikes a track (AC4): the heart changes at once; the server's answer confirms it,

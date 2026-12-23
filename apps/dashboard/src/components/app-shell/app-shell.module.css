@@ -97,4 +97,13 @@
 .nav :global(.branched-menu__label) {
   overflow: hidden;
   text-overflow: ellipsis;
+  /* Room for Thai marks above and below, which the clipping would cut at the supplied 1.2. */
+  line-height: 1.75;
+}
+
+/* The supplied menu draws no focus ring. Inside the row, since what scrolls and folds clips the rest. */
+.nav :global(.branched-menu__head):focus-visible,
+.nav :global(.branched-menu__item):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }

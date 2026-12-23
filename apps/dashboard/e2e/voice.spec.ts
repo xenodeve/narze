@@ -150,6 +150,21 @@ test("a refused command says why; an allowed one reaches the Bot; the Aurora pau
   expect(vera.errors).toEqual([]);
 });
 
+test("on a phone held sideways the sheet stays above the bottom menu, and its close button is reachable (#185)", async ({
+  browser,
+}) => {
+  const vera = await pageFor(browser, owner, FAKE_SPEECH);
+  await vera.page.setViewportSize({ width: 740, height: 340 });
+  await say(vera.page, "เสียงสี่สิบ");
+  const sheet = vera.page.getByRole("dialog", { name: "สั่งด้วยเสียง" });
+  await expect(vera.page.getByTestId("voice-outcome")).toHaveText("ตั้งเสียงเป็น 40 แล้ว");
+  const menu = await vera.page.getByRole("navigation", { name: "เมนูหลัก" }).boundingBox();
+  const box = await sheet.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(menu?.y ?? 0);
+  await sheet.getByRole("button", { name: "ปิด" }).click();
+  await expect(sheet).toBeHidden();
+});
+
 test("closing the sheet mid-sentence sends nothing (#113 scrutinize B1)", async ({ browser }) => {
   const vera = await pageFor(browser, owner, FAKE_SPEECH);
   await vera.page.evaluate(() => {

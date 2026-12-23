@@ -26,8 +26,10 @@ import {
   getPlaylist,
   listPlaylists,
   previewImport,
+  retryLikes,
   useLibraryUpdates,
   useLikes,
+  useLikesFailed,
 } from "@/lib/library";
 import styles from "./library.module.css";
 
@@ -61,6 +63,8 @@ export function LibraryPage() {
 /** Every track the user liked, newest first (AC4). */
 function LikedSongs({ play }: { play: Play }) {
   const likes = useLikes();
+  const failed = useLikesFailed();
+  if (failed) return <LoadError onRetry={retryLikes}>โหลดเพลงที่ถูกใจไม่ได้</LoadError>;
   if (likes === null) return <Thinking label="กำลังโหลดเพลงที่ถูกใจ" />;
   if (likes.length === 0) {
     return <p className={styles.meta}>ยังไม่มีเพลงที่ถูกใจ กดหัวใจที่เพลงไหนก็ได้เพื่อเก็บไว้ที่นี่</p>;

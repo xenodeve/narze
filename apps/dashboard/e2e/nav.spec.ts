@@ -229,19 +229,25 @@ test("the profile picture opens Settings, which holds the account and every serv
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await stubDiscordCdn(page);
+  await stubDiscordCdn(page, ["gone-picture"]);
   await setFakeDiscordUser(nina, TWO);
   await signInThroughPopup(page, "Nina");
   const profile = page.getByRole("banner").getByRole("link", { name: "ตั้งค่าและบัญชี Nina" });
   await expect(profile.locator("img")).toBeVisible();
-  // Without a picture the initial stands in, so there is always something to tap.
-  await page.evaluate((key) => {
-    const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
-    delete stored.user.user_metadata.avatar_url;
-    localStorage.setItem(key, JSON.stringify(stored));
-  }, AUTH_STORAGE_KEY);
-  await page.reload();
-  await expect(profile.getByText("N", { exact: true })).toBeVisible();
+  // With a picture that no longer loads, or none, the initial stands in: there is always something to tap.
+  for (const picture of ["https://cdn.discordapp.com/avatars/1/gone-picture.png", undefined]) {
+    await page.evaluate(
+      ([key, url]) => {
+        const stored = JSON.parse(localStorage.getItem(key as string) ?? "{}");
+        stored.user.user_metadata.avatar_url = url;
+        localStorage.setItem(key as string, JSON.stringify(stored));
+      },
+      [AUTH_STORAGE_KEY, picture],
+    );
+    await page.reload();
+    await expect(profile.getByText("N", { exact: true })).toBeVisible();
+    await expect(profile.locator("img")).toHaveCount(0);
+  }
   await profile.click();
   await expect(page).toHaveURL("/settings");
   await expect(profile).toHaveAttribute("aria-current", "page");
@@ -287,6 +293,41 @@ for (const width of [320, 390, 1024, 1440]) {
     }
   });
 }
+
+test("on a screen too short for the left menu it scrolls, so every server and Settings stay reachable (#185)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 915, height: 340 });
+  await stubDiscordCdn(page);
+  await setFakeDiscordUser(nina, TWO);
+  await signInThroughPopup(page, "Nina");
+  await page.goto("/search");
+  const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
+  for (const target of [
+    menu.getByRole("button", { name: /Picture Club/ }),
+    menu.getByRole("button", { name: /Zen room/ }),
+    menu.getByRole("link", { name: "ตั้งค่า" }),
+  ]) {
+    await target.scrollIntoViewIfNeeded();
+    await expect(target).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("the server list shows where the keyboard is (#185)", async ({ page }) => {
+  await stubDiscordCdn(page);
+  await setFakeDiscordUser(nina, TWO);
+  await signInThroughPopup(page, "Nina");
+  await page.goto("/search");
+  const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
+  await expect(menu.getByRole("button", { name: /Picture Club/ })).toBeVisible();
+  await menu.getByRole("link", { name: "ประวัติ" }).focus();
+  for (const name of [/^เซิร์ฟเวอร์$/, /Picture Club/]) {
+    await page.keyboard.press("Tab");
+    const row = menu.getByRole("button", { name });
+    await expect(row).toBeFocused();
+    await expect(row).toHaveCSS("outline-style", "solid");
+  }
+});
 
 test("on a phone the bottom menu covers neither a focused row nor the end of a page (#185)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -16,6 +16,8 @@
   color: var(--ink-2);
   font-size: 0.8125rem;
   font-weight: 600;
+  /* It names a server, which may be one long word. */
+  overflow-wrap: anywhere;
 }
 
 .rows {

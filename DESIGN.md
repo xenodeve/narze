@@ -45,8 +45,8 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 
 - **App shell:** 60px sticky glass top bar (brand, voice-command pill, account) + 240px sticky left menu + content. The account pill opens Settings.
 - **Main pages (#185):** four, always one tap or click away: Home (`/`, labelled เพลง in the left menu, หน้าแรก on a phone), Search (`/search`), Liked (`/library`: liked songs, then playlists), History (`/sessions`). Settings (`/settings`) holds the account and sign-out, each server's settings, and the Admin entry for Admins.
-  - **Left menu** (> 900px): icon and label rows, then the servers (`BranchedMenu`), Settings at the foot, a 1px line on its right. The เพลง row goes to the last opened server's player.
-  - **Bottom menu** (≤ 900px): the four pages, glass, fixed to the bottom edge with a 1px line on top. Settings is reached from the account pill. Anything else that docks there, and the end of every page, clears it with `--dock-h`.
+  - **Left menu** (> 900px): icon and label rows, then the servers (`BranchedMenu`), Settings at the foot, a 1px line on its right. Only the servers scroll; on a screen too short for that (≤ 520px high) the whole menu does. The เพลง row goes to the last opened server's player.
+  - **Bottom menu** (≤ 900px): the four pages, on solid `--bg` so its small labels stay readable over artwork, fixed to the bottom edge with a 1px line on top. Settings is reached from the account pill. Anything else that docks there, and the end of every page, clears it with `--dock-h`.
   - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
   - Every menu target is at least 44px.
 - **Bot status:** a card on Home only when something is wrong (Bot offline, or no connection after 5 s). A healthy Bot takes no space.
@@ -173,8 +173,8 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 
 - **โครงแอป:** แถบบนแบบ glass สูง 60px ติดขอบบน (ชื่อแบรนด์, pill สั่งงานด้วยเสียง, บัญชี) + เมนูซ้ายกว้าง 240px ติดขอบ + พื้นที่เนื้อหา กด pill บัญชีแล้วไปหน้าตั้งค่า
 - **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` เมนูซ้ายเขียนว่า เพลง บนมือถือเขียนว่า หน้าแรก), ค้นหา (`/search`), ที่ถูกใจ (`/library` มีเพลงที่ถูกใจก่อน แล้วตามด้วย playlist), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) รวมบัญชีกับปุ่มออกจากระบบ, ตั้งค่าของแต่ละเซิร์ฟเวอร์ และทางเข้าแอดมินสำหรับ Admin
-  - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อ ตามด้วยรายการเซิร์ฟเวอร์ (`BranchedMenu`) ตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ที่เปิดล่าสุด
-  - **เมนูล่าง** (≤ 900px): สี่หน้าหลัก แบบ glass ติดขอบล่าง มีเส้น 1px ด้านบน ไปหน้าตั้งค่าได้จาก pill บัญชี อะไรที่เกาะขอบล่างเพิ่ม และท้ายของทุกหน้า ต้องเว้นที่ให้เมนูนี้ด้วย `--dock-h`
+  - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อ ตามด้วยรายการเซิร์ฟเวอร์ (`BranchedMenu`) ตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา เลื่อนเฉพาะรายการเซิร์ฟเวอร์ ถ้าจอเตี้ยเกินไป (สูงไม่เกิน 520px) จะเลื่อนทั้งเมนู แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ที่เปิดล่าสุด
+  - **เมนูล่าง** (≤ 900px): สี่หน้าหลัก พื้นทึบสี `--bg` ให้อ่านชื่อเล็ก ๆ ได้แม้มีภาพเลื่อนอยู่ข้างใต้ ติดขอบล่าง มีเส้น 1px ด้านบน ไปหน้าตั้งค่าได้จาก pill บัญชี อะไรที่เกาะขอบล่างเพิ่ม และท้ายของทุกหน้า ต้องเว้นที่ให้เมนูนี้ด้วย `--dock-h`
   - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
   - ทุกปุ่มในเมนูสูงอย่างน้อย 44px
 - **สถานะบอท:** เป็นการ์ดบน Home ที่ขึ้นเฉพาะตอนมีปัญหา (บอทออฟไลน์ หรือต่อไม่ติดเกิน 5 วินาที) ถ้าบอทปกติดีจะไม่กินที่เลย

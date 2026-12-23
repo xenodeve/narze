@@ -122,6 +122,22 @@ test("liking a track in search puts it in Liked; unliking takes it out (#107, AC
   await expect(page.getByTestId("library-track")).toHaveCount(0);
 });
 
+test("liked songs that cannot load say so, and a retry brings them (#185)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  let fail = true;
+  await page.route("**/api/library/likes", (route) => (fail ? route.fulfill({ status: 503 }) : route.continue()));
+  await page.goto("/library");
+  const main = page.getByRole("main");
+  await expect(main.getByText("โหลดเพลงที่ถูกใจไม่ได้")).toBeVisible();
+  // Past the socket handshake's own refetch (still failing), so only the button can recover it.
+  await page.waitForTimeout(1500);
+  fail = false;
+  await main.getByRole("button", { name: "ลองอีกครั้ง" }).click();
+  await expect(main.getByText("โหลดเพลงที่ถูกใจไม่ได้")).toHaveCount(0);
+  await expect(main.getByRole("status", { name: "กำลังโหลดเพลงที่ถูกใจ" })).toHaveCount(0);
+});
+
 test("a playlist made in the app starts empty; with no source playlist, play-all is off (#107)", async ({ page }) => {
   await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Wen");

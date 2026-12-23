@@ -8,6 +8,9 @@
   display: grid;
   gap: 10px;
   width: min(380px, calc(100vw - 2 * var(--gutter)));
+  /* On a phone held sideways it scrolls, instead of covering the bottom menu. */
+  max-height: calc(100dvh - var(--nav-h) - var(--dock-h) - 16px);
+  overflow-y: auto;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: var(--r-window);
