@@ -6,6 +6,14 @@
 
 ---
 
+## #203 One pair of Spotify settings (2026-12-23, branch `fix/spotify-one-key`)
+
+**Goal:** Spotify is set up in one place in `.env`, not two (developer request).
+
+**Change:** Lavalink reads `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` like the Bot and Backend; the `LAVASRC_SPOTIFY_*` names are gone. A client ID activates a `spotify` profile in `application.yml`, because Lavalink does not start when a true/false variable is empty. A Spotify playlist, album or artist link that cannot be loaded is "not found"; before, the Bot searched its title and played a song that shared the name.
+
+**Validated:** Lavalink 4.2.2 with LavaSrc 4.8.3: without credentials it starts with no `spotify` source; with real credentials a playlist, album, artist and track link and `spsearch:` all load, every track with an ISRC. The wrong-song test failed first (it played "Lemon"), then passed; `music.contract` and `query` tests pass. Full `verify` and e2e not run yet. No Spotify song has been played in a voice channel yet.
+
 ## #181 YouTube artwork keeps the video's 16:9 shape (2026-11-10, branch `fix/181-youtube-16x9`)
 
 **Goal:** a YouTube track's picture is a landscape rectangle, the video's own shape (developer request).

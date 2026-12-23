@@ -109,7 +109,8 @@ beforeEach(async () => {
       jump: async (_guildId, _revision, data) => jumpSpy(data),
     },
     epoch: "test-epoch",
-    oembedTitle: async (url) => (url.includes("open.spotify.com/track/lemon") ? "Lemon - Kenshi Yonezu" : null),
+    oembedTitle: async (url) =>
+      /open\.spotify\.com\/(track|playlist)\/lemon/.test(url) ? "Lemon - Kenshi Yonezu" : null,
     announce: async (channelId, notice) => {
       notices.push({ channelId, notice });
     },
@@ -288,6 +289,11 @@ describe("web controls on the engine (#101)", () => {
       kind: "started",
       track: { title: "Lemon" },
     });
+  });
+
+  test("a Spotify playlist Lavalink cannot load is not found, never a song that shares its name", async () => {
+    lavalink.nodeManager.leastUsedNodes()[0]?.info?.sourceManagers.push("spotify");
+    expect(await play("https://open.spotify.com/playlist/lemon")).toEqual({ kind: "error", reason: "not-found" });
   });
 });
 
