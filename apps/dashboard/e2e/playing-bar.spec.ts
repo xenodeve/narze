@@ -208,7 +208,8 @@ test("no bar while nothing plays, and no Bot message in its place; it comes and 
 }) => {
   await enter(page, G_IDLE);
   await go(page, "ที่ถูกใจ");
-  await expect(queue(page).getByText("คิวว่าง")).toBeVisible();
+  await expect(queue(page).getByRole("heading", { name: "เปิดเพลงแรกกัน" })).toBeVisible();
+  await expect(queue(page).getByTestId("queue-row")).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
   await expect(page.getByRole("status", { name: "สถานะบอท" })).toHaveCount(0);
 
