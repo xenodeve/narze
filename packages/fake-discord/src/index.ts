@@ -12,6 +12,23 @@ export const FAKE_DISCORD_PORT = 4599;
  */
 export const FAKE_DISCORD_DOCKER_URL = `http://host.docker.internal:${FAKE_DISCORD_PORT}`;
 
+/**
+ * The variables Supabase Auth's Discord provider reads (supabase/config.toml). A secret means real
+ * Discord, with the Bot's own application unless another one is named; otherwise it is the fake one.
+ */
+export function signInEnv(env: Record<string, string | undefined>) {
+  const id = env.SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID || env.DISCORD_CLIENT_ID;
+  const secret = env.SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET;
+  const real = id && secret;
+  return {
+    SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID: real ? id : "narze-fake-client",
+    SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET: real ? secret : "narze-fake-secret",
+    SUPABASE_AUTH_EXTERNAL_DISCORD_URL: real
+      ? env.SUPABASE_AUTH_EXTERNAL_DISCORD_URL || "https://discord.com"
+      : FAKE_DISCORD_DOCKER_URL,
+  };
+}
+
 export interface FakeDiscordUser {
   id: string;
   username: string;

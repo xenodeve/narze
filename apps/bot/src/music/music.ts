@@ -7,7 +7,7 @@ import type { Artwork } from "./artwork";
 import { type Choice, createSuggester } from "./autocomplete";
 import type { Notice } from "./format";
 import { type PlayerPublisher, toPlayerState } from "./player-state";
-import { playlistDisplayName, resolveQuery } from "./query";
+import { playlistDisplayName, resolveQuery, SPOTIFY_COLLECTION } from "./query";
 import type { QueueSnapshot, SnapshotStore, StoredTrack } from "./queue-snapshot";
 import { toTrack } from "./track";
 
@@ -359,8 +359,9 @@ export function createMusic({
         if (isSpotifyLink) return { tracks: [] as unknown[] };
         throw error;
       });
-    // Spec #70: a Spotify link the node cannot resolve is searched again by its oEmbed title.
-    if (result.tracks.length === 0 && isSpotifyLink) {
+    // Spec #70: a Spotify track link the node cannot resolve is searched again by its oEmbed title.
+    // A playlist's, album's or artist's title would find some song that shares the name.
+    if (result.tracks.length === 0 && isSpotifyLink && !SPOTIFY_COLLECTION.test(resolved.query)) {
       const title = await oembedTitle(resolved.query);
       const text = title ? resolveQuery(title.replace(" - ", " "), sourceManagers()) : null;
       if (text?.ok) {

@@ -16,6 +16,22 @@
 
 **Validated:** Lavalink 4.2.2 against a fake Discord voice server, from the command to the last packet of the old audio. Before: pause 395 ms, skip 394 ms. With the changed file (its plugins left out): pause 98 ms, skip 92 ms, and 20 s of playback sent all 1,000 packets. Under load (8 players) a pause took 124-130 ms, against 422-427 ms at 400. Whether 100 stutters more than 400 is not settled: the measuring script's own stalls hid the difference. From reading the code, the silence between songs may grow by up to 300 ms. No automated test reads this file. Not yet heard in a real Discord voice channel.
 
+## #205 Each value is set once in `.env` (2026-12-23, branch `chore/env-one-value`)
+
+**Goal:** no setting has to be filled in twice (developer request, after #203).
+
+**Change:** `SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET` alone turns real Discord sign-in on, with the Bot's `DISCORD_CLIENT_ID`. `NEXT_PUBLIC_SUPABASE_URL` falls back to `SUPABASE_URL`. `.env.example` is grouped by use, and values equal to a built-in default are comments. An old `.env` keeps working. Kept apart on purpose: `BACKEND_PORT` / `NEXT_PUBLIC_BACKEND_URL` and `DASHBOARD_ORIGIN` / `DASHBOARD_URL`.
+
+**Validated:** `sign-in-env.test.ts` written first, red because the function did not exist, then green. Two Dashboard builds: the browser files hold `SUPABASE_URL`'s address, or `NEXT_PUBLIC_SUPABASE_URL`'s when it is set. Full `verify`, e2e and a real `infra:up` restart not run yet.
+
+## #203 One pair of Spotify settings (2026-12-23, branch `fix/spotify-one-key`)
+
+**Goal:** Spotify is set up in one place in `.env`, not two (developer request).
+
+**Change:** Lavalink reads `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` like the Bot and Backend; the `LAVASRC_SPOTIFY_*` names are gone. A client ID activates a `spotify` profile in `application.yml`, because Lavalink does not start when a true/false variable is empty. A Spotify playlist, album or artist link that cannot be loaded is "not found"; before, the Bot searched its title and played a song that shared the name.
+
+**Validated:** Lavalink 4.2.2 with LavaSrc 4.8.3: without credentials it starts with no `spotify` source; with real credentials a playlist, album, artist and track link and `spsearch:` all load, every track with an ISRC. The wrong-song test failed first (it played "Lemon"), then passed; `music.contract` and `query` tests pass. Full `verify` and e2e not run yet. No Spotify song has been played in a voice channel yet.
+
 ## #181 YouTube artwork keeps the video's 16:9 shape (2026-11-10, branch `fix/181-youtube-16x9`)
 
 **Goal:** a YouTube track's picture is a landscape rectangle, the video's own shape (developer request).
