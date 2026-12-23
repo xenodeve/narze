@@ -184,6 +184,15 @@ describe("playing from Discord against Fake Lavalink (#100)", () => {
     expect(notices[0]?.notice.description).toContain("**Idol**");
   });
 
+  test("the summary the server list reads follows the song (#207)", async () => {
+    const title = async () => JSON.parse((await redis.get(RedisKeys.playerSummary(GUILD))) ?? "null")?.title;
+    await play("lemon");
+    await play("idol");
+    expect(await eventually(title, (t) => t === "Lemon")).toBe("Lemon");
+    fake.finishTrack(GUILD);
+    expect(await eventually(title, (t) => t === "Idol")).toBe("Idol");
+  });
+
   test("nothing found and unsupported platforms are reported, not played, and leave no player behind", async () => {
     expect(await play("no such song")).toEqual({ kind: "error", reason: "not-found" });
     expect(music.status(GUILD)).toBeNull();

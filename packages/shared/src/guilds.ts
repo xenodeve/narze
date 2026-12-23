@@ -3,11 +3,15 @@ import { AvatarOutfitSchema } from "./settings";
 
 const snowflake = z.string().regex(/^\d+$/);
 
+/** The current track's title for the server list (#207); null with none, absent from an older Bot. */
+const songTitle = z.string().nullable().optional();
+
 /** What the Bot publishes about one Guild's Player; enough for badges, not the full Player State. */
 export const PlayerSummarySchema = z.object({
   playing: z.boolean(),
   queueLength: z.number().int().nonnegative(),
   voiceChannelId: snowflake.nullable(),
+  title: songTitle,
 });
 export type PlayerSummary = z.infer<typeof PlayerSummarySchema>;
 
@@ -23,6 +27,7 @@ export const GuildSummarySchema = z.object({
   memberCount: z.number().int().nonnegative().nullable(),
   playing: z.boolean(),
   queueLength: z.number().int().nonnegative(),
+  title: songTitle,
   badge: PermissionBadgeSchema,
   /**
    * Whether the user this summary is for is in a voice channel there (#193); never about anyone else.

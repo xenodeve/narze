@@ -55,6 +55,7 @@ export function summarize(
     memberCount,
     playing: player?.playing ?? false,
     queueLength: player?.queueLength ?? 0,
+    ...(player?.title === undefined ? {} : { title: player.title }),
     badge,
     inVoice: userVoice !== null,
     ...(settings.avatar ? { avatar: settings.avatar } : {}),

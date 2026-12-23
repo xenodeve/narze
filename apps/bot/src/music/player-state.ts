@@ -69,6 +69,7 @@ const summaryOf = (state: PlayerState): PlayerSummary => ({
   playing: state.current !== null && !state.paused,
   queueLength: state.queue.length,
   voiceChannelId: state.voiceChannelId,
+  title: state.current?.title ?? null,
 });
 
 /**

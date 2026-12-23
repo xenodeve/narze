@@ -111,6 +111,23 @@ describe("publishing a Player State (Bot→Backend contract)", () => {
       playing: true,
       queueLength: 1,
       voiceChannelId: "77",
+      title: "now",
+    });
+  });
+
+  test("a Player with nothing playing has no song title in its summary (#207)", async () => {
+    const state = toPlayerState(view({ current: null, queue: [] }), {
+      revision: 1,
+      twentyFourSeven: true,
+      now: 1,
+      epoch: "e1",
+      lastSeekAt: null,
+    });
+    if (!state) throw new Error("invalid");
+    await createPlayerPublisher(redis).publish(state);
+    expect(JSON.parse((await redis.get(RedisKeys.playerSummary(GUILD))) ?? "")).toMatchObject({
+      playing: false,
+      title: null,
     });
   });
 

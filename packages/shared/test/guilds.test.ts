@@ -79,6 +79,26 @@ describe("guild contracts", () => {
     expect(PlayerSummarySchema.safeParse({ playing: true, queueLength: 3, voiceChannelId: "9" }).success).toBe(true);
   });
 
+  test("the song title is optional in both summaries: a Bot from before it sends none (#207)", () => {
+    const player = { playing: true, queueLength: 3, voiceChannelId: "9" };
+    expect(PlayerSummarySchema.parse(player).title).toBeUndefined();
+    expect(PlayerSummarySchema.parse({ ...player, title: "Lemon" }).title).toBe("Lemon");
+    expect(PlayerSummarySchema.parse({ ...player, title: null }).title).toBeNull();
+    const row = {
+      id: "1",
+      name: "g",
+      iconUrl: null,
+      memberCount: null,
+      playing: true,
+      queueLength: 0,
+      badge: "owner",
+      inVoice: false,
+    };
+    expect(GuildSummarySchema.parse(row).title).toBeUndefined();
+    expect(GuildSummarySchema.parse({ ...row, title: "Lemon" }).title).toBe("Lemon");
+    expect(GuildSummarySchema.safeParse({ ...row, title: 1 }).success).toBe(false);
+  });
+
   test("a guild summary rejects an unknown badge", () => {
     const summary = {
       id: "1",
