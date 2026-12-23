@@ -254,17 +254,6 @@
   }
 }
 
-.art {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r1);
-  background: color-mix(in srgb, var(--ink) 12%, var(--bg));
-  color: var(--ink-2);
-  object-fit: cover;
-}
-
 .text {
   display: grid;
   min-width: 0;

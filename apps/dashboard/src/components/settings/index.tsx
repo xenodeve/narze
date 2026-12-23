@@ -29,8 +29,7 @@ const GLASSES_TH: Record<(typeof AVATAR_GLASSES)[number], string> = {
 /** Guild Settings (#106, spec #92). */
 export function GuildSettingsPage({ guildId }: { guildId: string }) {
   const session = useSession();
-  if (session.status === "loading") return null;
-  if (session.status === "signed-out") return <p role="status">เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเห็นการตั้งค่า</p>;
+  if (session.status !== "signed-in") return null;
   return <SettingsBody guildId={guildId} />;
 }
 

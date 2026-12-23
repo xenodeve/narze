@@ -15,7 +15,6 @@ import { onSocketEvents } from "@/lib/socket";
 import { useGuildIconUrl } from "@/lib/use-guilds";
 import styles from "./sessions.module.css";
 
-const SIGNED_OUT = "เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเห็นประวัติการฟังของคุณ";
 /** The Bot could not read the server's name when the session started. */
 const nameOf = (s: Pick<SessionSummary, "guildName">) => s.guildName || "เซิร์ฟเวอร์ที่ไม่ทราบชื่อ";
 const when = (ms: number) =>
@@ -56,7 +55,7 @@ function Faces({ people }: { people: SessionSummary["participants"] }) {
 
 /** Spec #88: the sessions I took part in; live ones update as they play. */
 export function SessionsPage() {
-  return <SignedIn signedOut={SIGNED_OUT}>{() => <SessionList />}</SignedIn>;
+  return <SignedIn>{() => <SessionList />}</SignedIn>;
 }
 
 /** Puts a live session into the list (newest first); while searching, only sessions already shown. */
@@ -151,7 +150,7 @@ function SessionList() {
 
 /** Spec #88: one session — who listened and every track, each playable again in the Current Guild. */
 export function SessionPage({ id }: { id: string }) {
-  return <SignedIn signedOut={SIGNED_OUT}>{(play) => <SessionDetail id={id} play={play} />}</SignedIn>;
+  return <SignedIn>{(play) => <SessionDetail id={id} play={play} />}</SignedIn>;
 }
 
 function SessionDetail({ id, play }: { id: string; play: (t: { title: string; query: string }) => void }) {

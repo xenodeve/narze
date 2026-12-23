@@ -2,7 +2,6 @@
 
 import type { GuildSummary, SearchTrack } from "@narze/shared";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { SignInPrompt } from "@/components/account";
 import { ChartPanel } from "@/components/charts";
 import { LoadError } from "@/components/load-error";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
@@ -33,13 +32,7 @@ const SAID: Record<PlayHow, (title: string, guild: string) => [string, string, s
  * are per user. Children get `play`, which adds to the Current Guild (#186). Without one it asks
  * for a server once, then adds.
  */
-export function SignedIn({
-  children,
-  signedOut = "เข้าสู่ระบบด้วย Discord ก่อน แล้วจะค้นหาเพลงได้",
-}: {
-  children: (play: (target: PlayTarget) => void) => ReactNode;
-  signedOut?: string;
-}) {
+export function SignedIn({ children }: { children: (play: (target: PlayTarget) => void) => ReactNode }) {
   const session = useSession();
   const userId = session.status === "signed-in" ? session.userId : "";
   const current = useCurrentGuild(userId);
@@ -78,8 +71,7 @@ export function SignedIn({
     setWaiting(null);
     void add(guild, waiting);
   }, [waiting, guild, add]);
-  if (session.status === "loading") return null;
-  if (session.status === "signed-out") return <SignInPrompt>{signedOut}</SignInPrompt>;
+  if (session.status !== "signed-in") return null;
   return (
     <>
       {children((target) => (guild ? void add(guild, target) : setWaiting(target)))}

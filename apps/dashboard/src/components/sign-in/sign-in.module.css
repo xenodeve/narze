@@ -1,0 +1,239 @@
+/*
+ * The sign-in page (#192, DESIGN.md §4): pictures edge to edge on top, the words and the one button
+ * under them. --below is the height the words need; the rows take the rest of the screen.
+ */
+.page {
+  --below: 372px;
+  --gap: 12px;
+  /*
+   * A row moves by one third of itself, so the two thirds left must cover the screen: 16 tiles, each
+   * at least 1/16 of its width. svh, so a phone's sliding address bar never resizes them.
+   */
+  --tile: max(6.25vw, 96px, (100svh - var(--nav-h) - var(--below) - var(--gap)) / 2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  min-height: calc(100dvh - var(--nav-h));
+}
+
+.top {
+  position: relative;
+  height: calc(2 * var(--tile) + var(--gap));
+}
+
+/* Without the pictures the Bot Avatar takes their place, in the same box. */
+.guide {
+  display: grid;
+  place-items: center;
+}
+
+.rows {
+  display: grid;
+  gap: var(--gap);
+  overflow: clip;
+}
+
+.row {
+  display: flex;
+  width: max-content;
+  animation: drift 90s linear infinite;
+}
+
+.row:last-child {
+  animation-direction: reverse;
+}
+
+.rows[data-still] .row {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) {
+  .rows:hover .row {
+    animation-play-state: paused;
+  }
+}
+
+/* A margin, not a flex gap: every tile then brings its own space, and one third is exact. */
+.tile {
+  flex: none;
+  width: var(--tile);
+  height: var(--tile);
+  margin-right: var(--gap);
+  border-radius: var(--r2);
+  background: var(--fill);
+  object-fit: cover;
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(calc(-100% / 3));
+  }
+}
+
+/* On the pictures, so always dark. Its focus ring stays inside, where the contrast is known. */
+.stop {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.stop:focus-visible {
+  outline-offset: -5px;
+}
+
+/* Nothing moves, so there is nothing to stop (base.css turns the animation off). */
+@media (prefers-reduced-motion: reduce) {
+  .stop {
+    display: none;
+  }
+}
+
+.say {
+  --edge: max(var(--gutter), calc((100% - 560px) / 2));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 0 max(var(--edge), env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(var(--edge), env(safe-area-inset-left));
+}
+
+.title {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.35;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.what {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.enter {
+  display: grid;
+  gap: 12px;
+}
+
+/* The one primary action: large, ink-filled (DESIGN.md §5 Button). */
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  margin: 0;
+  padding: 0 24px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+}
+
+.button:active:not(.waiting) {
+  transform: translateY(1px);
+}
+
+/* Where the button was: a state, not something to press. */
+.waiting {
+  border-color: var(--line);
+  background: var(--fill);
+  color: var(--ink);
+  cursor: default;
+}
+
+/* Cancel takes the privacy text's place while waiting, so nothing above it moves. */
+.after {
+  display: grid;
+}
+
+.after > * {
+  grid-area: 1 / 1;
+}
+
+.cancel {
+  place-self: start center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .cancel:hover {
+    border-color: var(--ink-3);
+  }
+}
+
+.failed {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--surface);
+  line-height: 1.6;
+}
+
+.failed strong {
+  display: block;
+  font-weight: 600;
+}
+
+.sees {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.after[data-waiting] .sees {
+  visibility: hidden;
+}
+
+/* Wide: the words on the left, the button on the right, on the top bar's own edges. */
+@media (min-width: 901px) {
+  .page {
+    --below: 300px;
+    gap: 32px;
+    padding-top: 24px;
+  }
+
+  .say {
+    --edge: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    align-items: end;
+    gap: 48px;
+    padding-bottom: 40px;
+  }
+
+  .title {
+    font-size: clamp(2rem, 3vw, 2.75rem);
+    line-height: 1.25;
+  }
+
+  .what {
+    font-size: 1.1875rem;
+  }
+}

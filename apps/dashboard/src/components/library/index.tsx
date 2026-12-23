@@ -36,13 +36,12 @@ import styles from "./library.module.css";
 // The supplied LatticeLoader (DESIGN.md): a timed operation with an outcome — here, the import.
 const LatticeLoader = dynamic(() => import("@/components/vendor/lattice-loader/LatticeLoader"), { ssr: false });
 
-const SIGNED_OUT = "เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเห็นเพลงที่ถูกใจและ Playlist ของคุณ";
 type Play = (target: { title: string; query: string }) => void;
 
 /** The Liked page (#185): the songs the user liked, then their playlists (#107, spec #89). */
 export function LibraryPage() {
   return (
-    <SignedIn signedOut={SIGNED_OUT}>
+    <SignedIn>
       {(play) => (
         <div className={styles.page}>
           <header className={styles.head}>
@@ -373,7 +372,7 @@ function TrackRows({
 
 /** A playlist (#107, spec #89): play all, play a track, rename, edit tracks, delete. */
 export function PlaylistPage({ id }: { id: string }) {
-  return <SignedIn signedOut={SIGNED_OUT}>{(play) => <PlaylistBody id={id} play={play} />}</SignedIn>;
+  return <SignedIn>{(play) => <PlaylistBody id={id} play={play} />}</SignedIn>;
 }
 
 function PlaylistBody({ id, play }: { id: string; play: Play }) {

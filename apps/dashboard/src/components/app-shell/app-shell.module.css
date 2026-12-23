@@ -46,10 +46,6 @@
   grid-template-columns: var(--side-w) minmax(0, 1fr) var(--queue-w);
 }
 
-.body[data-sidebar="none"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 /*
  * DESIGN.md §7 `page`: 260 ms, blur 6px → 0, scale .985 → 1 (#172). Fill `backwards` only: after the
  * entrance no transform or filter stays on the wrapper, which would otherwise become the

@@ -4,6 +4,7 @@ import type { PlayerState, Track } from "@narze/shared";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { LockIcon, PauseButton, SkipButton, Volume } from "@/components/controls/parts";
+import { Cover } from "@/components/cover";
 import { Progress } from "@/components/now-playing/progress";
 import { REASON_TH } from "@/lib/control";
 import { useFocusHandover } from "@/lib/use-focus-handover";
@@ -56,12 +57,7 @@ export function PlayingBar({
     >
       <div className={styles.song}>
         <span className={styles.art} aria-hidden="true">
-          {track.artworkUrl ? (
-            // biome-ignore lint/performance/noImgElement: 48px cover from YouTube/Spotify CDNs
-            <img src={track.artworkUrl} alt="" width={48} height={48} />
-          ) : (
-            (Array.from(track.title)[0] ?? "♪")
-          )}
+          <Cover className={styles.picture} size={48} artwork={track.artworkUrl} uri={track.uri} />
         </span>
         <div className={styles.text}>
           {onUnfold ? (

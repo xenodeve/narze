@@ -64,14 +64,6 @@
   color: var(--ink);
 }
 
-.art {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r1, 6px);
-  background: var(--fill);
-  object-fit: cover;
-}
-
 .text {
   display: grid;
   min-width: 0;

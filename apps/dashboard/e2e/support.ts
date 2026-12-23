@@ -1,4 +1,7 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
+
+/** The one sign-in button of a signed-out page (#192). */
+export const signInButton = (page: Page) => page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" });
 
 /**
  * Signs in through the real popup flow (Supabase Auth → fake Discord) as whoever the fake Discord
@@ -7,7 +10,7 @@ import { expect, type Page } from "@playwright/test";
 export async function signInThroughPopup(page: Page, name: string): Promise<void> {
   await page.goto("/");
   const popup = page.waitForEvent("popup");
-  await page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }).click();
+  await signInButton(page).click();
   await (await popup).waitForEvent("close");
   await expect(page.getByTestId("account-name")).toHaveText(name);
 }
@@ -26,6 +29,43 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   "base64",
 );
+
+/** Answers Supabase Auth's authorize address, a sign-in's first stop, in place of Discord. */
+export async function atDiscord(page: Page, answer: (route: Route) => Promise<void>): Promise<void> {
+  // A popup closed while its request waits has nothing left to answer.
+  await page.context().route("**/auth/v1/authorize**", (route) => answer(route).catch(() => {}));
+}
+
+/** The user has not answered yet. */
+export const undecided = () => new Promise<void>(() => {});
+
+/** The user pressed cancel in Discord. */
+export const refused = (route: Route) =>
+  route.fulfill({
+    status: 302,
+    headers: { location: "http://localhost:3100/auth/callback?error=access_denied" },
+  });
+
+/**
+ * Shows the page as a build with the pictures, or without (#192): the build only says so on <html>
+ * (lib/art.ts), so one build tests both, whatever this machine has. The pictures are 1×1 PNGs.
+ */
+export async function setArt(page: Page, present: boolean): Promise<void> {
+  await page.route(
+    (url) => url.port === "3100",
+    async (route) => {
+      if (route.request().resourceType() !== "document") return route.fallback();
+      const response = await route.fetch();
+      const plain = (await response.text()).replace(/(<html[^>]*?) data-art=""/, "$1");
+      await route.fulfill({
+        status: response.status(),
+        contentType: "text/html; charset=utf-8",
+        body: present ? plain.replace("<html", '<html data-art=""') : plain,
+      });
+    },
+  );
+  if (present) await page.route("**/art/*.jpg", (route) => route.fulfill({ contentType: "image/png", body: PNG }));
+}
 
 /** Serves every Discord CDN request with a tiny PNG; `missing` ids answer 404 instead. */
 export async function stubDiscordCdn(page: Page, missing: string[] = []): Promise<void> {

@@ -2,6 +2,7 @@
 
 import { CHART_SHOWN, type Chart, type ChartEntry, type ChartRegion, ChartSchema } from "@narze/shared";
 import { useEffect, useId, useState } from "react";
+import { Cover } from "@/components/cover";
 import { answer, apiGet, parsed } from "@/lib/api";
 import pill from "@/styles/pill-tabs.module.css";
 import styles from "./charts.module.css";
@@ -41,6 +42,9 @@ function Movement({ entry }: { entry: ChartEntry }) {
   );
 }
 
+/** The exact Spotify track when we know it; otherwise the words, like a typed play. */
+const queryOf = (entry: ChartEntry) => entry.spotifyUrl ?? `${entry.title} ${entry.artist}`;
+
 /** Spec #53, #72, #117: the chart on Search before anything is typed (#185); a song is a click away from playing. */
 export function ChartPanel({ onPlay }: { onPlay: (target: { title: string; query: string }) => void }) {
   const id = useId();
@@ -58,9 +62,7 @@ export function ChartPanel({ onPlay }: { onPlay: (target: { title: string; query
       current = false;
     };
   }, [region]);
-  // The exact Spotify track when we know it; otherwise the words, like a typed play.
-  const play = (entry: ChartEntry) =>
-    onPlay({ title: entry.title, query: entry.spotifyUrl ?? `${entry.title} ${entry.artist}` });
+  const play = (entry: ChartEntry) => onPlay({ title: entry.title, query: queryOf(entry) });
   return (
     <section className={styles.panel} aria-labelledby={id}>
       <div className={styles.head}>
@@ -93,12 +95,7 @@ export function ChartPanel({ onPlay }: { onPlay: (target: { title: string; query
               <li key={entry.rank} className={styles.row} data-testid="chart-entry">
                 <span className={`num ${styles.rank}`}>{entry.rank}</span>
                 <Movement entry={entry} />
-                {entry.artwork ? (
-                  // biome-ignore lint/performance/noImgElement: 40px chart artwork from Apple's CDN
-                  <img className={styles.art} src={entry.artwork} alt="" width={40} height={40} loading="lazy" />
-                ) : (
-                  <span className={styles.art} aria-hidden="true" />
-                )}
+                <Cover artwork={entry.artwork} uri={queryOf(entry)} />
                 <span className={styles.text}>
                   <span className={styles.title}>{entry.title}</span>
                   <span className={styles.meta}>{entry.artist}</span>

@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerState, Track } from "@narze/shared";
 import { useState } from "react";
 import { LockIcon, LoopButton, PauseButton, ShuffleButton, SkipButton, Volume } from "@/components/controls/parts";
+import { Cover } from "@/components/cover";
 import { Progress } from "@/components/now-playing/progress";
 import { QueuePanel } from "@/components/queue-panel";
 import { REASON_TH } from "@/lib/control";
@@ -39,12 +40,7 @@ export function QueueBody({
     <div className={styles.queueBody} inert={!up}>
       <div className={styles.strip}>
         <span className={styles.cover} aria-hidden="true">
-          {track.artworkUrl ? (
-            // biome-ignore lint/performance/noImgElement: 48px cover from YouTube/Spotify CDNs
-            <img src={track.artworkUrl} alt="" width={48} height={48} />
-          ) : (
-            (Array.from(track.title)[0] ?? "♪")
-          )}
+          <Cover className={styles.picture} size={48} artwork={track.artworkUrl} uri={track.uri} />
         </span>
         <div className={styles.words}>
           <p className={styles.song}>{track.title}</p>

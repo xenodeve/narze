@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
@@ -15,6 +16,9 @@ import styles from "./app-shell.module.css";
 import { GuildSwitch } from "./guild-switch";
 import { BottomNav, SideNav } from "./main-nav";
 import { Room } from "./room";
+
+// Its own chunk: a signed-in user never downloads the sign-in page.
+const SignIn = dynamic(() => import("@/components/sign-in").then((m) => m.SignIn));
 
 /** Marks no row: BranchedMenu takes an empty `defaultActive` as "mark the first one". */
 const NO_GUILD = "none";
@@ -133,29 +137,36 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Account />
         </span>
       </header>
-      {/* Signed out there is no menu, so the content takes the whole width (#172). While the
-          session loads, the sidebar's column stays reserved so the content does not jump. */}
-      <div className={styles.body} data-sidebar={session.status === "signed-out" ? "none" : undefined}>
-        {session.status === "signed-in" ? (
-          <Sidebar userId={session.userId} currentId={guild?.id} pathId={guildId} />
-        ) : null}
-        {/* Takes focus from whatever leaves with it (use-focus-handover). */}
-        <main className={styles.content} tabIndex={-1} inert={covered}>
-          {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
-              `page` motion; a search-param change (a tab) does not replay it (#172). */}
-          <div key={pathname} className={styles.page} data-testid="page">
-            {children}
-          </div>
+      {/* Signed out, every address shows the sign-in page across the whole width and keeps its URL, so
+          signing in lands where the visitor meant to go (#192). While the session loads, the
+          sidebar's column stays reserved so the content does not jump. */}
+      {session.status === "signed-out" ? (
+        <main>
+          <SignIn />
         </main>
-        {/* Its place is kept while the current server is not known yet, so the page does not jump. */}
-        {userId && (room || current.status === "loading") ? (
-          <QueueColumn
-            guildId={room}
-            userId={userId}
-            page={songPage ? "song" : pathname === "/search" ? "search" : "other"}
-          />
-        ) : null}
-      </div>
+      ) : (
+        <div className={styles.body}>
+          {session.status === "signed-in" ? (
+            <Sidebar userId={session.userId} currentId={guild?.id} pathId={guildId} />
+          ) : null}
+          {/* Takes focus from whatever leaves with it (use-focus-handover). */}
+          <main className={styles.content} tabIndex={-1} inert={covered}>
+            {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
+                `page` motion; a search-param change (a tab) does not replay it (#172). */}
+            <div key={pathname} className={styles.page} data-testid="page">
+              {children}
+            </div>
+          </main>
+          {/* Its place is kept while the current server is not known yet, so the page does not jump. */}
+          {userId && (room || current.status === "loading") ? (
+            <QueueColumn
+              guildId={room}
+              userId={userId}
+              page={songPage ? "song" : pathname === "/search" ? "search" : "other"}
+            />
+          ) : null}
+        </div>
+      )}
       {userId && room ? (
         <Room key={room} guildId={room} userId={userId} songPage={songPage} onCover={setCovered} />
       ) : null}

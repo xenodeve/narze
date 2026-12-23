@@ -3,6 +3,7 @@
 import type { SearchAlbum, SearchArtist, SearchResponse, SearchSource, SearchTrack } from "@narze/shared";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
+import { Cover } from "@/components/cover";
 import { LikeButton } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
 import { formatTime } from "@/components/now-playing/progress";
@@ -30,21 +31,11 @@ const isLink = (text: string) => /^https?:\/\//i.test(text.trim());
 /** Where an artist card goes: Spotify artists have a page, YouTube channels theirs. */
 const artistHref = (a: SearchArtist) => (a.youtubeUrl ? `/channel/${a.id}` : `/artist/${a.id}`);
 
-/** The covers of the best match and of a row; the first letter when there is none. */
-function Art({
-  className,
-  image,
-  name,
-  size,
-}: {
-  className: string | undefined;
-  image?: string | null;
-  name: string;
-  size: number;
-}) {
+/** An artist's or album's picture in the best match; the first letter when there is none. */
+function Art({ className, image, name }: { className: string | undefined; image?: string | null; name: string }) {
   return image ? (
     // biome-ignore lint/performance/noImgElement: covers from the Spotify/YouTube CDNs
-    <img className={className} src={image} alt="" width={size} height={size} loading="lazy" />
+    <img className={className} src={image} alt="" width={208} height={208} loading="lazy" />
   ) : (
     <span className={className} aria-hidden="true">
       {Array.from(name)[0] ?? "♪"}
@@ -77,7 +68,7 @@ export function SongRow({ track, onPlay }: { track: SearchTrack; onPlay: (item: 
   const item = { title: track.title, query: track.uri };
   return (
     <li className={styles.row} data-testid="song-row">
-      <Art className={styles.art} image={track.thumbnail} name={track.title} size={40} />
+      <Cover artwork={track.thumbnail} uri={track.uri} />
       <span className={styles.text}>
         <span className={styles.title}>{track.title}</span>
         <TrackSub track={track} />
@@ -135,15 +126,18 @@ function TopResult({
   const playsNow = result.type === "track";
   // Spec #90: the top result says how well it matched.
   const percent = Math.min(100, Math.round(result.score * 100));
-  const { name, image, query, page } = cardOf(result);
+  const { name, query, page } = cardOf(result);
   return (
     <section className={styles.top} data-testid="top-result" aria-labelledby="top-title">
-      <Art
-        className={`${styles.cover} ${result.type === "artist" ? styles.round : ""}`}
-        image={image}
-        name={name}
-        size={208}
-      />
+      {result.type === "track" ? (
+        <Cover className={styles.cover} size={208} artwork={result.data.thumbnail} uri={result.data.uri} />
+      ) : (
+        <Art
+          className={`${styles.cover} ${result.type === "artist" ? styles.round : ""}`}
+          image={result.data.imageUrl}
+          name={name}
+        />
+      )}
       <div className={styles.about}>
         <p className={styles.kicker}>
           ผลลัพธ์ที่ตรงที่สุด · <span className="num">ตรง {percent}%</span>
@@ -203,24 +197,21 @@ function TopResult({
 type TopResultData = NonNullable<SearchResponse["topResult"]>;
 function cardOf(result: TopResultData): {
   name: string;
-  image?: string | null;
   /** What the Bot plays; an artist, or an album Spotify gave no link for, has nothing to play. */
   query?: string;
   page?: { href: string; label: string };
 } {
   switch (result.type) {
     case "track":
-      return { name: result.data.title, image: result.data.thumbnail, query: result.data.uri };
+      return { name: result.data.title, query: result.data.uri };
     case "artist":
       return {
         name: result.data.name,
-        image: result.data.imageUrl,
         page: { href: artistHref(result.data), label: "ดูศิลปิน" },
       };
     case "album":
       return {
         name: result.data.name,
-        image: result.data.imageUrl,
         query: result.data.spotifyUrl,
         page: { href: `/album/${result.data.id}`, label: "ดูอัลบั้ม" },
       };

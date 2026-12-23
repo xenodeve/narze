@@ -27,7 +27,13 @@ const prePaint = `document.documentElement.classList.add("js");try{var t=localSt
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={`${inter.variable} ${anuphan.variable} ${jetbrains.variable}`} suppressHydrationWarning>
+    <html
+      lang="th"
+      className={`${inter.variable} ${anuphan.variable} ${jetbrains.variable}`}
+      // Whether this build has the pictures (next.config.ts); read by lib/art.ts.
+      data-art={process.env.NARZE_ART ? "" : undefined}
+      suppressHydrationWarning
+    >
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static pre-paint script, no user input */}
         <script dangerouslySetInnerHTML={{ __html: prePaint }} />

@@ -17,7 +17,7 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { atDiscord, refused, setArt, signInButton, signInThroughPopup, undecided } from "./support";
 
 /**
  * #114 hardening: every route has no axe violation (WCAG 2.x A/AA) and no route scrolls sideways at
@@ -305,13 +305,32 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("axe finds no violations on the signed-out landing page (#114 AC2)", async ({ page }) => {
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await open(page, "/", (p) => p.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }));
-    expect(await axeOn(page, `/ signed out (${scheme})`)).toEqual([]);
-  }
-});
+for (const art of [true, false]) {
+  test(`axe finds no violations on the sign-in page, ready, waiting or failed, ${art ? "with" : "without"} its pictures (#114 AC2, #192)`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await setArt(page, art);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, "/", signInButton);
+      expect(await axeOn(page, `ready (${scheme})`)).toEqual([]);
+
+      await atDiscord(page, undecided);
+      await signInButton(page).click();
+      const cancel = page.getByRole("button", { name: "ยกเลิก" });
+      await expect(cancel).toBeVisible();
+      expect(await axeOn(page, `waiting (${scheme})`)).toEqual([]);
+      await cancel.click();
+
+      await atDiscord(page, refused);
+      await signInButton(page).click();
+      await expect(page.getByText("เข้าสู่ระบบไม่สำเร็จ")).toBeVisible();
+      expect(await axeOn(page, `failed (${scheme})`)).toEqual([]);
+      await page.context().unroute("**/auth/v1/authorize**");
+    }
+  });
+}
 
 test("axe finds no violations in a phone's player and its Queue (#188)", async ({ page }) => {
   await signedIn(page);

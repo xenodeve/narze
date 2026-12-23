@@ -5,7 +5,7 @@ Narze v7 speaks the **Strata-xeno** design language (source: `D:\Github\Strata-x
 
 ## 1. North star
 
-**"A quiet instrument that comes alive."** The dashboard is a Swiss-editorial control surface: ink on paper, hairlines instead of boxes, one blue signal. Life comes from two places only — the music itself (artwork, live progress, the Aurora mood glow) and the **bot avatar**, a small plush character that reacts to what the player is doing. Everything else stays still until the user or the player changes something.
+**"A quiet instrument that comes alive."** The dashboard is a Swiss-editorial control surface: ink on paper, hairlines instead of boxes, one blue signal. Life comes from two places only — the music itself (artwork, live progress, the Aurora mood glow) and the **bot avatar**, a small plush character that reacts to what the player is doing. Everything else stays still until the user or the player changes something. One exception: the two rows of pictures on the sign-in page, before there is any music to show (§4).
 
 ## 2. Rules
 
@@ -13,9 +13,9 @@ Narze v7 speaks the **Strata-xeno** design language (source: `D:\Github\Strata-x
 2. **Accent is a signal.** Blue marks focus, links, slider/progress fill, an active switch, and live state. Primary buttons are **ink-filled**, not blue. Accent never fills a section.
 3. **Pills and hairlines.** Controls are 999px pills with a 1px `--line` border. Selected = ink fill with `--bg` text. Lists are hairline-ruled rows, not cards. Cards have no shadow; only floating layers (menu, dialog, framed window) cast one, and it sits *below* the object.
 4. **Swiss type.** Inter Variable 600 with negative tracking for headings; JetBrains Mono 0.75rem for labels, timestamps, ids and counts; Anuphan for Thai with zero tracking and taller leading. Every figure is `.num` (tabular, no wrap).
-5. **One motion language.** `--ease` = `cubic-bezier(0.23, 1, 0.32, 1)`; durations 160 / 320 / 600 ms; stagger 38 ms; height glide 420 ms on `--ease-soft`. Our own code uses bezier curves only; overshoot uses `--ease-digit`. The vendored interaction components (`components/vendor/*`) keep their tuned springs.
+5. **One motion language.** `--ease` = `cubic-bezier(0.23, 1, 0.32, 1)`; durations 160 / 320 / 600 ms; stagger 38 ms; height glide 420 ms on `--ease-soft`. Our own code uses bezier curves only (the sign-in pictures, which never stop, are linear); overshoot uses `--ease-digit`. The vendored interaction components (`components/vendor/*`) keep their tuned springs.
 6. **Content first.** Hidden start states exist only under `html.js`; reduced motion shows final states; the dashboard reads correctly with WebGL off and with the API down (it says so, plainly).
-7. **Music is the hero; the avatar is the guide.** Artwork gets the biggest box on the page and nothing tinted next to it. The avatar appears where a person would otherwise face an empty, waiting, or failed screen.
+7. **Music is the hero; the avatar is the guide.** Artwork gets the biggest box on the page and nothing tinted next to it. The avatar appears where a person would otherwise face an empty, waiting, or failed screen; on the sign-in page only when there are no pictures.
 8. **Permission shapes the interface.** Controls a user cannot use are not rendered greyed out; the space says why and what would grant control ("Join #Lounge to control playback").
 9. **Every number carries its conditions.** Stats say the window ("last 7 days"), charts start at zero and state which direction is better.
 10. **Never forbidden-by-default:** scroll hijacking, autoplaying sound, page-load entrance choreography on app routes, glass on anything but sticky chrome, gradient text, accent stripes wider than 1px.
@@ -39,7 +39,7 @@ The full `:root` block is in the appendix and lives in code at `apps/dashboard/s
 
 **Islands:** derived tokens (`--ink-2 --ink-3 --line --fill`) are computed on `:root` and do not re-derive when a descendant redefines `--ink`. Any always-dark surface must re-declare them as literals (see `.deep` in `tokens.css`).
 
-Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint script. **`--mood`** is a registered `<color>` property set from the current track's artwork; it is used only inside the Aurora glow and the avatar's `color`, transitioned over 800 ms.
+Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint script. **`--mood`** is a registered `<color>` property set from the picture the current track shows (its artwork, or its stand-in); it is used only inside the Aurora glow and the avatar's `color`, transitioned over 800 ms.
 
 ## 4. Layout
 
@@ -52,6 +52,12 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 - **Queue column (#187):** Queue / Search tabs at the right of every page above 900px, sticky, scrolling on its own; the Search page has the Queue only. The song page has a button that hides and shows it, always there, with or without a song; the choice is kept in this browser and changes no other page (#189). At ≤ 900px it is a sheet in the phone player, and under the idle stage on the server's page. The bar and the column are in the app shell, outside the page motion, so they stay as they are while pages change. Between 901 and 1120px lists use their phone layout, since the column takes their room.
   - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
   - Every menu target is at least 44px.
+- **Sign-in page (#192):** what a signed-out visitor sees at every address, which stays as it was, so signing in from a server's link lands on that server. The top bar holds only the brand.
+  - Two rows of eight square pictures, edge to edge, drift slowly in opposite directions. Below them: one heading, one line, one large Discord button, and what Narze receives from the Discord account. Above 900px the words sit on the left and the button on the right.
+  - **Three states:** ready; waiting for Discord, with a cancel button; failed, with a retry button. The state and its button take the same place, and keyboard focus follows them.
+  - **No gap:** each row holds its pictures three times and moves by one third, so a tile is never narrower than 6.25vw. The tiles otherwise take the height the words leave, 96px at least.
+  - A 44px button on the pictures stops them, pointing at them pauses them, and under reduced motion they are still and the button is gone.
+  - **The pictures are not in this repo**, which is public: they are other artists' work, used on a private network only. `art-01.jpg` to `art-16.jpg` are copied into `apps/dashboard/public/art/` (ignored by git) before the build; the crop of each is in `apps/dashboard/src/lib/art.ts`. A build without all sixteen shows the Bot Avatar here and the plain pattern on covers, and asks for no picture.
 - **Bot status:** a card on Home only when something is wrong (Bot offline, or no connection after 5 s). A healthy Bot takes no space.
 - **Guild player page:** the Now Playing stage (radius 28, Aurora behind), with the app shell's Queue column beside it. While a song plays the whole stage fits one screen: top row (Bot Avatar, status, hide-Queue button, server settings), artwork, title with the bell and the heart beside it, seek bar, then shuffle · restart · pause · skip · loop, volume, and the field that adds a song. The artwork gives way first (at most 480px, a square). Playback controls never sit inside a scroll container.
 - **Phone player (#188):** at ≤ 900px the same stage without its card, avatar and add field, filling the screen under the top bar, which stays in use for the server, Voice Command and the account. Its top row has the fold button; the edge of the Queue sheet is under it.
@@ -73,6 +79,7 @@ House components (built here, Strata-styled):
 | `Slider` | native range, 4px track, accent fill via `--p`, 24px knob (seek, volume) |
 | `Row` | hairline-ruled list row; queue, history, search results; enter = `row` (360 ms, −6px). A song found in the Catalog ends with a labelled "เล่นถัดไป" and a round "+" that adds it to the queue (#190) |
 | Best match (search) | the first result as a large card (#190): radius 28, surface, 1px line, cover 104px on a phone and up to 208px where there is room, then labelled 48px buttons (play now in ink, add to queue, play next) and a line that names the song play now would cut (#191); an artist or album links to its page. The song is not repeated in the rows below. The width of the search area decides the layout, not the screen |
+| `Cover` | a song's picture: its artwork; else, or when that fails to load, a stand-in from the sign-in pictures, always the same one for the same song; else ink stripes, with no letter and no hue. Only drawn, never saved as the song's artwork |
 | `Badge` | mono 0.6875rem pill; status tint via 55 % border / 80 % text; closed set: `live idle offline ok warn danger` |
 | `Card` | r3, surface, 1px line, no shadow |
 | `Dialog` / `Sheet` | `<dialog>`; enter 200 ms y 8→0, scale .98→1; veil black 45 %; sheet from right 300 ms, `min(92vw, 380px)` |
@@ -83,7 +90,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 
 | Component | Where it lives in Narze |
 |---|---|
-| `BotAvatar` (`bot-avatars`) | Bot identity (never a server's): now-playing corner, empty/error/offline screens, login, admin node roster. State map: playing → `working`; paused/idle/24-7 hold → `default`; offline/disconnected → `sleeping`. Each guild can dress its avatar (type, hat, glasses, headphones, bow tie, accessory colour) in Guild Settings. |
+| `BotAvatar` (`bot-avatars`) | Bot identity (never a server's): now-playing corner, empty/error/offline screens, the sign-in page when it has no pictures, admin node roster. State map: playing → `working`; paused/idle/24-7 hold → `default`; offline/disconnected → `sleeping`. Each guild can dress its avatar (type, hat, glasses, headphones, bow tie, accessory colour) in Guild Settings. |
 | `GuildIcon` (app) | A server's identity in every list of servers (sidebar, top bar, home list, server picker, sessions, admin): the guild's Discord icon as a rounded square, radius ¼ of its size; its first letter when it has no icon or the CDN fails (#170). |
 | `ThinkingOrb` (`thinking-orbs`) | Replaces every spinner for an in-flight AI-ish/remote step: `searching` (search), `connecting` (joining voice / resolving a URL), `weaving` (importing a playlist), `listening` (voice command capture), `composing` (building autoplay suggestions). 20px inline, 64px in sheets. |
 | `LatticeLoader` | Timed operations with an outcome: playlist import, queue restore, reconnect — shows elapsed time then done/error mark. |
@@ -96,13 +103,12 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 | `SloshGauge` | Expanded-player volume (interactive) and admin CPU / memory meters (read-only). |
 | `Aurora` | The one ambient canvas on the player page, coloured from `--mood`. |
 | `Strands` | Inside the voice-command sheet while listening (Aurora pauses). |
-| `CursorGrid` | Login / landing background only. |
 | `HalftoneReveal` | Artist and album headers (hover to reveal the photo). |
 
 ## 6. Effects budget
 
 - **At most one continuously animating canvas per view.** Opening the voice sheet pauses Aurora; leaving the viewport pauses everything (all vendored canvases already observe visibility).
-- Canvases mount client-only via `next/dynamic({ ssr: false })`. **WebGL** canvases (Aurora, Strands, CursorGrid, HalftoneReveal) also wait for a WebGL2 probe, and `?fx=0`, `prefers-reduced-motion`, `deviceMemory ≤ 2` and Save-Data render the static fallback (a flat `--mood` wash). `BotAvatar` and `ThinkingOrb` draw on a 2D canvas, need no probe, and honour reduced motion themselves.
+- Canvases mount client-only via `next/dynamic({ ssr: false })`. **WebGL** canvases (Aurora, Strands, HalftoneReveal) also wait for a WebGL2 probe, and `?fx=0`, `prefers-reduced-motion`, `deviceMemory ≤ 2` and Save-Data render the static fallback (a flat `--mood` wash). `BotAvatar` and `ThinkingOrb` draw on a 2D canvas, need no probe, and honour reduced motion themselves.
 - DPR capped at 2 for orbs/avatars and 1.5 for full-bleed canvases.
 - BotAvatar instances: at most 6 animating at once; roster views pass `seed` so blinks never sync, and off-screen ones pause themselves.
 
@@ -120,6 +126,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 | Counter changes (queue length, listeners) | digits pop 320 ms on `--ease-digit`, 38 ms apart |
 | Collapse / expand | `grid-template-rows 0fr → 1fr`, 420 ms `--ease-soft` |
 | Status indicator swap | `orb`: 450 ms, blur 3px, scale .82 → 1 |
+| Sign-in pictures | `drift`: one third of the row in 90 s, linear, without end; the second row in reverse |
 
 ## 8. Craft checklist (per PR touching UI)
 
@@ -145,7 +152,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 
 ## 1. ทิศหลัก
 
-**"เครื่องดนตรีเงียบ ๆ ที่มีชีวิตขึ้นมาเมื่อเล่น"** dashboard คือแผงควบคุมแนว Swiss-editorial หมึกบนกระดาษ ใช้เส้นบางแทนกล่อง มีสีน้ำเงินเป็นสัญญาณอยู่สีเดียว ความมีชีวิตมาจากสองที่เท่านั้น คือตัวเพลงเอง (ปกอัลบั้ม, progress ที่วิ่งจริง, แสง Aurora ตามอารมณ์เพลง) กับ **bot avatar** ตัวละครขนนุ่มตัวเล็กที่ตอบสนองตามสิ่งที่ player กำลังทำ ที่เหลือทั้งหมดอยู่นิ่ง จนกว่าผู้ใช้หรือ player จะเปลี่ยนอะไรบางอย่าง
+**"เครื่องดนตรีเงียบ ๆ ที่มีชีวิตขึ้นมาเมื่อเล่น"** dashboard คือแผงควบคุมแนว Swiss-editorial หมึกบนกระดาษ ใช้เส้นบางแทนกล่อง มีสีน้ำเงินเป็นสัญญาณอยู่สีเดียว ความมีชีวิตมาจากสองที่เท่านั้น คือตัวเพลงเอง (ปกอัลบั้ม, progress ที่วิ่งจริง, แสง Aurora ตามอารมณ์เพลง) กับ **bot avatar** ตัวละครขนนุ่มตัวเล็กที่ตอบสนองตามสิ่งที่ player กำลังทำ ที่เหลือทั้งหมดอยู่นิ่ง จนกว่าผู้ใช้หรือ player จะเปลี่ยนอะไรบางอย่าง ยกเว้นอย่างเดียวคือภาพสองแถวในหน้าเข้าสู่ระบบ ซึ่งตอนนั้นยังไม่มีเพลงให้แสดง (§4)
 
 ## 2. กติกา
 
@@ -153,9 +160,9 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 2. **สีเน้นคือสัญญาณ** น้ำเงินใช้กับ focus, ลิงก์, แถบเติมของ slider/progress, switch ที่เปิดอยู่ และสถานะ live ปุ่มหลัก **เติมสีหมึก** ไม่ใช่น้ำเงิน และห้ามใช้สีเน้นเป็นพื้นทั้ง section
 3. **pill กับเส้นบาง** ตัวควบคุมเป็น pill รัศมี 999px ขอบ 1px สี `--line` สถานะที่ถูกเลือกคือเติมหมึกแล้วตัวอักษรเป็นสี `--bg` รายการใช้แถวคั่นเส้นบาง ไม่ใช่การ์ด การ์ดไม่มีเงา มีแต่ชั้นที่ลอยอยู่ (เมนู, dialog, หน้าต่างแอป) ที่มีเงา และเงาอยู่ *ใต้* วัตถุ
 4. **ตัวอักษรแบบ Swiss** หัวเรื่องใช้ Inter Variable น้ำหนัก 600 ระยะตัวอักษรติดลบ ใช้ JetBrains Mono 0.75rem กับ label, เวลา, id และตัวนับ ภาษาไทยใช้ Anuphan ระยะตัวอักษรเป็นศูนย์และบรรทัดสูงขึ้น ตัวเลขทุกตัวใส่ `.num` (ความกว้างเท่ากัน, ไม่ตัดบรรทัด)
-5. **ภาษาการเคลื่อนไหวเดียว** `--ease` = `cubic-bezier(0.23, 1, 0.32, 1)` ระยะเวลา 160 / 320 / 600 ms ห่างกันทีละ 38 ms การยืดความสูงใช้ 420 ms บน `--ease-soft` โค้ดที่เราเขียนเองใช้ bezier อย่างเดียว ถ้าอยากให้เด้งเกินใช้ `--ease-digit` ส่วน component ที่รับมา (`components/vendor/*`) คงค่า spring เดิมที่จูนไว้แล้ว
+5. **ภาษาการเคลื่อนไหวเดียว** `--ease` = `cubic-bezier(0.23, 1, 0.32, 1)` ระยะเวลา 160 / 320 / 600 ms ห่างกันทีละ 38 ms การยืดความสูงใช้ 420 ms บน `--ease-soft` โค้ดที่เราเขียนเองใช้ bezier อย่างเดียว (ยกเว้นภาพในหน้าเข้าสู่ระบบที่เลื่อนไม่หยุด ใช้ความเร็วคงที่) ถ้าอยากให้เด้งเกินใช้ `--ease-digit` ส่วน component ที่รับมา (`components/vendor/*`) คงค่า spring เดิมที่จูนไว้แล้ว
 6. **เนื้อหามาก่อน** สถานะซ่อนก่อนเข้าฉากมีได้เฉพาะใต้ `html.js` ถ้าเปิดลดการเคลื่อนไหวก็แสดงสถานะสุดท้ายเลย ปิด WebGL หรือ API ล่ม dashboard ก็ยังอ่านได้ถูกต้อง และบอกตรง ๆ ว่าเกิดอะไรขึ้น
-7. **เพลงคือพระเอก avatar คือคนนำทาง** ปกอัลบั้มได้กล่องใหญ่ที่สุดในหน้า และห้ามมีอะไรติดสีวางข้าง ๆ avatar โผล่ในจุดที่ปกติผู้ใช้จะเจอหน้าจอว่าง, หน้ารอ หรือหน้าที่พัง
+7. **เพลงคือพระเอก avatar คือคนนำทาง** ปกอัลบั้มได้กล่องใหญ่ที่สุดในหน้า และห้ามมีอะไรติดสีวางข้าง ๆ avatar โผล่ในจุดที่ปกติผู้ใช้จะเจอหน้าจอว่าง, หน้ารอ หรือหน้าที่พัง ส่วนหน้าเข้าสู่ระบบใช้ avatar เฉพาะตอนไม่มีชุดภาพ
 8. **สิทธิ์เป็นตัวกำหนดหน้าตา** ปุ่มที่ผู้ใช้กดไม่ได้จะไม่ถูกแสดงเป็นสีเทา ตรงนั้นจะบอกแทนว่าทำไม และต้องทำอะไรถึงจะได้สิทธิ์ ("เข้าห้อง #Lounge เพื่อควบคุมเพลง")
 9. **ตัวเลขทุกตัวต้องบอกเงื่อนไข** สถิติบอกช่วงเวลา ("7 วันล่าสุด") กราฟเริ่มที่ศูนย์ และบอกว่าทิศไหนดีกว่า
 10. **ห้ามเด็ดขาด** ยึดการ scroll, เสียงที่เล่นเอง, ท่าเปิดตัวตอนโหลดหน้าในหน้าแอป, glass บนอะไรก็ตามที่ไม่ใช่แถบ sticky, ตัวอักษรไล่สี และแถบสีเน้นที่กว้างเกิน 1px
@@ -179,7 +186,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 
 **เกาะสีมืด:** token ที่คำนวณจากหมึก (`--ink-2 --ink-3 --line --fill`) ถูกคำนวณที่ `:root` ครั้งเดียว ลูกที่ประกาศ `--ink` ใหม่จะไม่ได้ค่าใหม่ตาม พื้นผิวไหนที่มืดตลอดต้องประกาศค่าพวกนี้ใหม่เป็นค่าตายตัว (ดู `.deep` ใน `tokens.css`)
 
-ธีมมีสามแบบ คือตามระบบ / สว่าง / มืด เก็บไว้ใต้คีย์ `narze.theme` แล้วมีสคริปต์รันก่อนวาดหน้าจอเป็นตัวตั้งค่า **`--mood`** เป็น property ชนิด `<color>` ที่ลงทะเบียนไว้ ค่ามาจากปกอัลบั้มของเพลงที่เล่นอยู่ ใช้ได้แค่ในแสง Aurora กับ `color` ของ avatar และเปลี่ยนค่าแบบค่อย ๆ ไล่ใน 800 ms
+ธีมมีสามแบบ คือตามระบบ / สว่าง / มืด เก็บไว้ใต้คีย์ `narze.theme` แล้วมีสคริปต์รันก่อนวาดหน้าจอเป็นตัวตั้งค่า **`--mood`** เป็น property ชนิด `<color>` ที่ลงทะเบียนไว้ ค่ามาจากภาพที่เพลงที่เล่นอยู่แสดง (ปกจริง หรือภาพแทน) ใช้ได้แค่ในแสง Aurora กับ `color` ของ avatar และเปลี่ยนค่าแบบค่อย ๆ ไล่ใน 800 ms
 
 ## 4. เลย์เอาต์
 
@@ -192,6 +199,12 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 - **คอลัมน์คิว (#187):** แท็บ Queue / Search อยู่ขวาของทุกหน้าเมื่อจอกว้างกว่า 900px ติดอยู่กับที่และ scroll ในตัวเอง หน้าค้นหามีเฉพาะคิว หน้าเพลงมีปุ่มซ่อนและแสดงคิว อยู่ตรงนั้นตลอดไม่ว่าจะมีเพลงหรือไม่ เบราว์เซอร์นี้จำค่าที่เลือกไว้ และไม่กระทบหน้าอื่น (#189) ที่ ≤ 900px จะเป็นแผ่นในหน้าเพลงบนมือถือ และอยู่ใต้เวทีตอนไม่มีเพลงในหน้าของเซิร์ฟเวอร์ แถบเพลงและคอลัมน์คิวอยู่ในโครงแอป นอกส่วนที่มีท่าเปลี่ยนหน้า จึงอยู่เหมือนเดิมตอนเปลี่ยนหน้า ช่วง 901 ถึง 1120px รายการต่าง ๆ ใช้เลย์เอาต์แบบมือถือ เพราะคอลัมน์คิวใช้ที่ไป
   - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
   - ทุกปุ่มในเมนูสูงอย่างน้อย 44px
+- **หน้าเข้าสู่ระบบ (#192):** ผู้มาเยือนที่ยังไม่เข้าสู่ระบบเห็นหน้านี้ในทุกที่อยู่ โดยที่อยู่ไม่เปลี่ยน เข้าสู่ระบบจากลิงก์ของเซิร์ฟเวอร์แล้วจึงอยู่ที่เซิร์ฟเวอร์นั้นต่อ แถบบนมีแค่ชื่อแบรนด์
+  - ภาพสี่เหลี่ยมจัตุรัสสองแถว แถวละแปดใบ เต็มความกว้างจอ เลื่อนช้า ๆ สวนทางกัน ใต้ภาพมีหัวข้อเดียว ข้อความบรรทัดเดียว ปุ่ม Discord ขนาดใหญ่ปุ่มเดียว และข้อความบอกว่า Narze ได้ข้อมูลอะไรจากบัญชี Discord เมื่อจอกว้างกว่า 900px ข้อความอยู่ซ้าย ปุ่มอยู่ขวา
+  - **สามสถานะ:** พร้อม, รอ Discord พร้อมปุ่มยกเลิก, ไม่สำเร็จพร้อมปุ่มลองใหม่ ข้อความสถานะกับปุ่มสลับกันอยู่ที่เดิม และ focus ของคีย์บอร์ดย้ายตามไปด้วย
+  - **ไม่มีช่องว่าง:** แต่ละแถวมีภาพชุดเดิมสามรอบ และเลื่อนไปหนึ่งในสาม ภาพจึงห้ามแคบกว่า 6.25vw ปกติภาพสูงตามพื้นที่ที่เหลือจากข้อความ แต่ไม่ต่ำกว่า 96px
+  - ปุ่มขนาด 44px บนภาพใช้หยุดภาพ ชี้เมาส์ค้างแล้วภาพหยุดชั่วคราว ถ้าตั้งลดการเคลื่อนไหว ภาพจะอยู่นิ่งและไม่มีปุ่มนี้
+  - **ภาพไม่ได้อยู่ใน repo นี้** เพราะ repo เป็นสาธารณะ และภาพเป็นงานของศิลปินคนอื่น ใช้ได้แค่ส่วนตัวในวง LAN ก่อน build ให้ก๊อป `art-01.jpg` ถึง `art-16.jpg` ไปไว้ที่ `apps/dashboard/public/art/` (git ไม่ติดตาม) จุดครอปของแต่ละภาพอยู่ใน `apps/dashboard/src/lib/art.ts` ถ้า build โดยมีภาพไม่ครบสิบหกใบ หน้านี้จะแสดง Bot Avatar ปกเพลงจะแสดงลายเรียบ และหน้าเว็บจะไม่ขอไฟล์ภาพเลย
 - **สถานะบอท:** เป็นการ์ดบน Home ที่ขึ้นเฉพาะตอนมีปัญหา (บอทออฟไลน์ หรือต่อไม่ติดเกิน 5 วินาที) ถ้าบอทปกติดีจะไม่กินที่เลย
 - **หน้า player ของ guild:** เวที Now Playing (รัศมี 28, มี Aurora อยู่ข้างหลัง) โดยมีคอลัมน์คิวของโครงแอปอยู่ข้าง ๆ ตอนมีเพลงเล่น ทั้งเวทีพอดีหนึ่งจอ เรียงเป็นแถวบน (Bot Avatar, สถานะ, ปุ่มซ่อนคิว, ตั้งค่าเซิร์ฟเวอร์) ปก ชื่อเพลงที่มีกระดิ่งกับหัวใจอยู่ข้าง ๆ แถบเลื่อนเวลา แล้วเป็น สลับคิว · เริ่มใหม่ · พัก · ข้าม · วนซ้ำ ตามด้วยเสียง และช่องเพิ่มเพลง ถ้าที่ไม่พอ ปกหดก่อน (สี่เหลี่ยมจัตุรัส ไม่เกิน 480px) ปุ่มควบคุมการเล่นห้ามอยู่ในกล่องที่ scroll ได้
 - **หน้าเพลงบนมือถือ (#188):** ที่ ≤ 900px ใช้เวทีเดียวกันแต่ไม่มีกรอบการ์ด ไม่มี avatar และไม่มีช่องเพิ่มเพลง เต็มจอใต้แถบบน ซึ่งยังใช้เปลี่ยนเซิร์ฟเวอร์ สั่งด้วยเสียง และเข้าบัญชีได้ แถวบนมีปุ่มย่อ ส่วนด้านล่างมีขอบของแผ่นคิว
@@ -213,6 +226,7 @@ component ที่เราสร้างเอง (สไตล์ Strata):
 | `Slider` | range ของเบราว์เซอร์ ราง 4px แถบเติมสีเน้นผ่าน `--p` ปุ่มจับ 24px (เลื่อนเวลา, เสียง) |
 | `Row` | แถวคั่นเส้นบาง ใช้กับคิว, ประวัติ, ผลค้นหา เข้าฉากแบบ `row` (360 ms, จาก −6px) เพลงที่เจอใน Catalog มีปุ่มเขียนว่า "เล่นถัดไป" กับปุ่มกลม "+" สำหรับเพิ่มเข้าคิวอยู่ท้ายแถว (#190) |
 | ผลลัพธ์ที่ตรงที่สุด (ค้นหา) | ผลแรกเป็นการ์ดใหญ่ (#190) รัศมี 28 พื้น surface เส้น 1px ปก 104px บนมือถือ และใหญ่ได้ถึง 208px ถ้ามีที่พอ ตามด้วยปุ่มสูง 48px ที่มีข้อความ (เล่นเลย แบบเติมหมึก, เพิ่มต่อคิว, เล่นถัดไป) และบรรทัดที่บอกชื่อเพลงที่เล่นเลยจะตัด (#191) ถ้าเป็นศิลปินหรืออัลบั้มจะลิงก์ไปหน้าของมัน เพลงนี้ไม่แสดงซ้ำในแถวด้านล่าง การจัดวางขึ้นกับความกว้างของพื้นที่ค้นหา ไม่ใช่ความกว้างของจอ |
+| `Cover` | ภาพของเพลง ใช้ปกจริงก่อน ถ้าไม่มีหรือโหลดไม่ขึ้นใช้ภาพแทนจากชุดภาพของหน้าเข้าสู่ระบบ เพลงเดิมได้ภาพเดิมเสมอ ถ้าไม่มีชุดภาพใช้ลายเส้นสีหมึก ไม่มีตัวอักษรและไม่มีสี ใช้แสดงผลอย่างเดียว ไม่บันทึกเป็นปกของเพลง |
 | `Badge` | pill ตัว mono 0.6875rem สีสถานะได้จากขอบ 55 % / ตัวอักษร 80 % ชุดสถานะปิดตายไว้ที่ `live idle offline ok warn danger` |
 | `Card` | r3, พื้น surface, เส้น 1px, ไม่มีเงา |
 | `Dialog` / `Sheet` | ใช้ `<dialog>` เข้าฉาก 200 ms y 8→0, scale .98→1 ม่านดำ 45 % sheet เลื่อนจากขวา 300 ms กว้าง `min(92vw, 380px)` |
@@ -223,7 +237,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 
 | Component | ใช้ตรงไหนใน Narze |
 |---|---|
-| `BotAvatar` (`bot-avatars`) | ตัวตนของบอท (ไม่ใช่ของเซิร์ฟเวอร์) ทั้งมุมของ Now Playing, หน้าว่าง/หน้าพัง/หน้าออฟไลน์, หน้า login และรายชื่อ node ในหน้า admin สถานะ: กำลังเล่น → `working`; หยุด/ว่าง/ค้างห้องแบบ 24/7 → `default`; ออฟไลน์/หลุด → `sleeping` แต่ละ guild แต่งตัว avatar ได้เอง (รูปทรง, หมวก, แว่น, หูฟัง, โบว์, สีเครื่องประดับ) ในหน้า Guild Settings |
+| `BotAvatar` (`bot-avatars`) | ตัวตนของบอท (ไม่ใช่ของเซิร์ฟเวอร์) ทั้งมุมของ Now Playing, หน้าว่าง/หน้าพัง/หน้าออฟไลน์, หน้าเข้าสู่ระบบตอนไม่มีชุดภาพ และรายชื่อ node ในหน้า admin สถานะ: กำลังเล่น → `working`; หยุด/ว่าง/ค้างห้องแบบ 24/7 → `default`; ออฟไลน์/หลุด → `sleeping` แต่ละ guild แต่งตัว avatar ได้เอง (รูปทรง, หมวก, แว่น, หูฟัง, โบว์, สีเครื่องประดับ) ในหน้า Guild Settings |
 | `GuildIcon` (ของแอป) | ตัวตนของเซิร์ฟเวอร์ในทุกรายการเซิร์ฟเวอร์ (sidebar, แถบบน, รายการหน้าแรก, หน้าต่างเลือกเซิร์ฟเวอร์, เซสชัน, admin) ใช้รูป Discord ของ guild เป็นสี่เหลี่ยมมุมโค้ง รัศมี ¼ ของขนาด ถ้าไม่มีรูปหรือ CDN โหลดไม่ขึ้นใช้ตัวอักษรแรกแทน (#170) |
 | `ThinkingOrb` (`thinking-orbs`) | ใช้แทน spinner ทุกตัวตอนรอขั้นตอนที่ไปคุยกับข้างนอก `searching` (ค้นหา), `connecting` (เข้าห้องเสียง / แปลง URL), `weaving` (นำเข้า playlist), `listening` (กำลังฟังคำสั่งเสียง), `composing` (สร้างเพลงแนะนำ autoplay) ขนาด 20px ในบรรทัด และ 64px ใน sheet |
 | `LatticeLoader` | งานที่จับเวลาและมีผลลัพธ์ เช่น นำเข้า playlist, กู้คิว, ต่อใหม่ แสดงเวลาที่ผ่านไปแล้วจบด้วยเครื่องหมายสำเร็จหรือพลาด |
@@ -236,13 +250,12 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | `SloshGauge` | ปรับเสียงตอนขยาย player (กดเลื่อนได้) และมาตรวัด CPU / memory ในหน้า admin (ดูอย่างเดียว) |
 | `Aurora` | canvas พื้นหลังตัวเดียวของหน้า player สีมาจาก `--mood` |
 | `Strands` | อยู่ใน sheet สั่งงานด้วยเสียงตอนกำลังฟัง (Aurora หยุดก่อน) |
-| `CursorGrid` | พื้นหลังหน้า login / หน้าแรกเท่านั้น |
 | `HalftoneReveal` | ส่วนหัวหน้าศิลปินและอัลบั้ม (ชี้เมาส์เพื่อเผยรูปจริง) |
 
 ## 6. งบเอฟเฟกต์
 
 - **หนึ่งหน้าจอมี canvas ที่ขยับต่อเนื่องได้ไม่เกินหนึ่งตัว** เปิด sheet เสียงแล้ว Aurora หยุด เลื่อนพ้นจอแล้วทุกตัวหยุด (component ที่รับมาทุกตัวคอยดูการมองเห็นของตัวเองอยู่แล้ว)
-- canvas โหลดฝั่ง client เท่านั้นผ่าน `next/dynamic({ ssr: false })` canvas ที่เป็น **WebGL** (Aurora, Strands, CursorGrid, HalftoneReveal) ต้องรอตรวจว่ามี WebGL2 ก่อนด้วย และถ้าเจอ `?fx=0`, `prefers-reduced-motion`, `deviceMemory ≤ 2` หรือ Save-Data จะแสดงภาพนิ่งแทน (พื้นสี `--mood` เรียบ ๆ) ส่วน `BotAvatar` กับ `ThinkingOrb` วาดบน canvas 2D ไม่ต้องตรวจ WebGL และรองรับการลดการเคลื่อนไหวในตัวเอง
+- canvas โหลดฝั่ง client เท่านั้นผ่าน `next/dynamic({ ssr: false })` canvas ที่เป็น **WebGL** (Aurora, Strands, HalftoneReveal) ต้องรอตรวจว่ามี WebGL2 ก่อนด้วย และถ้าเจอ `?fx=0`, `prefers-reduced-motion`, `deviceMemory ≤ 2` หรือ Save-Data จะแสดงภาพนิ่งแทน (พื้นสี `--mood` เรียบ ๆ) ส่วน `BotAvatar` กับ `ThinkingOrb` วาดบน canvas 2D ไม่ต้องตรวจ WebGL และรองรับการลดการเคลื่อนไหวในตัวเอง
 - จำกัด DPR ไว้ที่ 2 สำหรับ orb/avatar และ 1.5 สำหรับ canvas เต็มจอ
 - BotAvatar ขยับพร้อมกันได้ไม่เกิน 6 ตัว หน้ารายชื่อส่ง `seed` ให้กะพริบตาไม่พร้อมกัน ตัวที่พ้นจอหยุดเอง
 
@@ -260,6 +273,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | ตัวนับเปลี่ยน (ความยาวคิว, คนฟัง) | ตัวเลขเด้ง 320 ms บน `--ease-digit` ห่างกันหลักละ 38 ms |
 | พับ / กาง | `grid-template-rows 0fr → 1fr`, 420 ms `--ease-soft` |
 | สลับไฟสถานะ | `orb`: 450 ms, เบลอ 3px, scale .82 → 1 |
+| ภาพในหน้าเข้าสู่ระบบ | `drift`: เลื่อนหนึ่งในสามของแถวใน 90 วินาที ความเร็วคงที่ วนไม่จบ แถวที่สองเลื่อนกลับทาง |
 
 ## 8. Checklist ความประณีต (ทุก PR ที่แตะ UI)
 
