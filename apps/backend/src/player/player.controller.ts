@@ -1,16 +1,14 @@
 import type { PlayerState, VoiceChannelList } from "@narze/shared";
-import { Controller, ForbiddenException, Get, Headers, Inject, Param } from "@nestjs/common";
-import { Authenticator } from "../auth/authenticator";
+import { Controller, Get, Headers, Inject, Param } from "@nestjs/common";
 import { GuildDirectory } from "../guilds/guild-directory";
-import { UserStore } from "../users/user-store";
+import { Membership } from "../guilds/membership";
 import { PlayerCache } from "./player-cache";
 
 /** Read-only Player State for the Dashboard (#100); control lands in #101. */
 @Controller("api/guilds/:guildId")
 export class PlayerController {
   constructor(
-    @Inject(Authenticator) private readonly auth: Authenticator,
-    @Inject(UserStore) private readonly store: UserStore,
+    @Inject(Membership) private readonly membership: Membership,
     @Inject(GuildDirectory) private readonly directory: GuildDirectory,
     @Inject(PlayerCache) private readonly cache: PlayerCache,
   ) {}
@@ -21,7 +19,7 @@ export class PlayerController {
     @Headers("authorization") authorization: string | undefined,
     @Param("guildId") guildId: string,
   ): Promise<{ state: PlayerState | null; now: number; permission: { canControl: boolean; reason: string } }> {
-    const { discordId, guild } = await this.member(authorization, guildId);
+    const { discordId, guild } = await this.membership.require(authorization, guildId);
     const [state, { canControl, reason }] = await Promise.all([
       this.cache.get(guildId),
       this.directory.permission(discordId, guild),
@@ -36,16 +34,7 @@ export class PlayerController {
     @Headers("authorization") authorization: string | undefined,
     @Param("guildId") guildId: string,
   ): Promise<VoiceChannelList> {
-    await this.member(authorization, guildId);
+    await this.membership.require(authorization, guildId);
     return this.directory.voiceChannelList(guildId);
-  }
-
-  /** View Permission: the caller must be in this Mutual Guild. */
-  private async member(authorization: string | undefined, guildId: string) {
-    const { discordId } = await this.auth.require(authorization);
-    const mutual = await this.directory.mutual(await this.store.guildsOf(discordId), discordId);
-    const guild = mutual.find((g) => g.id === guildId);
-    if (!guild) throw new ForbiddenException("not a member of this server");
-    return { discordId, guild };
   }
 }

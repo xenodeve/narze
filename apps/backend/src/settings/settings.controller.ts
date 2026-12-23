@@ -22,20 +22,16 @@ import {
   Put,
 } from "@nestjs/common";
 import type Redis from "ioredis";
-import { Authenticator } from "../auth/authenticator";
-import { GuildDirectory } from "../guilds/guild-directory";
+import { Membership } from "../guilds/membership";
 import { UserGateway } from "../realtime/user.gateway";
 import { REDIS } from "../tokens";
-import { UserStore } from "../users/user-store";
 import { SettingsStore } from "./settings-store";
 
 /** Guild Settings (#106, spec #92): any member reads, the Server Owner or Bot Owner changes. */
 @Controller("api/guilds/:guildId/settings")
 export class SettingsController {
   constructor(
-    @Inject(Authenticator) private readonly auth: Authenticator,
-    @Inject(UserStore) private readonly store: UserStore,
-    @Inject(GuildDirectory) private readonly directory: GuildDirectory,
+    @Inject(Membership) private readonly membership: Membership,
     @Inject(SettingsStore) private readonly settings: SettingsStore,
     @Inject(UserGateway) private readonly gateway: UserGateway,
     @Inject(REDIS) private readonly redis: Redis,
@@ -46,7 +42,7 @@ export class SettingsController {
     @Headers("authorization") authorization: string | undefined,
     @Param("guildId") guildId: string,
   ): Promise<SettingsView> {
-    const { discordId, guild } = await this.member(authorization, guildId);
+    const { discordId, guild } = await this.membership.require(authorization, guildId);
     const [settings, textChannels] = await Promise.all([this.stored(guildId), this.textChannels(guildId)]);
     return { settings, canEdit: guild.isOwner || settings.ownerId === discordId, textChannels };
   }
@@ -57,7 +53,7 @@ export class SettingsController {
     @Param("guildId") guildId: string,
     @Body() body: unknown,
   ): Promise<SettingsView> {
-    const { discordId, guild } = await this.member(authorization, guildId);
+    const { discordId, guild } = await this.membership.require(authorization, guildId);
     const current = await this.stored(guildId);
     if (!guild.isOwner && current.ownerId !== discordId) {
       throw new ForbiddenException("only the Server Owner or the Bot Owner can change settings");
@@ -95,14 +91,5 @@ export class SettingsController {
 
   private async textChannels(guildId: string): Promise<TextChannelList> {
     return parseJson(TextChannelListSchema, await this.redis.get(RedisKeys.textChannels(guildId))) ?? [];
-  }
-
-  /** View Permission: the caller must be in this Mutual Guild. */
-  private async member(authorization: string | undefined, guildId: string) {
-    const { discordId } = await this.auth.require(authorization);
-    const mutual = await this.directory.mutual(await this.store.guildsOf(discordId), discordId);
-    const guild = mutual.find((g) => g.id === guildId);
-    if (!guild) throw new ForbiddenException("not a member of this server");
-    return { discordId, guild };
   }
 }
