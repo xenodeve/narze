@@ -1,0 +1,287 @@
+/* All rooms (#199): the list, and beside it the server picked from it. */
+.rooms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.picked {
+  grid-template-columns: minmax(260px, 300px) minmax(0, 1fr);
+}
+
+.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  min-width: 0;
+}
+
+/* However many rooms there are, they scroll beside the one picked. The padding is the focus ring's. */
+.picked .side {
+  position: sticky;
+  top: calc(var(--nav-h) + 20px);
+  max-height: calc(100dvh - var(--nav-h) - 40px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  margin: -4px;
+  padding: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.heading {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.note {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picked .cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.card {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--surface);
+}
+
+.card[data-selected] {
+  border-color: var(--ink-3);
+  background: var(--fill);
+}
+
+.group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px 16px;
+  border: 0;
+}
+
+.server {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The whole card opens its server; its buttons lie over this. */
+.server::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r3);
+}
+
+.server:focus-visible {
+  outline: none;
+}
+
+.server:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.name,
+.track {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name {
+  min-width: 0;
+  /* Room for Thai marks above and below, which the clipping would cut. */
+  line-height: 1.6;
+}
+
+.song {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.art {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--r1);
+  background: color-mix(in srgb, var(--ink) 12%, var(--bg));
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.track,
+.meta,
+.lock,
+.message {
+  margin: 0;
+}
+
+.track {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.meta,
+.lock,
+.message {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.meta {
+  color: var(--ink-2);
+}
+
+.lock {
+  display: flex;
+  align-items: start;
+  gap: 6px;
+  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
+}
+
+.lock svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.message {
+  color: var(--danger);
+}
+
+.controls {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.controls .button {
+  width: 44px;
+  height: 44px;
+}
+
+.controls .button::after {
+  inset: 0;
+}
+
+.retry {
+  position: relative;
+  z-index: 1;
+}
+
+.loading {
+  height: 48px;
+  border-radius: var(--r1);
+}
+
+/* How far the song is: a line along the card's bottom edge. */
+.card .progress {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  margin: 0;
+  pointer-events: none;
+}
+
+.card .progress > div {
+  height: 2px;
+  border-radius: 0;
+}
+
+.card .progress > p {
+  display: none;
+}
+
+/* Row (DESIGN.md): hairline-ruled rows. */
+.idle {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.idleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.idleRow[aria-current] {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.idleRow:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .card:hover,
+  .idleRow:hover {
+    background: var(--fill);
+  }
+}
+
+/* The picked server: its song short enough that the Queue under it is in view. */
+.room {
+  container: room / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  min-width: 0;
+}
+
+/* Wide enough for the artwork beside the controls (now-playing). */
+@container room (min-width: 502px) {
+  .room > * {
+    --stage-h: 380px;
+  }
+}

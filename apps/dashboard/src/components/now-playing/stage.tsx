@@ -102,6 +102,7 @@ export function Stage({
   permission,
   voice,
   phone = false,
+  canAdd = !phone,
   before,
   after,
 }: {
@@ -112,6 +113,8 @@ export function Stage({
   voice: VoiceStatus;
   /** Fills the phone's player; songs are added from its Queue and from Search. */
   phone?: boolean;
+  /** Whether a playing song has the field that adds another under it; without a song it is always there. */
+  canAdd?: boolean;
   before: (mood: string) => ReactNode;
   after: ReactNode;
 }) {
@@ -196,7 +199,7 @@ export function Stage({
                   {seekError}
                 </p>
               ) : null}
-              <Controls guildId={guildId} state={state} permission={permission} canAdd={!phone} />
+              <Controls guildId={guildId} state={state} permission={permission} canAdd={canAdd} />
             </div>
           </>
         ) : (

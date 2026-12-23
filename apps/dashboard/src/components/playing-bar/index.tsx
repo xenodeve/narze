@@ -2,18 +2,15 @@
 
 import type { PlayerState, Track } from "@narze/shared";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { LockIcon, PauseButton, SkipButton, Volume } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
 import { Progress } from "@/components/now-playing/progress";
 import { REASON_TH } from "@/lib/control";
 import { useFocusHandover } from "@/lib/use-focus-handover";
-import { usePlayback } from "@/lib/use-playback";
+import { usePassingMessage, usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import styles from "./playing-bar.module.css";
-
-/** Long enough to read why a command failed; then the artist is back. */
-const MESSAGE_MS = 5000;
 
 /**
  * The song playing in the Current Guild, on every page but its own (#187, DESIGN.md §4). A press on
@@ -36,11 +33,7 @@ export function PlayingBar({
   onUnfold?: () => void;
 }) {
   const { paused, message, run, togglePause, dismiss } = usePlayback(guildId, state);
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(dismiss, MESSAGE_MS);
-    return () => clearTimeout(timer);
-  }, [message, dismiss]);
+  usePassingMessage(message, dismiss);
 
   const root = useRef<HTMLElement>(null);
   useFocusHandover(root);

@@ -4,8 +4,20 @@ import type { PlayerAction, PlayerState } from "@narze/shared";
 import { useCallback, useEffect, useState } from "react";
 import { type ControlAck, explain, sendCommand } from "./control";
 
+/** Long enough to read why a command failed; then what it covered is back. */
+const MESSAGE_MS = 5000;
+
+/** For a row with no room of its own for the message. */
+export function usePassingMessage(message: string | null, dismiss: () => void): void {
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(dismiss, MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [message, dismiss]);
+}
+
 /**
- * Sends playback commands for one Guild (#101), for the song page and the playing bar. Pausing is
+ * Sends playback commands for one Guild (#101), for the song page, the playing bar and all rooms. Pausing is
  * optimistic and goes back when the server refuses; `message` is why the last command failed.
  */
 export function usePlayback(guildId: string, state: PlayerState | null) {

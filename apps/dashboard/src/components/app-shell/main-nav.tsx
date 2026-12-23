@@ -16,7 +16,7 @@ import styles from "./main-nav.module.css";
 
 type Section = "song" | "search" | "liked" | "history" | "settings";
 
-/** The pages under each section, by path; `/` and a server's own page are the song section. */
+/** The pages under each section, by path; `/`, `/rooms` and a server's own page are the song section. */
 const SECTIONS: Array<[RegExp, Section]> = [
   [/^\/(settings|admin|guilds\/[^/]+\/settings)(\/|$)/, "settings"],
   [/^\/(search|artist|album|channel)(\/|$)/, "search"],
@@ -47,7 +47,7 @@ interface Item {
 function NavLink({ section, href, label, icon }: Item) {
   return (
     // Not prefetched: a menu on every page would load every main page's code with it (#140).
-    <Link className={styles.link} href={href} prefetch={false} aria-current={useCurrent(section, href)}>
+    <Link className={styles.link} href={href} title={label} prefetch={false} aria-current={useCurrent(section, href)}>
       <HugeiconsIcon icon={icon} size={20} strokeWidth={1.75} aria-hidden="true" />
       <span>{label}</span>
     </Link>

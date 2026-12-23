@@ -1,4 +1,4 @@
-/* Guild player page (DESIGN.md §4): the stage; the Queue beside it belongs to the app shell. */
+/* Guild player page (DESIGN.md §4): the stage; what is beside it belongs to the app shell or the layout (#199). */
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -28,14 +28,7 @@
 .playing {
   container-type: size;
   min-height: 0;
-  height: clamp(520px, calc(100dvh - var(--nav-h) - 48px), 860px);
-}
-
-/* On a wide screen the page keeps 24px above and below the stage, not the usual padding (app-shell). */
-@media (min-width: 901px) {
-  .page {
-    margin-block: calc(24px - clamp(24px, 4vw, 48px));
-  }
+  height: var(--stage-h, clamp(520px, calc(100dvh - var(--nav-h) - 48px), 860px));
 }
 
 /* In the phone's player: the player is the surface. */

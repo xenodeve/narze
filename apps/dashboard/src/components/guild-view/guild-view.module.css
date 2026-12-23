@@ -1,0 +1,12 @@
+/* What is wrong with the Bot, over the song; no space while nothing is (#199). */
+.view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* On a wide screen the page keeps 24px above and below the song, not the usual padding (app-shell). */
+@media (min-width: 901px) {
+  .view {
+    margin-block: calc(24px - clamp(24px, 4vw, 48px));
+  }
+}
