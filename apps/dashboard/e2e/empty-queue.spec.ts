@@ -16,7 +16,7 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { currentGuild, signInThroughPopup } from "./support";
 
 const G = "954000000000000001";
 const LOUNGE = "954000000000000101";
@@ -297,8 +297,8 @@ test("my name leaves the Queue once I turn sharing off (#195)", async ({ page })
   await publish(null);
   await played(["Yoru", asMai]);
   await enter(page);
-  // The page has opened, so its server is the current one.
-  await expect(people(page)).toHaveCount(1);
+  // Left before the server list came, it would not be the current server.
+  await expect(currentGuild(page)).toContainText("Quiet Room");
   await expect(people(page)).toHaveText([/Mai เปิดบ่อยสุด$/]);
   const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
   await menu.getByRole("link", { name: "ตั้งค่า", exact: true }).click();
