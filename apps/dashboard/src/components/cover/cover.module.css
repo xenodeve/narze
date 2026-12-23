@@ -1,0 +1,14 @@
+.cover {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r1);
+  background-color: var(--fill);
+  object-fit: cover;
+}
+
+/* No picture at all: ink stripes, no hue and no letter (DESIGN.md §5 Cover). */
+.plain {
+  background-image: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 8px);
+  background-color: var(--fill);
+}

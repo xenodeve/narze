@@ -5,12 +5,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useState } from "react";
 import { Controls } from "@/components/controls";
+import { PlainCover, useCover } from "@/components/cover";
 import { GuildAvatar } from "@/components/guild-avatar";
 import { LikeButton, libraryTrack } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
 import { MoodAurora } from "@/components/mood-aurora";
 import { QueuePanel } from "@/components/queue-panel";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
+import type { Picture } from "@/lib/art";
 import { explain, sendCommand } from "@/lib/control";
 import { moodFromArtwork, moodFromText } from "@/lib/mood";
 import { useTrackNotifications } from "@/lib/notifications";
@@ -24,48 +26,60 @@ import { SidePanel } from "./side-panel";
 // The supplied BellToggle (DESIGN.md): "Notify me" for now-playing notifications, per Guild.
 const BellToggle = dynamic(() => import("@/components/vendor/bell-toggle/BellToggle"), { ssr: false });
 
-/** The mood for a track: sampled from its artwork when the host allows, else derived from its title. */
-function useMood(track: Track | null): string {
+/**
+ * The mood for a track: sampled from the picture it shows (`src`) when the host allows, else derived
+ * from its title.
+ */
+function useMood(track: Track | null, src: string | undefined): string {
   const fallback = track ? moodFromText(`${track.title}${track.author}`) : "#8a8a96";
   const [mood, setMood] = useState(fallback);
   useEffect(() => {
     setMood(fallback);
-    if (!track?.artworkUrl) return;
+    if (!src) return;
     let live = true;
-    void moodFromArtwork(track.artworkUrl).then((sampled) => {
+    void moodFromArtwork(src).then((sampled) => {
       if (live && sampled) setMood(sampled);
     });
     return () => {
       live = false;
     };
-  }, [track?.artworkUrl, fallback]);
+  }, [src, fallback]);
   return mood;
 }
 
-/** Artwork with a 420 ms crossfade: the previous cover stays underneath until the new one has loaded. */
-function Artwork({ track }: { track: Track }) {
-  const [layers, setLayers] = useState<string[]>(track.artworkUrl ? [track.artworkUrl] : []);
+/**
+ * The song's picture with a 420 ms crossfade: the previous one stays underneath until the new one has
+ * loaded. One that cannot load gives way to the next choice (#192).
+ */
+function Artwork({ picture, fail }: { picture: Picture | null; fail: (src: string) => void }) {
+  const [layers, setLayers] = useState<Picture[]>(picture ? [picture] : []);
+  const src = picture?.src;
+  const y = picture?.y ?? 50;
   useEffect(() => {
-    if (!track.artworkUrl) return setLayers([]);
-    setLayers((current) =>
-      current.at(-1) === track.artworkUrl ? current : [...current.slice(-1), track.artworkUrl as string],
-    );
-  }, [track.artworkUrl]);
+    if (!src) return setLayers([]);
+    setLayers((current) => (current.at(-1)?.src === src ? current : [...current.slice(-1), { src, y }]));
+  }, [src, y]);
 
   return (
     <div className={`${styles.art} ${styles.phase}`}>
-      {layers.length === 0 ? <span className={styles.artEmpty} aria-hidden="true" /> : null}
-      {layers.map((src, i) => (
+      {layers.length === 0 ? <PlainCover className={styles.artEmpty} /> : null}
+      {layers.map((layer, i) => (
         // biome-ignore lint/performance/noImgElement: cover art from YouTube/Spotify CDNs, crossfaded by hand
         <img
-          key={src}
-          src={src}
+          key={layer.src}
+          src={layer.src}
           alt=""
           width={280}
           height={280}
           className={styles.cover}
+          style={{ objectPosition: `50% ${layer.y}%` }}
           data-top={i === layers.length - 1}
+          data-testid="now-artwork"
           onLoad={(e) => e.currentTarget.setAttribute("data-loaded", "true")}
+          onError={() => {
+            setLayers((current) => current.filter((l) => l.src !== layer.src));
+            fail(layer.src);
+          }}
         />
       ))}
     </div>
@@ -105,7 +119,8 @@ function Stage({
     setSeekError(explain(await sendCommand(guildId, { action: "seek", positionMs })));
   };
   const track = state.current;
-  const mood = useMood(track);
+  const [picture, failPicture] = useCover(track?.artworkUrl, track?.uri ?? "");
+  const mood = useMood(track, track ? picture?.src : undefined);
   const voiceOpen = useVoiceSheetOpen();
   const avatarState = !track ? "default" : state.paused ? "default" : "working";
 
@@ -116,7 +131,7 @@ function Stage({
       <div className={styles.content}>
         {track ? (
           <>
-            <Artwork track={track} />
+            <Artwork picture={picture} fail={failPicture} />
             <div className={`${styles.meta} ${styles.phase}`}>
               <p className={styles.label}>{state.paused ? "พักไว้" : "กำลังเล่น"}</p>
               <VoiceLine voice={voice} />

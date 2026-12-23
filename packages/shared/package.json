@@ -12,7 +12,8 @@
     "./ttl-cache": "./src/ttl-cache.ts",
     "./search": "./src/search.ts",
     "./sources": "./src/sources.ts",
-    "./spotify-api": "./src/spotify-api.ts"
+    "./spotify-api": "./src/spotify-api.ts",
+    "./stand-in": "./src/stand-in.ts"
   },
   "scripts": {
     "test": "bun test",

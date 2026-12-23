@@ -3,6 +3,7 @@
 import type { SearchAlbum, SearchArtist, SearchResponse, SearchSource, SearchTrack } from "@narze/shared";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
+import { Cover } from "@/components/cover";
 import { LikeButton } from "@/components/like-button";
 import { formatTime } from "@/components/now-playing/progress";
 import { isSoundCloudLink, isSpotifyCollectionLink, searchCatalog, sourceBadge, useSources } from "@/lib/catalog";
@@ -28,14 +29,7 @@ const artistHref = (a: SearchArtist) => (a.youtubeUrl ? `/channel/${a.id}` : `/a
 export function SongRow({ track, onPlay }: { track: SearchTrack; onPlay: (t: SearchTrack) => void }) {
   return (
     <li className={styles.row} data-testid="song-row">
-      {track.thumbnail ? (
-        // biome-ignore lint/performance/noImgElement: 40px cover from Spotify/YouTube CDNs
-        <img className={styles.art} src={track.thumbnail} alt="" width={40} height={40} loading="lazy" />
-      ) : (
-        <span className={styles.art} aria-hidden="true">
-          {Array.from(track.title)[0] ?? "♪"}
-        </span>
-      )}
+      <Cover artwork={track.thumbnail} uri={track.uri} />
       <span className={styles.text}>
         <span className={styles.title}>{track.title}</span>
         <span className={styles.sub}>

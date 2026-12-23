@@ -5,6 +5,7 @@ import { moveTrack } from "@narze/shared/queue";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Cover } from "@/components/cover";
 import { LikeButton, libraryTrack } from "@/components/like-button";
 import { formatTime } from "@/components/now-playing/progress";
 import { explain, sendCommand } from "@/lib/control";
@@ -223,12 +224,7 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
                       {i + 1}
                     </span>
                     <span className={styles.art} aria-hidden="true">
-                      {track.artworkUrl ? (
-                        // biome-ignore lint/performance/noImgElement: 40px cover from YouTube/Spotify CDNs
-                        <img src={track.artworkUrl} alt="" width={40} height={40} loading="lazy" />
-                      ) : (
-                        <span className={styles.artEmpty}>{Array.from(track.title)[0] ?? "♪"}</span>
-                      )}
+                      <Cover artwork={track.artworkUrl} uri={track.uri} />
                       {track.requester.avatarUrl ? (
                         // biome-ignore lint/performance/noImgElement: 16px Discord avatar badge
                         <img className={styles.badge} src={track.requester.avatarUrl} alt="" width={16} height={16} />
