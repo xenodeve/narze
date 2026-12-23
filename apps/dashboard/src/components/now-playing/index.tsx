@@ -1,9 +1,12 @@
 "use client";
 
+import { PanelRightIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { GuildAvatar } from "@/components/guild-avatar";
 import { LoadError } from "@/components/load-error";
 import { Skeleton } from "@/components/skeleton";
+import { setQueueHidden, useQueueHidden } from "@/lib/queue-hidden";
 import { useGuildSettings } from "@/lib/settings";
 import { usePlayer } from "@/lib/use-player";
 import styles from "./now-playing.module.css";
@@ -23,6 +26,18 @@ function PlayerSkeleton() {
         <Skeleton className={styles.stageFill} />
       </div>
     </div>
+  );
+}
+
+/** Hides and shows the Queue beside the song page (#189). There is none beside it on a phone, nor this button. */
+function QueueToggle() {
+  const hidden = useQueueHidden();
+  const label = hidden ? "แสดงคิว" : "ซ่อนคิว";
+  return (
+    <button type="button" className={styles.queueToggle} title={label} onClick={() => setQueueHidden(!hidden)}>
+      <HugeiconsIcon icon={PanelRightIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
+      <span>{label}</span>
+    </button>
   );
 }
 
@@ -63,9 +78,12 @@ export function NowPlaying({ guildId, userId }: { guildId: string; userId: strin
           </span>
         )}
         after={
-          <Link className={styles.settingsLink} href={`/guilds/${guildId}/settings`}>
-            ตั้งค่าเซิร์ฟเวอร์
-          </Link>
+          <>
+            <QueueToggle />
+            <Link className={styles.settingsLink} href={`/guilds/${guildId}/settings`}>
+              ตั้งค่าเซิร์ฟเวอร์
+            </Link>
+          </>
         }
       />
     </div>
