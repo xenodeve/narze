@@ -7,6 +7,8 @@ import type { NextConfig } from "next";
 // a variable already set, so values given by the caller (e2e, the shell) win; no file, nothing to load.
 const rootEnv = resolve(__dirname, "../../.env");
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+// The browser uses the Backend's Supabase address unless it needs another one.
+process.env.NEXT_PUBLIC_SUPABASE_URL ||= process.env.SUPABASE_URL ?? "";
 
 const config: NextConfig = {
   reactStrictMode: true,

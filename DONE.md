@@ -6,6 +6,14 @@
 
 ---
 
+## #205 Each value is set once in `.env` (2026-12-23, branch `chore/env-one-value`)
+
+**Goal:** no setting has to be filled in twice (developer request, after #203).
+
+**Change:** `SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET` alone turns real Discord sign-in on, with the Bot's `DISCORD_CLIENT_ID`. `NEXT_PUBLIC_SUPABASE_URL` falls back to `SUPABASE_URL`. `.env.example` is grouped by use, and values equal to a built-in default are comments. An old `.env` keeps working. Kept apart on purpose: `BACKEND_PORT` / `NEXT_PUBLIC_BACKEND_URL` and `DASHBOARD_ORIGIN` / `DASHBOARD_URL`.
+
+**Validated:** `sign-in-env.test.ts` written first, red because the function did not exist, then green. Two Dashboard builds: the browser files hold `SUPABASE_URL`'s address, or `NEXT_PUBLIC_SUPABASE_URL`'s when it is set. Full `verify`, e2e and a real `infra:up` restart not run yet.
+
 ## #203 One pair of Spotify settings (2026-12-23, branch `fix/spotify-one-key`)
 
 **Goal:** Spotify is set up in one place in `.env`, not two (developer request).
