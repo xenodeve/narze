@@ -130,17 +130,6 @@
   max-width: 460px;
 }
 
-.playing .volume {
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-}
-
-.playing .volume input {
-  min-width: 0;
-  height: 44px;
-}
-
 .end .by {
   white-space: normal;
 }

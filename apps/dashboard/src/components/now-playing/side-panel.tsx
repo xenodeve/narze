@@ -3,7 +3,6 @@
 import { type ComponentProps, useState } from "react";
 import { QueuePanel } from "@/components/queue-panel";
 import type { PlayerView } from "@/lib/use-player";
-import pill from "@/styles/pill-tabs.module.css";
 import { QuickAdd } from "./quick-add";
 import styles from "./side-panel.module.css";
 
@@ -31,7 +30,7 @@ export function SidePanel({
   return (
     <div className={styles.panel}>
       {queueOnly ? null : (
-        <div role="tablist" aria-label="คิวและค้นหา" className={pill.tabs}>
+        <div role="tablist" aria-label="คิวและค้นหา" className="tabs">
           {(
             [
               ["queue", "คิว"],
@@ -45,7 +44,6 @@ export function SidePanel({
               id={`tab-${value}`}
               aria-selected={tab === value}
               aria-controls={`pane-${value}`}
-              className={pill.tab}
               onClick={() => {
                 setTab(value);
                 if (value === "search") setSearchOpened(true);

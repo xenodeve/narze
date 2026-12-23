@@ -1,37 +1,9 @@
 .search {
   container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
-}
-
-.field {
-  position: relative;
-}
-
-/* Field (DESIGN.md): 48px pill input on the surface. */
-.input {
-  width: 100%;
-  height: 48px;
-  padding: 0 44px 0 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-
-@media (hover: hover) {
-  .input:hover {
-    border-color: var(--ink-3);
-  }
-}
-
-.orb {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  display: grid;
 }
 
 /*
@@ -53,15 +25,6 @@
   padding: 8px 0 calc(8px + var(--below, 0px));
   border-top: 1px solid var(--line);
   background: var(--bg);
-}
-
-.search[data-field-last] .orb {
-  top: 22px;
-}
-
-/* The pill tabs, on a 44px touch target. */
-.sources > button {
-  min-height: 44px;
 }
 
 /*
@@ -418,7 +381,3 @@
 }
 
 /* #157: a source that is not ready yet. */
-.soon {
-  color: var(--ink-2);
-  font-size: 0.85em;
-}

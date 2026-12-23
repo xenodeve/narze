@@ -9,7 +9,7 @@ import type { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import { usePresence } from "@/lib/use-presence";
 import styles from "./controls.module.css";
-import { LockReason, LoopButton, PauseButton, RestartButton, ShuffleButton, SkipButton, Volume } from "./parts";
+import { LockReason, Transport, Volume } from "./parts";
 
 // Only for an owner who chooses the voice channel (#187).
 const VoicePicker = dynamic(() => import("./voice-picker").then((m) => m.VoicePicker), { ssr: false });
@@ -21,11 +21,13 @@ interface ControlsProps {
   playback: ReturnType<typeof usePlayback>;
   /** With the field that adds a song. */
   canAdd: boolean;
+  /** The bigger play button, where the song has the page to itself. */
+  big?: boolean;
 }
 
 /** Playback controls (#101). Optimistic where the result is predictable; reverts when the server refuses. */
-export function Controls({ guildId, state, permission, playback, canAdd }: ControlsProps) {
-  const { paused, message, run, togglePause } = playback;
+export function Controls({ guildId, state, permission, playback, canAdd, big }: ControlsProps) {
+  const { message, run } = playback;
   const disabled = !permission.canControl;
   const playing = Boolean(state?.current);
   const root = useRef<HTMLDivElement>(null);
@@ -36,17 +38,10 @@ export function Controls({ guildId, state, permission, playback, canAdd }: Contr
       {disabled ? <LockReason permission={permission} testId="control-reason" /> : null}
       {/* Nothing playing: no dead transport (#176), only adding a song (and picking the channel). */}
       {playing ? (
-        <fieldset className={styles.transport}>
-          <legend className="sr-only">ควบคุมการเล่น</legend>
-          <div className={styles.row}>
-            <ShuffleButton state={state} run={run} disabled={disabled} />
-            <RestartButton onClick={() => void run({ action: "previous" })} disabled={disabled} />
-            <PauseButton paused={paused} onClick={togglePause} disabled={disabled} />
-            <SkipButton onClick={() => void run({ action: "skip" })} disabled={disabled} />
-            <LoopButton state={state} run={run} disabled={disabled} />
-          </div>
+        <div className={styles.keys} data-keys>
+          <Transport state={state} playback={playback} size={big ? "xl" : "lg"} disabled={disabled} />
           <Volume state={state} run={run} disabled={disabled} />
-        </fieldset>
+        </div>
       ) : null}
       {canAdd ? (
         <AddTrack
@@ -112,7 +107,7 @@ function AddTrack({
         }}
       >
         {canPickChannel ? (
-          <button type="button" className={styles.pill} onClick={() => setPicking({ next: false })} disabled={disabled}>
+          <button type="button" className="btn slim" onClick={() => setPicking({ next: false })} disabled={disabled}>
             {target ? `ห้อง: ${target.name}` : "เลือกห้องเสียง"}
           </button>
         ) : null}
@@ -133,7 +128,7 @@ function AddTrack({
         />
         <button
           type="button"
-          className={styles.pill}
+          className="btn slim"
           disabled={disabled || !query.trim()}
           aria-disabled={busy || undefined}
           onClick={() => void submit(true)}
@@ -142,7 +137,7 @@ function AddTrack({
         </button>
         <button
           type="submit"
-          className={styles.primaryPill}
+          className="btn slim ink"
           disabled={disabled || !query.trim()}
           aria-disabled={busy || undefined}
         >

@@ -8,7 +8,7 @@ import { Cover } from "@/components/cover";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
 import { NowPlaying } from "@/components/now-playing";
-import { Progress } from "@/components/now-playing/progress";
+import { Hair } from "@/components/now-playing/seek";
 import { SidePanel } from "@/components/now-playing/side-panel";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
 import { useFocusHandover } from "@/lib/use-focus-handover";
@@ -186,12 +186,12 @@ function RoomSong({ guildId, state, permission }: { guildId: string; state: Play
         </div>
         {permission.canControl ? (
           <div className={styles.controls}>
-            <PauseButton className={styles.button} paused={paused} onClick={togglePause} />
-            <SkipButton className={styles.button} onClick={() => void run({ action: "skip" })} />
+            <PauseButton size="sm" paused={paused} onClick={togglePause} />
+            <SkipButton onClick={() => void run({ action: "skip" })} />
           </div>
         ) : null}
       </div>
-      <Progress key={track.uri} className={styles.progress} state={state} />
+      <Hair key={track.uri} state={state} />
     </>
   );
 }

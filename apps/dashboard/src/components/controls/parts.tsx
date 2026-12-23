@@ -1,11 +1,22 @@
 "use client";
 
-import { RefreshIcon, RepeatIcon, RepeatOne01Icon, ShuffleIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  NextIcon,
+  PauseIcon,
+  PlayIcon,
+  RefreshIcon,
+  RepeatIcon,
+  RepeatOne01Icon,
+  ShuffleIcon,
+  SquareLock01Icon,
+  VolumeHighIcon,
+} from "@hugeicons/core-free-icons";
 import type { PlayerAction, PlayerState } from "@narze/shared";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { Icon, IconButton } from "@/components/icon";
 import { type ControlAck, REASON_TH } from "@/lib/control";
 import { axisOf } from "@/lib/swipe";
+import type { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import styles from "./controls.module.css";
 
@@ -16,123 +27,120 @@ interface ButtonProps {
   onClick: () => void;
   disabled?: boolean;
   className?: string;
-  /** Beside the icon: the button's name in words, on the phone's remote (#198). */
-  children?: ReactNode;
 }
 
-const join = (own: string | undefined, extra: string | undefined) => (extra ? `${own} ${extra}` : own);
+/** Diameter (ui.css) and icon. `xl` is the song page's own. */
+const PLAY_ICON = { sm: 20, md: 22, lg: 26, xl: 30 } as const;
 
-export function PauseButton({ paused, onClick, disabled, className, children }: ButtonProps & { paused: boolean }) {
+export function PauseButton({
+  paused,
+  onClick,
+  disabled,
+  className = "",
+  size = "md",
+  children,
+}: ButtonProps & {
+  paused: boolean;
+  size?: keyof typeof PLAY_ICON;
+  /** Beside the icon: the button's name in words, on the phone's remote (#198). */
+  children?: ReactNode;
+}) {
   return (
     <button
       type="button"
-      className={join(styles.primary, className)}
+      className={`play ${className}`}
+      data-size={size}
       onClick={onClick}
       disabled={disabled}
       aria-label={paused ? "เล่นต่อ" : "พัก"}
       aria-pressed={!paused}
       data-testid="toggle-pause"
     >
-      {paused ? (
-        <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18">
-          <path d="M5 3l8 5-8 5z" fill="currentColor" />
-        </svg>
-      ) : (
-        <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18">
-          <path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" />
-        </svg>
-      )}
+      <Icon icon={paused ? PlayIcon : PauseIcon} size={PLAY_ICON[size]} fill />
       {children}
     </button>
   );
 }
 
-export function SkipButton({ onClick, disabled, className, children }: ButtonProps) {
-  return (
-    <button
-      type="button"
-      className={join(styles.icon, className)}
-      onClick={onClick}
-      disabled={disabled}
-      aria-label="ข้าม"
-      title="ข้าม"
-    >
-      <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
-        <path d="M12 3v10M3 3.5 10 8l-7 4.5z" fill="currentColor" />
-      </svg>
+export function SkipButton({ children, className = "", ...rest }: ButtonProps & { children?: ReactNode }) {
+  return children ? (
+    <button type="button" className={className} aria-label="ข้าม" {...rest}>
+      <Icon icon={NextIcon} fill />
       {children}
     </button>
+  ) : (
+    <IconButton icon={NextIcon} label="ข้าม" fill className={className} {...rest} />
   );
 }
 
 /** ↺, not |◀: it restarts this track; there is no previous one (spec #107). */
-export function RestartButton({ onClick, disabled, className }: ButtonProps) {
-  return (
-    <button
-      type="button"
-      className={join(styles.icon, className)}
-      onClick={onClick}
-      disabled={disabled}
-      aria-label="เริ่มเพลงนี้ใหม่"
-      title="เริ่มเพลงนี้ใหม่"
-    >
-      <HugeiconsIcon icon={RefreshIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-    </button>
-  );
+export function RestartButton(props: ButtonProps) {
+  return <IconButton icon={RefreshIcon} label="เริ่มเพลงนี้ใหม่" {...props} />;
 }
 
 interface QueueButtonProps {
   state: PlayerState | null;
   run: (command: PlayerAction) => Promise<ControlAck>;
   disabled?: boolean;
-  className?: string;
 }
 
-export function ShuffleButton({ state, run, disabled, className }: QueueButtonProps) {
+export function ShuffleButton({ state, run, disabled }: QueueButtonProps) {
   const short = (state?.queue.length ?? 0) < 2;
   return (
-    <button
-      type="button"
-      className={join(styles.icon, className)}
+    <IconButton
+      icon={ShuffleIcon}
+      label="สลับคิว"
+      title={short ? "สลับได้เมื่อคิวมีอย่างน้อย 2 เพลง" : "สลับลำดับคิว"}
       onClick={() => void run({ action: "shuffle" })}
       disabled={disabled || short}
-      aria-label="สลับคิว"
-      title={short ? "สลับได้เมื่อคิวมีอย่างน้อย 2 เพลง" : "สลับลำดับคิว"}
-    >
-      <HugeiconsIcon icon={ShuffleIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-    </button>
+    />
   );
 }
 
 const LOOP_LABEL = { off: "วนซ้ำ: ปิด", track: "วนซ้ำ: เพลงนี้", queue: "วนซ้ำ: ทั้งคิว" } as const;
 
-export function LoopButton({ state, run, disabled, className }: QueueButtonProps) {
+export function LoopButton({ state, run, disabled }: QueueButtonProps) {
   const loop = state?.loop ?? "off";
   return (
-    <button
-      type="button"
-      className={join(styles.icon, className)}
+    <IconButton
+      icon={loop === "track" ? RepeatOne01Icon : RepeatIcon}
+      label={LOOP_LABEL[loop]}
       onClick={() => void run({ action: "loop", mode: null })}
       disabled={disabled}
       aria-pressed={loop !== "off"}
-      aria-label={LOOP_LABEL[loop]}
-      title={LOOP_LABEL[loop]}
-    >
-      <HugeiconsIcon
-        icon={loop === "track" ? RepeatOne01Icon : RepeatIcon}
-        size={20}
-        strokeWidth={1.75}
-        aria-hidden="true"
-      />
-    </button>
+    />
   );
 }
 
-/** Why this user cannot control playback, beside a lock (v5's cue). `small` is for under a song's title. */
+/** Shuffle, restart, pause, skip and loop in one row (#188): the two people reach for are in the middle. */
+export function Transport({
+  state,
+  playback: { paused, run, togglePause },
+  size = "lg",
+  disabled,
+}: {
+  state: PlayerState | null;
+  playback: ReturnType<typeof usePlayback>;
+  size?: "md" | "lg" | "xl";
+  disabled?: boolean;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser we support
+    <div role="group" aria-label="ควบคุมการเล่น" className={styles.transport}>
+      <ShuffleButton state={state} run={run} disabled={disabled} />
+      <RestartButton onClick={() => void run({ action: "previous" })} disabled={disabled} />
+      <PauseButton size={size} paused={paused} onClick={togglePause} disabled={disabled} />
+      <SkipButton onClick={() => void run({ action: "skip" })} disabled={disabled} />
+      <LoopButton state={state} run={run} disabled={disabled} />
+    </div>
+  );
+}
+
+/** Why this user cannot control playback, in a quiet box. `small` is one line of small text under a song's title. */
 export function LockReason({
   permission,
   small,
-  className,
+  className = "",
   testId,
 }: {
   permission: Permission;
@@ -141,16 +149,14 @@ export function LockReason({
   testId?: string;
 }) {
   return (
-    <p role="status" className={join(styles.lock, className)} data-small={small || undefined} data-testid={testId}>
-      <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" className={styles.lockIcon}>
-        <path
-          d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v6.5h-9z"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-      </svg>
+    <p
+      role="status"
+      className={`${styles.lock} ${className}`}
+      data-small={small || undefined}
+      data-testid={testId}
+      title={small ? REASON_TH[permission.reason] : undefined}
+    >
+      <Icon icon={SquareLock01Icon} size={small ? 14 : 18} />
       <span>{REASON_TH[permission.reason] ?? permission.reason}</span>
     </p>
   );
@@ -161,12 +167,10 @@ export function Volume({
   state,
   run,
   disabled,
-  className,
 }: {
   state: PlayerState | null;
   run: (command: PlayerAction, revert?: () => void) => Promise<ControlAck>;
   disabled?: boolean;
-  className?: string;
 }) {
   const serverVolume = Math.min(state?.volume ?? 15, 100);
   const [volume, setVolume] = useState(serverVolume);
@@ -201,23 +205,15 @@ export function Volume({
   };
 
   return (
-    <label className={join(styles.volume, className)}>
-      <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18" className={styles.speaker}>
-        <path
-          d="M2.5 6v4h2.6L8.5 13V3L5.1 6zM11 5.8a3 3 0 0 1 0 4.4M12.9 3.9a5.7 5.7 0 0 1 0 8.2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+    <label className={styles.volume}>
+      <Icon icon={VolumeHighIcon} />
       <span className="sr-only">ความดัง</span>
       <input
         type="range"
         min={0}
         max={100}
         value={volume}
+        style={{ "--p": `${volume}%` } as CSSProperties}
         disabled={disabled}
         onPointerDown={(e) => {
           if (e.isPrimary) drag.current = { x: e.clientX, y: e.clientY, before: volume, axis: null };
@@ -233,7 +229,7 @@ export function Volume({
         onChange={(e) => onVolume(Number(e.currentTarget.value))}
         data-testid="volume"
       />
-      <span className={`num ${styles.volumeValue}`}>{volume}</span>
+      <span className="num">{volume}</span>
     </label>
   );
 }

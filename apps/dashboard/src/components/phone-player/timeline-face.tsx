@@ -7,6 +7,7 @@ import { startTimes } from "@narze/shared/progress";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LockReason, LoopButton, PauseButton, RestartButton, SkipButton, Volume } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
+import { IconButton } from "@/components/icon";
 import { thaiTime } from "@/lib/format";
 import { guildSongs } from "@/lib/history";
 import { keysOf } from "@/lib/queue-keys";
@@ -118,7 +119,7 @@ export default function TimelineFace({ guildId, player, state, track, before, af
             <span className={styles.time}>ตอนนี้</span>
             <div className={styles.playing}>
               <Song tall state={state} track={track} message={null} run={canControl ? run : undefined} />
-              {canControl ? <Volume className={styles.volume} state={state} run={run} /> : null}
+              {canControl ? <Volume state={state} run={run} /> : null}
             </div>
           </li>
           {state.queue.map((song, i) => (
@@ -150,20 +151,11 @@ export default function TimelineFace({ guildId, player, state, track, before, af
       <div className={`${shared.foot} ${styles.keys}`}>
         {canControl ? (
           <>
-            <LoopButton className={shared.key} state={state} run={run} />
-            <RestartButton className={shared.key} onClick={() => void run({ action: "previous" })} />
+            <LoopButton state={state} run={run} />
+            <RestartButton onClick={() => void run({ action: "previous" })} />
             <PauseButton paused={paused} onClick={togglePause} />
-            <SkipButton className={shared.key} onClick={() => void run({ action: "skip" })} />
-            <button
-              type="button"
-              className={shared.key}
-              onClick={onAdd}
-              aria-haspopup="dialog"
-              aria-label="เพิ่มเพลง"
-              title="เพิ่มเพลง"
-            >
-              <HugeiconsIcon icon={PlusSignIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
+            <SkipButton onClick={() => void run({ action: "skip" })} />
+            <IconButton icon={PlusSignIcon} label="เพิ่มเพลง" onClick={onAdd} aria-haspopup="dialog" />
           </>
         ) : (
           <LockReason className={shared.reason} permission={permission} testId="control-reason" />

@@ -159,6 +159,11 @@
   transition: transform var(--t1) var(--ease);
 }
 
+.play[data-size="xl"] {
+  width: 76px;
+  height: 76px;
+}
+
 .play[data-size="md"] {
   width: 48px;
   height: 48px;
@@ -398,4 +403,54 @@ input[type="range"]:disabled::-moz-range-thumb {
   color: var(--ink-2);
   font-family: var(--font-mono);
   font-size: 0.75rem;
+}
+
+/* the song that plays, or none */
+.meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.marks {
+  display: flex;
+  margin-right: -10px;
+}
+
+.song {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  /* Track title swap (DESIGN.md §7). */
+  animation: swap 280ms var(--ease) backwards;
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
+.by {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.idle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.idle > div {
+  flex: 1;
+  min-width: 180px;
 }

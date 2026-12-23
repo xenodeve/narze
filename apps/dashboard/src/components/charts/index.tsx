@@ -3,8 +3,8 @@
 import { CHART_SHOWN, type Chart, type ChartEntry, type ChartRegion, ChartSchema } from "@narze/shared";
 import { useEffect, useId, useState } from "react";
 import { Cover } from "@/components/cover";
+import { Tabs } from "@/components/tabs";
 import { answer, apiGet, parsed } from "@/lib/api";
-import pill from "@/styles/pill-tabs.module.css";
 import styles from "./charts.module.css";
 
 const REGIONS: Array<{ value: ChartRegion; label: string }> = [
@@ -69,20 +69,7 @@ export function ChartPanel({ onPlay }: { onPlay: (target: { title: string; query
         <h2 id={id} className={styles.heading}>
           ชาร์ตเพลง
         </h2>
-        <div role="tablist" aria-label="ประเทศ" className={pill.tabs}>
-          {REGIONS.map((r) => (
-            <button
-              key={r.value}
-              type="button"
-              role="tab"
-              aria-selected={region === r.value}
-              className={pill.tab}
-              onClick={() => setRegion(r.value)}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+        <Tabs label="ประเทศ" value={region} onChange={setRegion} items={REGIONS} />
       </div>
       {chart === null ? null : chart === "unavailable" ? (
         <p role="status" className={styles.meta}>

@@ -4,7 +4,7 @@ import type { AdminUser } from "@narze/shared";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
-import { formatTime } from "@/components/now-playing/progress";
+import { formatTime } from "@/components/now-playing/seek";
 import { getAdminSession, getAdminUser, getAdminUsers, useAdminRoom, useLoad } from "@/lib/admin";
 import { initial, thaiDateTime } from "@/lib/format";
 import { sessionLength } from "@/lib/history";

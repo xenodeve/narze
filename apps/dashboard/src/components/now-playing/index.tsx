@@ -68,17 +68,20 @@ export function NowPlaying({ guildId, userId, alone = true }: { guildId: string;
         permission={permission}
         voice={voice}
         canAdd={alone}
-        before={(mood) => (
-          <span className={styles.avatar} aria-hidden="true">
-            <GuildAvatar
-              outfit={outfit}
-              size={40}
-              state={state?.current && !state.paused ? "working" : "default"}
-              color={mood}
-              testId="now-avatar"
-            />
-          </span>
-        )}
+        outfit={outfit}
+        before={(mood) =>
+          state?.current ? (
+            <span className={styles.avatar} aria-hidden="true">
+              <GuildAvatar
+                outfit={outfit}
+                size={40}
+                state={state.paused ? "default" : "working"}
+                color={mood}
+                testId="now-avatar"
+              />
+            </span>
+          ) : null
+        }
         after={
           <>
             {alone ? <QueueToggle /> : null}

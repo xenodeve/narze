@@ -4,7 +4,7 @@ import type { PlayerAction, PlayerState, Track } from "@narze/shared";
 import type { ReactNode } from "react";
 import { Cover } from "@/components/cover";
 import { LikeButton, libraryTrack } from "@/components/like-button";
-import { Progress } from "@/components/now-playing/progress";
+import { Seek } from "@/components/now-playing/seek";
 import { VoiceLine } from "@/components/now-playing/voice-line";
 import type { VoiceStatus } from "@/lib/use-player";
 import styles from "./face-parts.module.css";
@@ -76,9 +76,8 @@ export function Song({
       <div className={styles.like}>
         <LikeButton track={libraryTrack(track)} />
       </div>
-      <Progress
+      <Seek
         key={track.uri}
-        className={styles.progress}
         state={state}
         onSeek={run ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
       />

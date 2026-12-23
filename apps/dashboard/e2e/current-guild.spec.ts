@@ -2,7 +2,7 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { Channels, DEFAULT_REDIS_URL, type PlayerCommand, PlayerCommandSchema, RedisKeys } from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { currentGuild, signInThroughPopup } from "./support";
 
 const G_A = "948000000000000001";
 const G_B = "948000000000000002";
@@ -44,7 +44,7 @@ test.beforeEach(async ({ page }) => {
   await signInThroughPopup(page, "Ari");
 });
 
-const name = (page: Page) => page.getByRole("banner").getByTestId("current-guild");
+const name = currentGuild;
 
 /** Adds the best match, Lemon, to the Queue. */
 const pressAdd = (page: Page) => page.getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();

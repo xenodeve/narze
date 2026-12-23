@@ -14,11 +14,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The pill tabs, on a 44px touch target. */
-.views > button {
-  min-height: 44px;
-}
-
 .headIcon {
   grid-row: 1 / span 3;
   align-self: start;

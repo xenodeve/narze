@@ -27,11 +27,11 @@ export function PlainCover({ className = "" }: { className?: string }) {
   return <span className={`${styles.plain} ${className}`} data-testid="cover-plain" aria-hidden="true" />;
 }
 
-/** A song's picture: 40px in a list row, or as big as `className` makes it. */
+/** A song's picture: 44px in a list row, or as big as `className` makes it. */
 export function Cover({
   artwork,
   uri,
-  size = 40,
+  size = 44,
   className = styles.cover,
 }: {
   artwork: string | null | undefined;

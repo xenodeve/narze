@@ -1,11 +1,10 @@
 "use client";
 
-import type { PlayerState, Track } from "@narze/shared";
+import type { AvatarOutfit, PlayerState, Track } from "@narze/shared";
 import dynamic from "next/dynamic";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Controls } from "@/components/controls";
 import { PlainCover, useCover } from "@/components/cover";
-import { LikeButton, libraryTrack } from "@/components/like-button";
 import { MoodAurora } from "@/components/mood-aurora";
 import type { Picture } from "@/lib/art";
 import { moodFromArtwork, moodFromText } from "@/lib/mood";
@@ -13,8 +12,10 @@ import { useNotifyChoice } from "@/lib/notifications";
 import { usePlayback } from "@/lib/use-playback";
 import type { Permission, VoiceStatus } from "@/lib/use-player";
 import { useVoiceSheetOpen } from "@/lib/voice";
+import { Idle } from "./idle";
+import { Meta } from "./meta";
 import styles from "./now-playing.module.css";
-import { Progress } from "./progress";
+import { Seek } from "./seek";
 import { VoiceLine } from "./voice-line";
 
 // The supplied BellToggle (DESIGN.md): "Notify me" for now-playing notifications, per Guild.
@@ -93,6 +94,7 @@ export function Stage({
   phone = false,
   covered = false,
   canAdd = !phone,
+  outfit,
   before,
   after,
 }: {
@@ -107,6 +109,8 @@ export function Stage({
   covered?: boolean;
   /** Whether a playing song has the field that adds another under it; without a song it is always there. */
   canAdd?: boolean;
+  /** What the Bot wears while nothing plays. */
+  outfit?: AvatarOutfit;
   before: (mood: string) => ReactNode;
   after: ReactNode;
 }) {
@@ -160,32 +164,20 @@ export function Stage({
               <Artwork picture={picture} fail={failPicture} />
             </div>
             <div className={`${styles.meta} ${styles.phase}`}>
-              <div className={styles.song}>
-                <div className={styles.words}>
-                  {/* Sibling keys must differ: the title and the progress bar both re-mount per track. */}
-                  <h1 id="now-title" key={`title:${track.uri}`} className={styles.title} data-testid="now-title">
-                    {track.title}
-                  </h1>
-                  <p className={styles.author}>{track.author || "ไม่ทราบชื่อศิลปิน"}</p>
-                  <p className={styles.requester}>
-                    {track.requester.avatarUrl ? (
-                      // biome-ignore lint/performance/noImgElement: a 24px Discord avatar
-                      <img src={track.requester.avatarUrl} alt="" width={24} height={24} />
-                    ) : null}
-                    <span>ขอโดย {track.requester.name}</span>
-                  </p>
-                </div>
-                <div className={styles.marks}>
-                  {bell}
-                  <LikeButton track={libraryTrack(track)} />
-                </div>
-              </div>
-              <Progress
+              <Meta track={track}>{bell}</Meta>
+              <Seek
                 key={`progress:${track.uri}`}
                 state={state}
                 onSeek={permission.canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
               />
-              <Controls guildId={guildId} state={state} permission={permission} playback={playback} canAdd={canAdd} />
+              <Controls
+                guildId={guildId}
+                state={state}
+                permission={permission}
+                playback={playback}
+                canAdd={canAdd}
+                big
+              />
             </div>
           </>
         ) : (
@@ -201,10 +193,7 @@ export function Stage({
                 24/7 · บอทรออยู่ในห้องเสียง
               </p>
             ) : null}
-            <h1 id="now-title" className={styles.title}>
-              ยังไม่มีเพลงเล่นอยู่
-            </h1>
-            <p className={styles.author}>ใช้ /play ใน Discord หรือเพิ่มเพลงจากตรงนี้ แล้วเพลงจะขึ้นทันที</p>
+            <Idle outfit={outfit} locked={!permission.canControl} />
             <Controls guildId={guildId} state={null} permission={permission} playback={playback} canAdd />
             <div className={styles.bell}>{bell}</div>
           </div>

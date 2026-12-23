@@ -14,7 +14,7 @@ import { useWide } from "@/lib/use-wide";
 import styles from "./room.module.css";
 
 // Not on the song page, so that page does not load it (#140).
-const PlayingBar = dynamic(() => import("@/components/playing-bar").then((m) => m.PlayingBar), { ssr: false });
+const NowBar = dynamic(() => import("@/components/playing-bar").then((m) => m.NowBar), { ssr: false });
 // Not next/dynamic: what stands in for it while it loads depends on the page. With the code of the mode this
 // browser keeps (#198), at the same time.
 const PhonePlayer = lazy(async () => {
@@ -87,7 +87,7 @@ export function Room({ guildId, userId, songPage, onCover }: RoomProps) {
           />
         </Suspense>
       ) : songPage ? null : (
-        <PlayingBar guildId={guildId} state={state} track={track} permission={permission} />
+        <NowBar guildId={guildId} state={state} track={track} permission={permission} />
       )}
       {sheet ? <AddSheet guildId={guildId} open={adding} onClose={() => setAdding(false)} /> : null}
     </>

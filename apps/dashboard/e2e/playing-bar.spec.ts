@@ -10,7 +10,7 @@ import {
 } from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { currentGuild, signInThroughPopup } from "./support";
 
 const G_PLAY = "952000000000000001";
 const G_OTHER = "952000000000000002";
@@ -116,7 +116,7 @@ async function enter(page: Page, guildId = G_PLAY, isOwner = true): Promise<void
   ]);
   await signInThroughPopup(page, "Noi");
   await page.goto(`/guilds/${guildId}`);
-  await expect(page.getByTestId("current-guild")).toBeVisible();
+  await expect(currentGuild(page)).toBeVisible();
 }
 
 test("pause and skip work from Search, Liked and History (#187)", async ({ page }) => {
@@ -158,7 +158,7 @@ test("a change made elsewhere reaches the bar and the Queue; pages change on one
   await queue(page).evaluate((el) => {
     (el as unknown as { __kept: number }).__kept = 1;
   });
-  for (const [i, link] of ["ค้นหา", "ประวัติ", "เพลง", "ตั้งค่า", "ที่ถูกใจ"].entries()) {
+  for (const [i, link] of ["ค้นหา", "ประวัติ", "เพลง", "ที่ถูกใจ"].entries()) {
     await go(page, link);
     await publish(G_PLAY, `Song ${i}`, [`Next ${i}`]);
     if (link === "เพลง") {
@@ -172,6 +172,11 @@ test("a change made elsewhere reaches the bar and the Queue; pages change on one
     await expect(queue(page), link).toContainText(`Next ${i}`);
   }
   expect(await queue(page).evaluate((el) => (el as unknown as { __kept?: number }).__kept)).toBe(1);
+  // Settings has the bar, and its own content where the Queue would be (#207).
+  await go(page, "ตั้งค่า");
+  await publish(G_PLAY, "Last");
+  await expect(bar(page)).toContainText("Last");
+  await expect(queue(page)).toHaveCount(0);
   expect(fetched).toEqual([]);
 });
 
@@ -213,25 +218,29 @@ test("no bar while nothing plays, and no Bot message in its place; it comes and 
   await expect(bar(page)).toHaveCount(0);
   await expect(page.getByRole("status", { name: "สถานะบอท" })).toHaveCount(0);
 
-  // The top bar's switch moves the bar and the Queue to the other server's song.
+  // A phone's switch moves the bar to the other server's song, on the same page.
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("current-guild").click();
   await page
     .getByRole("dialog", { name: "เปลี่ยนเซิร์ฟเวอร์" })
     .getByRole("button", { name: /Next Door/ })
     .click();
   await expect(bar(page)).toContainText("Gurenge");
+  await expect(page).toHaveURL("/library");
   await publish(G_OTHER, null);
   await expect(bar(page)).toHaveCount(0);
 });
 
-test("without Control Permission the song and the Queue stay, with the reason and no buttons (#187)", async ({
+test("without Control Permission the song and the Queue stay, with the reason and no controls (#187)", async ({
   page,
 }) => {
   await enter(page, G_PLAY, false);
   await go(page, "ค้นหา");
   await expect(bar(page)).toContainText("Lemon");
   await expect(bar(page).getByTestId("control-reason")).toHaveText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้");
-  await expect(bar(page).getByRole("button")).toHaveCount(0);
+  // The heart is the user's own.
+  await expect(bar(page).getByRole("button")).toHaveCount(1);
+  await expect(bar(page).getByRole("button", { name: "ถูกใจ Lemon" })).toBeVisible();
   await expect(bar(page).getByRole("slider")).toHaveCount(0);
   await expect(queue(page).getByTestId("queue-row")).toHaveCount(2);
   await expect(queue(page).getByRole("button", { name: "ล้างคิว" })).toHaveCount(0);
@@ -275,7 +284,7 @@ test("the song page hides and shows the Queue, and keeps the choice; other pages
   await expect(queue(page)).toBeVisible();
   await expect(hide).toBeInViewport({ ratio: 1 });
   await publish(G_PLAY, null);
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(hide).toBeInViewport({ ratio: 1 });
   await page.reload();
   await expect(queue(page)).toBeVisible();

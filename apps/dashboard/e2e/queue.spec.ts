@@ -85,7 +85,7 @@ function apply(cmd: PlayerCommand): boolean {
   return true;
 }
 
-const rows = (page: Page) => page.getByTestId("queue-row").locator("[class*=trackTitle]");
+const rows = (page: Page) => page.getByTestId("queue-row").locator("b");
 
 test.beforeAll(async () => {
   await redis.sadd(RedisKeys.botGuilds, GUILD);
@@ -299,7 +299,7 @@ test("the Queue works from the keyboard alone, focus is never lost, and clearing
 
   // The last song goes, and the controls with it.
   await press("ข้าม");
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
 });
 
@@ -329,4 +329,40 @@ test("a page with a song and its Queue does not load the empty Queue or the voic
   await publish();
   await expect(page.getByTestId("empty-queue")).toBeVisible();
   expect(await loaded("empty-queue")).toBe(true);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
+
+  test("a tap on a song plays it and a swipe that begins on it removes it (#207)", async ({ page }) => {
+    model.current = track("T0");
+    model.queue = ["T1", "T2", "T3"].map(track);
+    await publish();
+    await setFakeDiscordUser(owner, [{ id: GUILD, name: "Queue Club", icon: null, owner: true }]);
+    await signInThroughPopup(page, "Quinn");
+    await page.goto(`/guilds/${GUILD}`);
+    await expect(rows(page)).toHaveText(["T1", "T2", "T3"]);
+    // The supplied row comes after the first paint, and replaces the one under the finger.
+    await expect(page.locator(".swipe-row")).toHaveCount(3);
+    heard.length = 0;
+
+    const song = page.getByRole("button", { name: "เล่น T2 ตอนนี้" });
+    const box = await song.boundingBox();
+    if (!box) throw new Error("no layout");
+    const [x, y] = [box.x + box.width - 10, box.y + box.height / 2];
+    const client = await page.context().newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 12; i++) {
+      await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - i * 28, y }] });
+      // As fast as a finger: faster, and the browser takes the next tap for the end of a fling.
+      await page.waitForTimeout(16);
+    }
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(rows(page)).toHaveText(["T1", "T3"]);
+    await expect.poll(() => heard).toEqual(["remove"]);
+
+    await page.getByRole("button", { name: "เล่น T3 ตอนนี้" }).tap();
+    await expect(page.getByTestId("now-title")).toHaveText("T3");
+    expect(heard).toEqual(["remove", "playNow"]);
+  });
 });

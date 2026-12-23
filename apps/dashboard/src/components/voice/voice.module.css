@@ -1,8 +1,8 @@
-/* Voice Commands (#113): a sheet under the top bar while listening, on Strata tokens. */
+/* Voice Commands (#113): a sheet at the top of the screen while listening, on Strata tokens. */
 .sheet {
   position: fixed;
   top: calc(var(--nav-h) + 8px);
-  /* The right end of the top bar, where its pill is. */
+  /* The right end of the shell, above the Queue's own search field. */
   right: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)), env(safe-area-inset-right));
   z-index: 20;
   display: grid;
@@ -87,9 +87,17 @@
   transform: translateY(1px);
 }
 
+/* 37px and its own reach make 44. */
+.mic {
+  flex: none;
+  margin: 0 3.5px;
+}
+
 .unsupported {
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  /* It may take three lines beside the server's name on a phone, inside the 60px bar. */
-  line-height: 1.35;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink-3);
 }

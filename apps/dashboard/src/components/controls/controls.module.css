@@ -4,167 +4,36 @@
   margin-top: 18px;
 }
 
-/* Shuffle, restart, pause, skip, loop in one row, the volume under it (#188). */
-.transport {
+/* The five buttons, the volume under them (#188). */
+.keys {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
-.row {
+.transport,
+.volume {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   width: 100%;
   max-width: 340px;
   margin-inline: auto;
 }
 
-.icon,
-.primary,
-.pill,
-.primaryPill,
-.channel {
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--r-pill);
-  transition:
-    background-color var(--t1) var(--ease),
-    border-color var(--t1) var(--ease),
-    opacity var(--t1) var(--ease);
-}
-
-.icon:active,
-.primary:active,
-.pill:active,
-.primaryPill:active {
-  transform: translateY(1px);
-}
-
-:is(.icon, .primary, .pill, .primaryPill):is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Icon buttons: 36px circles with a 44px hit area (DESIGN.md §8). */
-.icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-}
-
-.icon::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-}
-
-.icon[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-/* Primary = ink fill, not blue (DESIGN.md §2 rule 2). */
-.primary {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.row .icon {
-  width: 44px;
-  height: 44px;
-}
-
-.row .icon:not([aria-pressed="true"]) {
-  border-color: transparent;
-}
-
-.row .icon::after {
-  inset: 0;
-}
-
-.row .primary {
-  width: 64px;
-  height: 64px;
-}
-
-.row .primary svg {
-  width: 26px;
-  height: 26px;
-}
-
-.pill,
-.primaryPill {
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font-size: 0.875rem;
-  white-space: nowrap;
-}
-
-.primaryPill {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-@media (hover: hover) {
-  :is(.icon, .pill):hover:not(:disabled) {
-    border-color: var(--ink-3);
-  }
+.transport {
+  justify-content: space-between;
 }
 
 .volume {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  min-width: 140px;
-}
-
-.volume input {
-  flex: 1;
-  accent-color: var(--accent);
-}
-
-.transport .volume {
-  width: 100%;
-  min-width: 0;
-  max-width: 340px;
-  margin-inline: auto;
-}
-
-.transport .volume input {
-  min-width: 0;
-  height: 44px;
-}
-
-.speaker {
-  flex: none;
+  gap: 12px;
   color: var(--ink-2);
 }
 
-.volumeValue {
+.volume > :last-child {
   min-width: 3ch;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-align: end;
 }
 
 .add {
@@ -175,7 +44,7 @@
 
 .field {
   flex: 1 1 220px;
-  height: 40px;
+  height: 44px;
   padding: 0 16px;
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
@@ -190,37 +59,32 @@
   }
 }
 
-/* A refusal says why, next to an amber lock (v5's cue), in Thai. */
+/* Why there are no buttons to press. */
 .lock {
-  margin: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
-  font-size: 0.875rem;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  font-size: 0.9375rem;
 }
 
-.lockIcon {
-  flex: none;
-}
-
-.lock[data-small] {
-  align-items: start;
-  gap: 6px;
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-.lock[data-small] .lockIcon {
+.lock :global(.ico) {
   margin-top: 2px;
 }
 
-/* Two lines are what the playing bar's height has room for. */
-.lock[data-small] span {
-  display: -webkit-box;
+.lock[data-small] {
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.lock[data-small] span:last-child {
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .message {

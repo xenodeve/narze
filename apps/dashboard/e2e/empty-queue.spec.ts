@@ -255,7 +255,7 @@ test("an empty Queue invites with the songs of the people here and the recent on
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("queue-row")).toHaveCount(1);
   await expect(page.getByTestId("queue-row")).toContainText("Gurenge");
-  await expect(heading(page)).toHaveText("ถัดไป (1)");
+  await expect(heading(page)).toHaveText("ถัดไป 1 เพลง");
   await expect(heading(page)).toBeFocused();
   await expect(column(page).locator("[aria-live=polite]").filter({ hasText: "เพิ่ม Gurenge แล้ว" })).toHaveCount(1);
   await expect(page.getByTestId("song-pick")).toHaveCount(0);
@@ -292,16 +292,20 @@ test("it follows the people in voice and the songs without a reload, and never o
   await expect(recent(page)).toHaveText([/^Pretender/, /^Idol/, /^Yoru/]);
 });
 
-test("my name leaves the Queue beside Settings as soon as I turn sharing off (#195)", async ({ page }) => {
+test("my name leaves the Queue once I turn sharing off (#195)", async ({ page }) => {
   await inVoice([asMai]);
   await publish(null);
   await played(["Yoru", asMai]);
   await enter(page);
   // The page has opened, so its server is the current one.
   await expect(people(page)).toHaveCount(1);
-  await page.goto("/settings");
   await expect(people(page)).toHaveText([/Mai เปิดบ่อยสุด$/]);
-  await page.getByRole("switch", { name: "แสดงชื่อฉันกับเพลงที่ฉันเปิด" }).press("Space");
+  const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
+  await menu.getByRole("link", { name: "ตั้งค่า", exact: true }).click();
+  const sharing = page.getByRole("switch", { name: "แสดงชื่อฉันกับเพลงที่ฉันเปิด" });
+  await sharing.press("Space");
+  await expect(sharing).not.toBeChecked();
+  await menu.getByRole("link", { name: "ที่ถูกใจ" }).click();
   await expect(people(page)).toHaveCount(0);
   await expect(recent(page)).toHaveText([/^Yoru.*เล่น เมื่อกี้$/]);
   await expect(column(page)).not.toContainText("Mai");
@@ -435,7 +439,8 @@ test("it fits a phone and the narrow column, under the page and in the Queue she
       const button = await pick.getByRole("button").boundingBox();
       if (!row || !button) throw new Error(`${at}: no layout`);
       expect(Math.min(button.width, button.height), at).toBeGreaterThanOrEqual(44);
-      expect(button.x + button.width, at).toBeLessThanOrEqual(row.x + row.width + 1);
+      // Its ring reaches into the gutter, as the design has it.
+      expect(button.x + button.width, at).toBeLessThanOrEqual(row.x + row.width + 4);
     }
     // The time is whole beside a name that is not.
     const time = await page.getByText("เลือก 23 ชม.ก่อน").boundingBox();

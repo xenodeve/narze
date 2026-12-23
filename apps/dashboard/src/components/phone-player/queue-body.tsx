@@ -1,10 +1,10 @@
 "use client";
 
 import { PlusSignIcon, VolumeHighIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerState, Track } from "@narze/shared";
 import { useState } from "react";
 import { LockReason, LoopButton, ShuffleButton, Volume } from "@/components/controls/parts";
+import { Icon, IconButton } from "@/components/icon";
 import { QueuePanel } from "@/components/queue-panel";
 import { Sheet } from "@/components/sheet";
 import { usePlayback } from "@/lib/use-playback";
@@ -40,7 +40,7 @@ export function QueueBody({
       <SongStrip state={state} track={track} permission={permission} playback={playback} />
       <div className={styles.list} data-queue-list>
         {permission.canControl ? null : <LockReason className={styles.reason} permission={permission} />}
-        <QueuePanel guildId={guildId} player={player} />
+        <QueuePanel guildId={guildId} player={player} times />
       </div>
       {message ? (
         <p role="alert" className={styles.message}>
@@ -49,20 +49,11 @@ export function QueueBody({
       ) : null}
       {permission.canControl ? (
         <div className={styles.foot}>
-          <LoopButton className={styles.key} state={state} run={run} />
-          <ShuffleButton className={styles.key} state={state} run={run} />
-          <button
-            type="button"
-            className={styles.key}
-            onClick={() => setVolume(true)}
-            aria-haspopup="dialog"
-            aria-label="ปรับความดัง"
-            title="ปรับความดัง"
-          >
-            <HugeiconsIcon icon={VolumeHighIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          <button type="button" className={styles.add} onClick={onAdd} aria-haspopup="dialog">
-            <HugeiconsIcon icon={PlusSignIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
+          <LoopButton state={state} run={run} />
+          <ShuffleButton state={state} run={run} />
+          <IconButton icon={VolumeHighIcon} label="ปรับความดัง" onClick={() => setVolume(true)} aria-haspopup="dialog" />
+          <button type="button" className="btn ink" onClick={onAdd} aria-haspopup="dialog">
+            <Icon icon={PlusSignIcon} />
             เพิ่มเพลง
           </button>
         </div>

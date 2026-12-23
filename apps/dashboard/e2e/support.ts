@@ -26,12 +26,16 @@ export async function signInThroughPopup(page: Page, name: string): Promise<void
   await expect(page.getByTestId("account-name")).toHaveText(name);
 }
 
+/** What says which server is the current one (#207): the marked row of a wide screen's left menu, a phone's top bar. */
+export const currentGuild = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" })
+    .locator('[aria-current="true"]')
+    .or(page.getByTestId("current-guild"));
+
 /** Signs out from Settings (#185), by clicks alone: the tab never reloads. */
 export async function signOut(page: Page): Promise<void> {
-  await page
-    .getByRole("banner")
-    .getByRole("link", { name: /^ตั้งค่าและบัญชี/ })
-    .click();
+  await page.getByRole("link", { name: /^ตั้งค่าและบัญชี/ }).click();
   await page.getByRole("main").getByRole("button", { name: "ออกจากระบบ" }).click();
   // Done only now: a page opened earlier would still be signed in.
   await expect(signInButton(page)).toBeVisible();

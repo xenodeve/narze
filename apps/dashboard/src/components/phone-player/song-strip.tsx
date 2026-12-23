@@ -3,7 +3,7 @@
 import type { PlayerState, Track } from "@narze/shared";
 import { PauseButton, SkipButton } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
-import { Progress } from "@/components/now-playing/progress";
+import { Hair } from "@/components/now-playing/seek";
 import type { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import styles from "./phone-player.module.css";
@@ -35,10 +35,10 @@ export function SongStrip({
       {permission.canControl ? (
         <>
           <PauseButton paused={paused} onClick={togglePause} />
-          <SkipButton className={styles.key} onClick={() => void run({ action: "skip" })} />
+          <SkipButton onClick={() => void run({ action: "skip" })} />
         </>
       ) : null}
-      <Progress key={track.uri} className={styles.hair} state={state} />
+      <Hair key={track.uri} state={state} />
     </div>
   );
 }

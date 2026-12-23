@@ -1,12 +1,9 @@
 "use client";
 
-import { PlusSignIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { type GuildSong, type PlayerState, SocketEvents, trackKey, type VoiceMostPlayed } from "@narze/shared";
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
-import { Cover } from "@/components/cover";
 import { LoadError } from "@/components/load-error";
-import { formatTime } from "@/components/now-playing/progress";
+import { PickRow, type PickSong } from "@/components/pick-row";
 import { SkeletonRows } from "@/components/skeleton";
 import { ago } from "@/lib/format";
 import { guildSongs, SONG_SHARING_SAVED, voiceMostPlayed } from "@/lib/history";
@@ -78,80 +75,22 @@ function useAnswer<T>(
   return [answer, retry];
 }
 
-/** When what is in it leaves with the focus, as a song does once it plays, the Queue's heading gets it. */
+const heading = () => document.querySelector<HTMLElement>("#queue-title");
+
+/** When what is in it leaves with the focus, the Queue's heading gets it; so it does from a song that plays. */
 function HandOver({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  useFocusHandover(root, () => document.querySelector<HTMLElement>("#queue-title"));
+  useFocusHandover(root, heading);
   return <div ref={root}>{children}</div>;
 }
 
-type Add = (title: string, uri: string) => Promise<void>;
-
-function SongPick({
-  song,
-  who,
-  what,
-  playing,
-  onAdd,
-}: {
-  song: Pick<GuildSong, "title" | "uri" | "thumbnail" | "durationMs">;
-  /** Whose song it is; gives way first when the row is narrow. */
-  who: string;
-  what: string;
-  /** Something plays, so this one goes after it. */
-  playing: boolean;
-  /** Null without Control Permission. */
-  onAdd: Add | null;
-}) {
-  const [adding, setAdding] = useState(false);
-  const add = async () => {
-    // A second press while the first is on its way is not a second song.
-    if (adding || !onAdd) return;
-    setAdding(true);
-    await onAdd(song.title, song.uri);
-    setAdding(false);
-  };
-  return (
-    <li className={styles.pick} data-testid="song-pick">
-      <Cover artwork={song.thumbnail} uri={song.uri} />
-      <span className={styles.text}>
-        <span className={styles.trackTitle}>{song.title}</span>
-        <span className={styles.note}>
-          {adding ? (
-            "กำลังเพิ่ม"
-          ) : (
-            <>
-              {who ? <span className={styles.who}>{who}</span> : null} <span className="num">{what}</span>
-            </>
-          )}
-        </span>
-      </span>
-      {onAdd ? (
-        <HandOver>
-          <button
-            type="button"
-            className={styles.add}
-            // Not `disabled`, which would drop the focus.
-            aria-disabled={adding || undefined}
-            aria-label={playing ? `เพิ่ม ${song.title} ต่อคิว` : `เล่น ${song.title}`}
-            title={playing ? "เพิ่มต่อคิว" : "เล่น"}
-            onClick={() => void add()}
-          >
-            {playing ? (
-              <HugeiconsIcon icon={PlusSignIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-            ) : (
-              <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
-                <path d="M5 3l8 5-8 5z" fill="currentColor" />
-              </svg>
-            )}
-          </button>
-        </HandOver>
-      ) : (
-        <span className={`num ${styles.length}`}>{formatTime(song.durationMs)}</span>
-      )}
-    </li>
-  );
-}
+const pickOf = (s: Pick<GuildSong, "title" | "author" | "uri" | "thumbnail" | "durationMs">): PickSong => ({
+  title: s.title,
+  uri: s.uri,
+  artist: s.author,
+  artwork: s.thumbnail,
+  durationMs: s.durationMs,
+});
 
 /** One of the two lists. Without a song there is nothing to say about it. */
 function Songs({
@@ -171,7 +110,7 @@ function Songs({
   if (Array.isArray(answer) && children.length === 0) return null;
   return (
     <section aria-labelledby={id}>
-      <h3 id={id} className={styles.lead}>
+      <h3 id={id} className="lead">
         {title}
       </h3>
       {answer === "failed" ? (
@@ -181,7 +120,7 @@ function Songs({
       ) : answer === "retrying" ? (
         <Waiting />
       ) : (
-        <ul className={styles.list}>{children}</ul>
+        <ul>{children}</ul>
       )}
     </section>
   );
@@ -210,7 +149,7 @@ export function EmptyQueue({
   state: PlayerState | null;
   permission: Permission;
   /** Adds a song and says how it went: this leaves the page once the Queue has one. */
-  onAdd: Add;
+  onAdd: (title: string, uri: string) => Promise<void>;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const current = state?.current ?? null;
@@ -270,16 +209,32 @@ export function EmptyQueue({
   // Both at once the first time, so that neither pushes the other down as it lands.
   const waiting = songs === "loading" || most === "loading";
   const some = waiting || favourites.size + recent.size > 0;
-  const add = permission.canControl ? onAdd : null;
+  const { canControl } = permission;
+  /** `who` gives way first when the row is narrow. */
+  const row = (key: string, song: PickSong, who: string, what: string) => (
+    <PickRow
+      key={key}
+      guildId={guildId}
+      song={song}
+      note={
+        <span className={styles.note}>
+          {who ? <span className={styles.who}>{who}</span> : null} <span className="num">{what}</span>
+        </span>
+      }
+      onPlay={({ title, query }) => onAdd(title, query)}
+      heir={heading}
+      testId="song-pick"
+    />
+  );
   return (
-    <div ref={root} className={styles.empty} data-testid="empty-queue">
-      <p className={styles.invitation}>
-        {add
+    <div ref={root} className={styles.invite} data-testid="empty-queue">
+      <p className="sub">
+        {canControl
           ? `ค้นหาเพลงที่อยากฟัง${some ? " หรือหยิบเพลงที่เพื่อนในห้องฟังกัน" : ""}`
           : permission.reason === "join-voice"
             ? "เข้าห้องเสียงแล้วมาเลือกเพลงกัน"
             : "เข้าห้องเสียงเดียวกับบอทแล้วมาเลือกเพลงกัน"}
-        {add && current && state?.loop === "off"
+        {canControl && current && state?.loop === "off"
           ? ` ถ้าไม่มีเพลงต่อ ${state.twentyFourSeven ? "บอทจะหยุดรอ" : "บอทจะออกจากห้องเสียง"}`
           : ""}
       </p>
@@ -299,31 +254,13 @@ export function EmptyQueue({
       ) : (
         <>
           <Songs title="คนในห้องเสียงชอบเปิด" failure="โหลดเพลงของคนในห้องเสียงไม่ได้" answer={most} onRetry={retryMost}>
-            {[...favourites].map(([key, { song, names }]) => (
-              <SongPick
-                key={key}
-                song={song}
-                who={names.join(", ")}
-                what="เปิดบ่อยสุด"
-                playing={current !== null}
-                onAdd={add}
-              />
-            ))}
+            {[...favourites].map(([key, { song, names }]) => row(key, pickOf(song), names.join(", "), "เปิดบ่อยสุด"))}
           </Songs>
           <Songs title="ล่าสุดในห้องนี้" failure="โหลดเพลงล่าสุดไม่ได้" answer={songs} onRetry={retrySongs}>
             {[...recent].slice(0, RECENT).map(([key, song]) => {
               // Null when that person keeps their name to themselves.
               const who = song.requester?.name ?? "";
-              return (
-                <SongPick
-                  key={key}
-                  song={song}
-                  who={who}
-                  what={`${who ? "เลือก" : "เล่น"} ${ago(song.playedAt)}`}
-                  playing={current !== null}
-                  onAdd={add}
-                />
-              );
+              return row(key, pickOf(song), who, `${who ? "เลือก" : "เล่น"} ${ago(song.playedAt)}`);
             })}
           </Songs>
         </>

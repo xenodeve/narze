@@ -13,10 +13,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
 import { GuildIcon } from "@/components/guild-icon";
+import { Tabs } from "@/components/tabs";
 import { getAdminGuild, getAdminGuilds, getChannels, getGuildHistory, getGuildSessions, useLoad } from "@/lib/admin";
 import { thaiDate, thaiDateTime } from "@/lib/format";
 import { sessionLength } from "@/lib/history";
-import pill from "@/styles/pill-tabs.module.css";
 import styles from "./admin.module.css";
 import { ChannelViewer } from "./channel";
 import { AdminArea } from "./index";
@@ -83,16 +83,10 @@ function GuildList() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <fieldset className={`${pill.tabs} ${styles.plainSet}`}>
+            <fieldset className={`tabs ${styles.plainSet}`}>
               <legend className="sr-only">เรียงตาม</legend>
               {SORTS.map((s) => (
-                <button
-                  key={s.value}
-                  type="button"
-                  aria-pressed={sort === s.value}
-                  className={pill.tab}
-                  onClick={() => setSort(s.value)}
-                >
+                <button key={s.value} type="button" aria-pressed={sort === s.value} onClick={() => setSort(s.value)}>
                   {s.label}
                 </button>
               ))}
@@ -181,20 +175,7 @@ function GuildDetail({ id }: { id: string }) {
           ) : null}
         </div>
       </header>
-      <div role="tablist" aria-label="ส่วนของเซิร์ฟเวอร์" className={pill.tabs}>
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.value}
-            className={pill.tab}
-            onClick={() => router.replace(href({ tab: t.value }))}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="ส่วนของเซิร์ฟเวอร์" value={tab} onChange={(next) => router.replace(href({ tab: next }))} items={TABS} />
       <div role="tabpanel">
         {tab === "overview" && !known ? (
           <p className={styles.hint}>ภาพรวมต้องถามจากบอท ลองใหม่เมื่อบอทออนไลน์</p>

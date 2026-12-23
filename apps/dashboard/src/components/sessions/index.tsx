@@ -8,14 +8,14 @@ import { SignedIn } from "@/components/catalog/browse";
 import { Thinking } from "@/components/catalog/thinking";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
-import { formatTime } from "@/components/now-playing/progress";
+import { formatTime } from "@/components/now-playing/seek";
 import type { PlayTarget } from "@/components/select-server";
+import { Tabs } from "@/components/tabs";
 import { initial } from "@/lib/format";
 import { getSession, listSessions, sessionLength, useSessionEvents } from "@/lib/history";
 import { useUserId } from "@/lib/session";
 import { onSocketEvents } from "@/lib/socket";
 import { useGuildIconUrl } from "@/lib/use-guilds";
-import pill from "@/styles/pill-tabs.module.css";
 import styles from "./sessions.module.css";
 import { GuildTimeline } from "./timeline";
 
@@ -57,8 +57,8 @@ function Faces({ people }: { people: SessionSummary["participants"] }) {
 }
 
 const VIEWS = [
-  { mine: false, label: "ห้องนี้", href: "/sessions" },
-  { mine: true, label: "ที่ฉันฟัง", href: "/sessions?view=mine" },
+  { value: "/sessions", label: "ห้องนี้" },
+  { value: "/sessions?view=mine", label: "ที่ฉันฟัง" },
 ];
 
 /** History (#197): what was played in the Current Guild, or the sessions I took part in; which one is in the URL. */
@@ -72,20 +72,12 @@ function History({ play }: { play: (target: PlayTarget) => void }) {
   return (
     <div className={styles.page}>
       <h1 className={styles.title}>ประวัติ</h1>
-      <div role="tablist" aria-label="ประวัติของใคร" className={`${pill.tabs} ${styles.views}`}>
-        {VIEWS.map((v) => (
-          <button
-            key={v.href}
-            type="button"
-            role="tab"
-            aria-selected={v.mine === mine}
-            className={pill.tab}
-            onClick={() => router.replace(v.href, { scroll: false })}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="ประวัติของใคร"
+        value={mine ? "/sessions?view=mine" : "/sessions"}
+        onChange={(href) => router.replace(href, { scroll: false })}
+        items={VIEWS}
+      />
       {mine ? <SessionList /> : <GuildTimeline play={play} />}
     </div>
   );

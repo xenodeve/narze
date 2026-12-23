@@ -16,7 +16,7 @@ import { SignedIn } from "@/components/catalog/browse";
 import { Thinking } from "@/components/catalog/thinking";
 import { LikeButton } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
-import { formatTime } from "@/components/now-playing/progress";
+import { formatTime } from "@/components/now-playing/seek";
 import { Toast, type ToastMessage, toastOf } from "@/components/toast";
 import { isSpotifyLink, useSources } from "@/lib/catalog";
 import { initial } from "@/lib/format";

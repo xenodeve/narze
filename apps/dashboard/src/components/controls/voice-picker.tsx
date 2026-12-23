@@ -107,7 +107,7 @@ export function VoicePicker({
         </ul>
       )}
       <form method="dialog">
-        <button type="submit" className={styles.pill}>
+        <button type="submit" className="btn slim">
           ยกเลิก
         </button>
       </form>

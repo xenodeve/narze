@@ -109,15 +109,8 @@
 }
 
 /* A full target around the seek bar, as on the stage. */
-.song > .progress {
+.song > :last-child {
   grid-column: 1 / -1;
-  margin: 0;
-  padding-top: 14px;
-}
-
-.song > .progress input {
-  inset: -20px 0;
-  height: 44px;
 }
 
 @media (max-height: 600px) {

@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import { QuickAdd } from "@/components/now-playing/quick-add";
-import { PlayingBar } from "@/components/playing-bar";
+import { Mini } from "@/components/playing-bar";
 import { Sheet } from "@/components/sheet";
 import { SkeletonRows } from "@/components/skeleton";
 import { type PhoneMode, setPhoneMode, usePhoneMode } from "@/lib/phone-mode";
@@ -304,7 +304,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
         }}
       >
         {!open || both ? (
-          <PlayingBar
+          <Mini
             guildId={guildId}
             state={state}
             track={track}

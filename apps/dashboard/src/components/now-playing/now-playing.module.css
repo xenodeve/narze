@@ -28,7 +28,7 @@
 .playing {
   container-type: size;
   min-height: 0;
-  height: var(--stage-h, clamp(520px, calc(100dvh - var(--nav-h) - 48px - var(--above, 0px)), 860px));
+  height: var(--stage-h, clamp(520px, calc(100dvh - var(--nav-h) - 40px - var(--above, 0px)), 860px));
 }
 
 /* In the phone's player: the player is the surface. */
@@ -133,30 +133,8 @@
   max-width: 460px;
 }
 
-/* The bell and the heart sit beside the words, which wrap in what is left. */
-.song {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px;
-}
-
-.words {
-  min-width: 0;
-}
-
-/* Both load late; their place is kept, so the title does not wrap again. */
-.marks {
-  display: flex;
-  align-items: center;
-  justify-content: end;
-  min-width: 106px;
-  min-height: 52px;
-  margin-right: -10px;
-}
-
 /* The bell alone: its words are its name, for assistive technology. */
-.marks :global(.bell-toggle__say) {
+.meta :global(.bell-toggle__say) {
   display: none;
 }
 
@@ -169,129 +147,6 @@
 
 .status .label {
   line-height: 1.5;
-}
-
-/* Track title swap: 280 ms, blur sharpening (DESIGN.md §7). */
-.title {
-  margin: 0;
-  font-size: clamp(1.6rem, 3vw, 2.4rem);
-  line-height: 1.2;
-  font-weight: 600;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  animation: swap 280ms var(--ease) both;
-}
-
-@keyframes swap {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-  }
-}
-
-.playing .title {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-size: clamp(1.25rem, 4cqw, 1.5rem);
-  /* Room for Thai marks above and below, which the clipping would cut. */
-  line-height: 1.45;
-}
-
-.author {
-  margin: 0;
-  color: var(--ink-2);
-}
-
-.playing .author {
-  overflow: hidden;
-  font-size: 0.9375rem;
-  line-height: 1.6;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.requester {
-  margin: 6px 0 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: 0.875rem;
-}
-
-.playing .requester {
-  margin-top: 4px;
-}
-
-.requester img {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-}
-
-.progress {
-  display: grid;
-  gap: 6px;
-  margin-top: 14px;
-}
-
-.track {
-  position: relative;
-  height: 4px;
-  border-radius: var(--r-pill);
-  background: var(--line);
-}
-
-/* An invisible range over the bar: drag, click and arrow keys seek; the 24px box is the hit area. */
-.seek {
-  position: absolute;
-  inset: -10px 0;
-  width: 100%;
-  height: 24px;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-/* On the stage the seek bar has a full target around it; its row is that tall already. */
-.playing .progress {
-  margin: 0;
-  padding-top: 14px;
-}
-
-.playing .seek {
-  inset: -20px 0;
-  height: 44px;
-}
-
-/* One gap between all of them. */
-.playing .meta > :last-child {
-  gap: 8px;
-  margin: 0;
-}
-
-.track:has(.seek:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 6px;
-}
-
-/* Progress fill is one of the few places accent appears (DESIGN.md §2 rule 2); scaled, never re-laid out. */
-.fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-.times {
-  margin: 0;
-  display: flex;
-  justify-content: space-between;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
 }
 
 .idle {
@@ -406,7 +261,7 @@
 
 /* Short: who asked for it gives way to the controls. */
 @container stage (max-height: 540px) {
-  .playing .requester {
+  .playing .meta :global(.by) {
     display: none;
   }
 }
@@ -438,21 +293,17 @@
     gap: 4px;
   }
 
-  .playing .title {
+  .playing .meta :global(.song) {
     -webkit-line-clamp: 1;
   }
 
-  .playing .progress {
-    padding-top: 10px;
-  }
-
-  .playing .meta fieldset {
+  .playing .meta [data-keys] {
     grid-template-columns: minmax(244px, 1fr) minmax(0, 160px);
     align-items: center;
   }
 
   /* The slider alone, so it is long enough to drag. */
-  .playing .meta fieldset label > :is(svg, :global(.num)) {
+  .playing .meta [data-keys] label > :is(:global(.ico), :global(.num)) {
     display: none;
   }
 }

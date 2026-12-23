@@ -3,7 +3,7 @@ import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
 import { expect, type Locator, test } from "@playwright/test";
 import Redis from "ioredis";
 import { AUTH_STORAGE_KEY } from "../src/lib/supabase";
-import { signInThroughPopup, stubDiscordCdn } from "./support";
+import { currentGuild, signInThroughPopup, stubDiscordCdn } from "./support";
 
 const G_ICON = "945000000000000001";
 const G_PLAIN = "945000000000000002";
@@ -37,20 +37,20 @@ test("the sidebar shows each server's Discord icon in a rounded square; no icon,
   await signInThroughPopup(page, "Nina");
   await page.goto("/search");
 
-  const icon = page.locator(`[data-testid="nav-guild-icon"][data-guild-id="${G_ICON}"]`);
+  const icon = page.locator(`[data-testid="guild-icon"][data-guild-id="${G_ICON}"]`);
   await expect(icon).toHaveAttribute("src", `https://cdn.discordapp.com/icons/${G_ICON}/a1b2c3.png?size=96`);
   const box = await icon.boundingBox();
-  expect(box?.width).toBe(20);
-  expect(box?.height).toBe(20);
-  // A square with slightly rounded corners, not a circle.
-  await expect(icon).toHaveCSS("border-radius", "5px");
+  expect(box?.width).toBe(36);
+  expect(box?.height).toBe(36);
+  // A square with rounded corners, not a circle.
+  await expect(icon).toHaveCSS("border-radius", "32%");
 
-  const plain = page.locator(`[data-testid="nav-monogram"][data-guild-id="${G_PLAIN}"]`);
+  const plain = page.locator(`[data-testid="guild-icon-monogram"][data-guild-id="${G_PLAIN}"]`);
   await expect(plain).toHaveText("Z");
-  await expect(plain).toHaveCSS("border-radius", "5px");
-  await expect(page.locator(`[data-testid="nav-guild-icon"][data-guild-id="${G_PLAIN}"]`)).toHaveCount(0);
-  await expect(page.locator(`[data-testid="nav-monogram"][data-guild-id="${G_BROKEN}"]`)).toHaveText("G");
-  await expect(page.locator(`[data-testid="nav-guild-icon"][data-guild-id="${G_BROKEN}"]`)).toHaveCount(0);
+  await expect(plain).toHaveCSS("border-radius", "32%");
+  await expect(page.locator(`[data-testid="guild-icon"][data-guild-id="${G_PLAIN}"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-testid="guild-icon-monogram"][data-guild-id="${G_BROKEN}"]`)).toHaveText("G");
+  await expect(page.locator(`[data-testid="guild-icon"][data-guild-id="${G_BROKEN}"]`)).toHaveCount(0);
   // The Bot Avatar no longer stands in for the server here.
   await expect(page.getByTestId("nav-avatar")).toHaveCount(0);
 });
@@ -90,12 +90,9 @@ test("moving between pages keeps the document and the shell; only the content ch
   expect(await kept()).toEqual({ document: true, sidebar: true });
   expect(guildFetches).toBe(0);
 
-  // The brand and the home server list are links too, not document loads. On a desktop home leads on
-  // to the current server (#186); below that width it is a page.
-  await page.getByRole("link", { name: "NARZE · V7" }).click();
-  await expect(page).toHaveURL(`/guilds/${G_ICON}`);
+  // Home, which only a phone's menu has, and its server list are links too, not document loads.
   await page.setViewportSize({ width: 800, height: 800 });
-  await page.getByRole("link", { name: "NARZE · V7" }).click();
+  await menu.getByRole("link", { name: "หน้าแรก" }).click();
   await expect(page).toHaveURL("/");
   await page.getByRole("link", { name: "Picture Club", exact: true }).click();
   await expect(page).toHaveURL(`/guilds/${G_ICON}`);
@@ -143,12 +140,15 @@ test("on a desktop each main page is one click in the left menu, and the current
   await setFakeDiscordUser(nina, TWO);
   await signInThroughPopup(page, "Nina");
   const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
-  await expect(menu.getByRole("link")).toHaveText(["เพลง", "ค้นหา", "ที่ถูกใจ", "ประวัติ", "ตั้งค่า"]);
-  // The four pages sit above the servers, Settings below them.
+  await expect(menu.getByRole("link")).toHaveText(["เพลง", "ค้นหา", "ที่ถูกใจ", "ประวัติ", "Nina", "ตั้งค่า"]);
+  // The four pages sit above the servers, the account and Settings below them.
   const top = async (l: Locator) => (await l.boundingBox())?.y ?? 0;
   const servers = await top(menu.getByRole("button", { name: /Zen room/ }));
   expect(await top(menu.getByRole("link", { name: "ประวัติ" }))).toBeLessThan(servers);
-  expect(await top(menu.getByRole("link", { name: "ตั้งค่า" }))).toBeGreaterThan(servers);
+  expect(await top(menu.getByRole("link", { name: "ตั้งค่าและบัญชี Nina" }))).toBeGreaterThan(servers);
+  expect(await top(menu.getByRole("link", { name: "ตั้งค่า", exact: true }))).toBeGreaterThan(servers);
+  // No bar across the top (#207).
+  await expect(page.getByRole("banner")).toHaveCount(0);
 
   for (const [name, url] of [
     ["ค้นหา", "/search"],
@@ -157,7 +157,7 @@ test("on a desktop each main page is one click in the left menu, and the current
     ["ตั้งค่า", "/settings"],
     ["เพลง", "/"],
   ] as const) {
-    await menu.getByRole("link", { name }).click();
+    await menu.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(url);
     await expect.poll(() => marks(menu)).toEqual([`${name}:page`]);
   }
@@ -195,7 +195,7 @@ test("the song page in the left menu is the current server's, when it is still o
   // No server opened yet: home, where one is picked.
   await expect(song).toHaveAttribute("href", "/");
   await page.goto(`/guilds/${G_PLAIN}`);
-  await expect(page.getByTestId("current-guild")).toContainText("Zen room");
+  await expect(currentGuild(page)).toContainText("Zen room");
   await page.goto("/search");
   await expect(song).toHaveAttribute("href", `/guilds/${G_PLAIN}`);
   await song.click();
@@ -209,7 +209,7 @@ test("the song page in the left menu is the current server's, when it is still o
   await expect(
     page.getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" }).getByRole("button", { name: /Zen room/ }),
   ).toBeVisible();
-  await expect(page.getByTestId("current-guild")).toHaveCount(0);
+  await expect(currentGuild(page)).toHaveCount(0);
   await expect(song).toHaveAttribute("href", "/");
 });
 
@@ -287,9 +287,9 @@ for (const width of [320, 390, 1024, 1440]) {
       { id: G_BROKEN, name: "A server with a name far too long for any menu to hold", icon: null, owner: false },
     ]);
     await signInThroughPopup(page, "Nina");
-    // The longest name, in the top bar too (#186).
+    // The longest name, in a phone's top bar too (#186).
     await page.goto(`/guilds/${G_BROKEN}`);
-    const guild = page.getByTestId("current-guild");
+    const guild = currentGuild(page);
     await expect(guild).toBeVisible();
     const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
     await expect(menu.getByRole("link", { name: "ค้นหา" })).toBeVisible();
@@ -297,10 +297,10 @@ for (const width of [320, 390, 1024, 1440]) {
     const targets = [
       ...(await menu.getByRole("link").all()),
       ...(await menu.getByRole("button").all()),
-      page.getByRole("banner").getByRole("link", { name: /^ตั้งค่าและบัญชี/ }),
-      guild,
+      // On a wide screen both are in the menu.
+      ...(width > 900 ? [] : [page.getByRole("banner").getByRole("link", { name: /^ตั้งค่าและบัญชี/ }), guild]),
     ];
-    expect(targets.length).toBe(width > 900 ? 11 : 6);
+    expect(targets.length).toBe(width > 900 ? 9 : 6);
     for (const target of targets) {
       const box = await target.boundingBox();
       const what = `${await target.textContent()} ${JSON.stringify(box)}`;
@@ -325,7 +325,7 @@ test("on a screen too short for the left menu it scrolls, so every server and Se
   for (const target of [
     menu.getByRole("button", { name: /Picture Club/ }),
     menu.getByRole("button", { name: /Zen room/ }),
-    menu.getByRole("link", { name: "ตั้งค่า" }),
+    menu.getByRole("link", { name: "ตั้งค่า", exact: true }),
   ]) {
     await target.scrollIntoViewIfNeeded();
     await expect(target).toBeInViewport({ ratio: 1 });
@@ -340,7 +340,7 @@ test("the server list shows where the keyboard is (#185)", async ({ page }) => {
   const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
   await expect(menu.getByRole("button", { name: /Picture Club/ })).toBeVisible();
   await menu.getByRole("link", { name: "ประวัติ" }).focus();
-  for (const name of [/^เซิร์ฟเวอร์$/, /Picture Club/]) {
+  for (const name of [/Picture Club/, /Zen room/]) {
     await page.keyboard.press("Tab");
     const row = menu.getByRole("button", { name });
     await expect(row).toBeFocused();

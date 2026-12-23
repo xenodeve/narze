@@ -6,14 +6,16 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { Cover } from "@/components/cover";
 import { LikeButton } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
-import { formatTime } from "@/components/now-playing/progress";
+import { formatTime } from "@/components/now-playing/seek";
+import { SearchField } from "@/components/search-field";
 import type { PlayTarget } from "@/components/select-server";
+import { Tabs } from "@/components/tabs";
+import { VoiceControl } from "@/components/voice";
 import { isSoundCloudLink, isSpotifyCollectionLink, searchCatalog, sourceBadge, useSources } from "@/lib/catalog";
 import { REASON_TH } from "@/lib/control";
 import { initial } from "@/lib/format";
 import { useUserId } from "@/lib/session";
 import { usePlayer } from "@/lib/use-player";
-import pill from "@/styles/pill-tabs.module.css";
 import styles from "./catalog.module.css";
 import { Thinking } from "./thinking";
 
@@ -94,7 +96,7 @@ export function SongRow({ track, onPlay }: { track: SearchTrack; onPlay: (item: 
         <TrackSub track={track} />
       </span>
       <span className={`num ${styles.time}`}>{formatTime(track.duration)}</span>
-      <LikeButton track={track} size={28} />
+      <LikeButton track={track} />
       <button
         type="button"
         className={styles.next}
@@ -195,7 +197,7 @@ function TopResult({
             {page.label}
           </Link>
         ) : null}
-        {result.type === "track" ? <LikeButton track={result.data} size={28} /> : null}
+        {result.type === "track" ? <LikeButton track={result.data} /> : null}
         {playsNow ? (
           <p id={noteId} className={styles.cut}>
             {guildId ? <CutNote key={guildId} guildId={guildId} /> : CUT_UNKNOWN}
@@ -291,37 +293,27 @@ export function CatalogSearch({
   return (
     <div className={styles.search} data-field-last={fieldLast || undefined}>
       <div className={styles.field}>
-        <input
-          type="search"
-          className={styles.input}
+        <SearchField
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
+          label="ค้นหาเพลง ศิลปิน หรืออัลบั้ม"
           placeholder="ชื่อเพลง ศิลปิน หรือวางลิงก์"
-          aria-label="ค้นหาเพลง ศิลปิน หรืออัลบั้ม"
-        />
-        {searching && found ? (
-          <span className={styles.orb}>
-            <Thinking label="กำลังค้นหา" />
-          </span>
-        ) : null}
+        >
+          {searching && found ? <Thinking label="กำลังค้นหา" /> : null}
+          {guildId ? <VoiceControl key={guildId} guildId={guildId} /> : null}
+        </SearchField>
       </div>
-      <div role="tablist" aria-label="แหล่งเพลง" className={`${pill.tabs} ${styles.sources}`}>
-        {SOURCES.map((s) => (
-          <button
-            key={s.value}
-            type="button"
-            role="tab"
-            aria-selected={source === s.value}
-            className={pill.tab}
-            disabled={soon(s.value)}
-            onClick={() => setPicked(s.value)}
-            title={s.hint}
-          >
-            {s.label}
-            {soon(s.value) ? <span className={styles.soon}> · เร็ว ๆ นี้</span> : null}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="แหล่งเพลง"
+        value={source}
+        onChange={setPicked}
+        items={SOURCES.map((s) => ({
+          value: s.value,
+          title: s.hint,
+          disabled: soon(s.value),
+          label: soon(s.value) ? `${s.label} · เร็ว ๆ นี้` : s.label,
+        }))}
+      />
 
       {isLink(text) && isSoundCloudLink(text) && sources?.soundcloud !== true ? (
         <p role="status" className={styles.note}>

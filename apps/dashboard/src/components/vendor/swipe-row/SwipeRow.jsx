@@ -216,6 +216,11 @@ export default function SwipeRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, D]);
 
+  const capture = id => {
+    try {
+      surface.current?.setPointerCapture(id);
+    } catch {}
+  };
   const down = e => {
     if (disabled || n === 0 || phase !== 'idle' || grip.current || e.button !== 0) return;
     x.stop();
@@ -229,9 +234,8 @@ export default function SwipeRow({
       hist: [],
       touch: e.pointerType === 'touch'
     };
-    try {
-      surface.current?.setPointerCapture(e.pointerId);
-    } catch {}
+    // Narze (#207): only once it is a swipe, or on an open row, so a press on a button in the row is that button's.
+    if (open) capture(e.pointerId);
     unwatch.current?.();
     unwatch.current = watchWindow(live);
   };
@@ -244,6 +248,7 @@ export default function SwipeRow({
       if (Math.abs(dx) < HYST || Math.abs(dx) < Math.abs(dy)) return;
       g.grab = s * (g.x0 + Math.sign(dx) * HYST) - inv(exposed.get());
       g.moved = true;
+      capture(g.id);
       root.current?.setAttribute('data-dragging', '');
     }
     const ex = map(s * e.clientX - g.grab);

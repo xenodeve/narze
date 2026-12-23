@@ -17,12 +17,13 @@
 
 .toast {
   margin: 0;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
+  padding: 14px 16px;
   border-radius: var(--r-pill);
-  background: var(--surface);
+  background: var(--ink);
   box-shadow: var(--shadow-menu);
-  color: var(--ink);
+  color: var(--bg);
+  font-size: 0.875rem;
+  line-height: 20px;
   /* It may name a server, which may be one long word. */
   overflow-wrap: anywhere;
   pointer-events: auto;
@@ -44,7 +45,7 @@
   border: 0;
   border-radius: var(--r-pill);
   background: transparent;
-  color: var(--ink);
+  color: inherit;
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -54,6 +55,6 @@
 
 @media (hover: hover) {
   .action:hover {
-    background: var(--fill);
+    background: color-mix(in srgb, var(--bg) 12%, transparent);
   }
 }

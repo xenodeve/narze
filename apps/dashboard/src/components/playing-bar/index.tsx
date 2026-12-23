@@ -2,92 +2,141 @@
 
 import type { PlayerState, Track } from "@narze/shared";
 import Link from "next/link";
-import { useRef } from "react";
-import { LockReason, PauseButton, SkipButton, Volume } from "@/components/controls/parts";
+import { type ReactNode, useRef } from "react";
+import { LockReason, PauseButton, SkipButton, Transport, Volume } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
-import { Progress } from "@/components/now-playing/progress";
+import { LikeButton, libraryTrack } from "@/components/like-button";
+import { Hair, Seek } from "@/components/now-playing/seek";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import styles from "./playing-bar.module.css";
 
+interface BarProps {
+  guildId: string;
+  state: PlayerState;
+  track: Track;
+  permission: Permission;
+}
+
+/** The picture and the words; a press anywhere on them is a press on `open`, which holds the title. */
+function Song({ track, open, children }: { track: Track; open: ReactNode; children: ReactNode }) {
+  return (
+    <div className={`hit ${styles.song}`}>
+      <Cover artwork={track.artworkUrl} uri={track.uri} />
+      <div className="tx">
+        <b>{open}</b>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const Said = ({ children }: { children: ReactNode }) => (
+  <p role="alert" className={styles.said} data-testid="control-message">
+    {children}
+  </p>
+);
+
 /**
- * The song playing in the Current Guild, on every page but its own (#187, DESIGN.md §4). A press on
- * the song opens its page, or on a phone unfolds the player over this one (`onUnfold`, #188). Without Control Permission the reason is there instead of the buttons.
+ * The song playing in the Current Guild with all its controls, along the bottom of every page of a wide
+ * screen but its own (#187, DESIGN.md §4). Without Control Permission the reason is there instead of the
+ * buttons.
  */
-export function PlayingBar({
+export function NowBar({ guildId, state, track, permission }: BarProps) {
+  const playback = usePlayback(guildId, state);
+  const { message, run, dismiss } = playback;
+  usePassingMessage(message, dismiss);
+  const root = useRef<HTMLElement>(null);
+  useFocusHandover(root);
+  const { canControl } = permission;
+  return (
+    <section ref={root} className={styles.now} aria-label="เพลงที่กำลังเล่น" data-playing-bar data-testid="playing-bar">
+      <div className={styles.strip}>
+        <Song
+          track={track}
+          open={
+            // Not prefetched: it is on every page, and the song page is the heaviest (#140).
+            <Link className={styles.open} href={`/guilds/${guildId}`} prefetch={false}>
+              <span className="sr-only">เปิดหน้าเพลง </span>
+              {track.title}
+            </Link>
+          }
+        >
+          {message ? <Said>{message}</Said> : <small>{track.author || "ไม่ทราบชื่อศิลปิน"}</small>}
+        </Song>
+        <LikeButton track={libraryTrack(track)} />
+      </div>
+      <div className={styles.mid}>
+        {canControl ? (
+          <Transport state={state} playback={playback} size="md" />
+        ) : (
+          <LockReason className={styles.lock} permission={permission} testId="control-reason" />
+        )}
+        <Seek
+          key={track.uri}
+          state={state}
+          onSeek={canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
+        />
+      </div>
+      {canControl ? <Volume state={state} run={run} /> : null}
+    </section>
+  );
+}
+
+/**
+ * A phone's player, folded (#188): the song, pause and skip above the bottom menu, and how far it is along
+ * its lower edge. A press on the song unfolds the player over the page.
+ */
+export function Mini({
   guildId,
   state,
   track,
   permission,
   covered,
   onUnfold,
-}: {
-  guildId: string;
-  state: PlayerState;
-  track: Track;
-  permission: Permission;
+}: BarProps & {
   /** The player lies over the bar: nothing in it can be reached. */
-  covered?: boolean;
-  onUnfold?: () => void;
+  covered: boolean;
+  onUnfold: () => void;
 }) {
   const { paused, message, run, togglePause, dismiss } = usePlayback(guildId, state);
   usePassingMessage(message, dismiss);
-
   const root = useRef<HTMLElement>(null);
   useFocusHandover(root);
-
   return (
     <section
       ref={root}
-      className={styles.bar}
+      className={styles.mini}
       aria-label="เพลงที่กำลังเล่น"
       inert={covered}
       data-playing-bar
-      data-locked={permission.canControl ? undefined : ""}
       data-testid="playing-bar"
     >
-      <div className={styles.song}>
-        <span className={styles.art} aria-hidden="true">
-          <Cover className={styles.picture} size={48} artwork={track.artworkUrl} uri={track.uri} />
-        </span>
-        <div className={styles.text}>
-          {onUnfold ? (
-            <button type="button" className={styles.title} onClick={onUnfold} data-unfold>
-              <span className="sr-only">เปิดหน้าเพลง </span>
-              {track.title}
-            </button>
-          ) : (
-            // Not prefetched: it is on every page, and the song page is the heaviest (#140).
-            <Link className={styles.title} href={`/guilds/${guildId}`} prefetch={false}>
-              <span className="sr-only">เปิดหน้าเพลง </span>
-              {track.title}
-            </Link>
-          )}
-          {message ? (
-            <p role="alert" className={styles.message} data-testid="control-message">
-              {message}
-            </p>
-          ) : permission.canControl ? (
-            <p className={styles.author}>{track.author || "ไม่ทราบชื่อศิลปิน"}</p>
-          ) : (
-            <LockReason small permission={permission} testId="control-reason" />
-          )}
-        </div>
-      </div>
+      <Song
+        track={track}
+        open={
+          <button type="button" className={styles.open} onClick={onUnfold} data-unfold>
+            <span className="sr-only">เปิดหน้าเพลง </span>
+            {track.title}
+          </button>
+        }
+      >
+        {message ? (
+          <Said>{message}</Said>
+        ) : permission.canControl ? (
+          <small>{track.author || "ไม่ทราบชื่อศิลปิน"}</small>
+        ) : (
+          <LockReason small permission={permission} testId="control-reason" />
+        )}
+      </Song>
       {permission.canControl ? (
-        <div className={styles.controls}>
-          <PauseButton className={styles.pause} paused={paused} onClick={togglePause} />
-          <SkipButton className={styles.skip} onClick={() => void run({ action: "skip" })} />
-        </div>
+        <>
+          <PauseButton size="sm" paused={paused} onClick={togglePause} />
+          <SkipButton onClick={() => void run({ action: "skip" })} />
+        </>
       ) : null}
-      <Progress
-        key={track.uri}
-        className={styles.progress}
-        state={state}
-        onSeek={permission.canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
-      />
-      {permission.canControl ? <Volume className={styles.volume} state={state} run={run} /> : null}
+      <Hair key={track.uri} state={state} />
     </section>
   );
 }

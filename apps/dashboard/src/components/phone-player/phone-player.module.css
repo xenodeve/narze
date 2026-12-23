@@ -153,7 +153,7 @@
   display: block;
 }
 
-:is(.fold, .modeKey, .openQueue, .plus, .add):active {
+:is(.fold, .modeKey, .openQueue, .plus):active {
   transform: translateY(1px);
 }
 
@@ -337,23 +337,6 @@
   font-size: 0.8125rem;
 }
 
-/* How far the song is, as a line under it. */
-.strip .hair {
-  position: absolute;
-  inset: auto 0 0;
-  display: block;
-  margin: 0;
-}
-
-.strip .hair > div {
-  height: 2px;
-  border-radius: 0;
-}
-
-.strip .hair > p {
-  display: none;
-}
-
 /* The one part that scrolls, and only up and down; whose a drag in here is: startSwipe. */
 .list {
   flex: 1;
@@ -393,37 +376,8 @@ p.reason {
   border-top: 1px solid var(--line);
 }
 
-:is(.strip, .foot) .key {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-:is(.strip, .foot) .key:not([aria-pressed="true"]) {
-  background: transparent;
-  color: var(--ink);
-}
-
-.add {
-  display: inline-flex;
+.foot > :global(.btn) {
   flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 44px;
-  border: 1px solid var(--ink);
-  border-radius: var(--r-pill);
-  background: var(--ink);
-  color: var(--bg);
-  font: inherit;
-  font-size: 0.9375rem;
-  cursor: pointer;
 }
 
 /* Search first has the same Queue with no edge of its own: out of sight until its button, or a swipe up, brings it. */

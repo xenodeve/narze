@@ -1,16 +1,19 @@
 "use client";
 
+import { Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
 import type { PlayerAction, Track } from "@narze/shared";
+import { startTimes } from "@narze/shared/progress";
 import { moveTrack } from "@narze/shared/queue";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Cover } from "@/components/cover";
-import { LikeButton, libraryTrack } from "@/components/like-button";
-import { formatTime } from "@/components/now-playing/progress";
+import { Icon, IconButton } from "@/components/icon";
 import { ADDED } from "@/components/now-playing/quick-add";
+import { formatTime } from "@/components/now-playing/seek";
 import { SkeletonRows } from "@/components/skeleton";
 import { explain, playInGuild, sendCommand } from "@/lib/control";
+import { thaiTime } from "@/lib/format";
 import { keysOf } from "@/lib/queue-keys";
 import { useTokenHex } from "@/lib/tokens";
 import type { PlayerView } from "@/lib/use-player";
@@ -35,10 +38,7 @@ const EmptyQueue = dynamic(() => import("./empty-queue").then((m) => m.EmptyQueu
   ),
 });
 
-/**
- * SwipeRow captures the pointer on its surface at pointerdown, which retargets the click away from
- * buttons inside the row. Buttons and the drag handle keep their pointer to themselves.
- */
+/** The handle and the remove button keep their pointer: a drag that begins there is not a swipe. */
 const keepFromSwipe = (e: React.PointerEvent) => e.stopPropagation();
 
 const removeAt = (queue: Track[], index: number) => queue.filter((_, i) => i !== index);
@@ -47,11 +47,20 @@ const removeAt = (queue: Track[], index: number) => queue.filter((_, i) => i !==
 const GUESS_TIMEOUT_MS = 5_000;
 
 /**
- * The upcoming queue (#102): play-now, remove, clear with confirm, and reorder by pointer drag,
- * keyboard (handle + arrow keys, announced) or, on touch, swipe-to-remove. Edits are optimistic and
- * the server's next state (or a refusal) replaces them.
+ * The upcoming queue (#102): a press on a song plays it now; remove, clear with confirm, and reorder by
+ * pointer drag, keyboard (handle + arrow keys, announced) or, on touch, swipe-to-remove. Edits are
+ * optimistic and the server's next state (or a refusal) replaces them.
  */
-export function QueuePanel({ guildId, player }: { guildId: string; player: Extract<PlayerView, { status: "ready" }> }) {
+export function QueuePanel({
+  guildId,
+  player,
+  times,
+}: {
+  guildId: string;
+  player: Extract<PlayerView, { status: "ready" }>;
+  /** When each song starts, in place of how long it is. */
+  times?: boolean;
+}) {
   const { state, permission, jumping } = player;
   const revision = state?.revision ?? 0;
   const [optimistic, setOptimistic] = useState<Track[] | null>(null);
@@ -66,6 +75,7 @@ export function QueuePanel({ guildId, player }: { guildId: string; player: Extra
   const shown = optimistic ?? state?.queue ?? [];
   const keys = useMemo(() => keysOf(shown), [shown]);
   const canEdit = permission.canControl;
+  const starts = times && state ? startTimes({ ...state, queue: shown }) : [];
 
   // A new server state is the truth: drop the optimistic copy.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new revision should clear it
@@ -204,16 +214,11 @@ export function QueuePanel({ guildId, player }: { guildId: string; player: Extra
 
   return (
     <section className={styles.panel} aria-labelledby="queue-title">
-      <div className={styles.head}>
-        <h2
-          ref={heading}
-          id="queue-title"
-          tabIndex={-1}
-          className={shown.length > 0 ? styles.title : `${styles.title} ${styles.invite}`}
-        >
+      <div className={styles.head} data-empty={shown.length === 0 || undefined}>
+        <h2 ref={heading} id="queue-title" tabIndex={-1}>
           {shown.length > 0 ? (
             <>
-              ถัดไป <span className="num">({shown.length})</span>
+              ถัดไป <span className="num">{shown.length} เพลง</span>
             </>
           ) : !canEdit ? (
             "ยังไม่มีเพลงต่อไป"
@@ -224,7 +229,7 @@ export function QueuePanel({ guildId, player }: { guildId: string; player: Extra
           )}
         </h2>
         {canEdit && shown.length > 0 ? (
-          <button type="button" className={styles.clear} onClick={() => setConfirming(true)}>
+          <button type="button" className="text" onClick={() => setConfirming(true)}>
             ล้างคิว
           </button>
         ) : null}
@@ -241,82 +246,69 @@ export function QueuePanel({ guildId, player }: { guildId: string; player: Extra
         <EmptyQueue key={guildId} guildId={guildId} state={state} permission={permission} onAdd={add} />
       ) : null}
       {/* Always here, so the last row folds away like any other. */}
-      <ol ref={list} className={styles.list} data-testid="queue">
+      <ol ref={list} data-testid="queue">
         {/* DESIGN.md §7 (#174): a new track drops in (`row`), a removed one folds away, a reorder
               glides (`layout`, 320 ms). initial={false}: rows already there do not replay on mount. */}
         <MotionConfig reducedMotion="user">
           <AnimatePresence initial={false}>
             {shown.map((track, i) => {
               const key = keys[i] ?? String(i);
+              const start = starts[i];
+              const song = (
+                <>
+                  <Cover artwork={track.artworkUrl} uri={track.uri} />
+                  <span className="tx">
+                    <b>{track.title}</b>
+                    <small>
+                      {track.author ? `${track.author}, ` : ""}ขอโดย {track.requester.name}
+                    </small>
+                  </span>
+                </>
+              );
               const row = (
-                <div className={styles.row}>
+                <div className="row">
                   {canEdit ? (
-                    <button
-                      type="button"
-                      className={styles.handle}
-                      data-act="move"
-                      aria-label={`ย้าย ${track.title} (ลำดับที่ ${i + 1}) ใช้ลูกศรขึ้นลง`}
-                      onPointerDown={startDrag(i)}
-                      onKeyDown={onHandleKey(i)}
-                    >
-                      <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                        <path d="M5 4h6M5 8h6M5 12h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                      </svg>
-                    </button>
-                  ) : null}
-                  {/* biome-ignore lint/suspicious/noArrayIndexKey: re-mounting on a new position replays the digit pop */}
-                  <span key={`${key}-${i}`} className={`num ${styles.index}`}>
-                    {i + 1}
-                  </span>
-                  <span className={styles.art} aria-hidden="true">
-                    <Cover artwork={track.artworkUrl} uri={track.uri} />
-                    {track.requester.avatarUrl ? (
-                      // biome-ignore lint/performance/noImgElement: 16px Discord avatar badge
-                      <img className={styles.badge} src={track.requester.avatarUrl} alt="" width={16} height={16} />
-                    ) : (
-                      <span className={styles.badge}>{Array.from(track.requester.name)[0] ?? "?"}</span>
-                    )}
-                  </span>
-                  <span className={styles.text}>
-                    <span className={styles.trackTitle}>{track.title}</span>
-                    <span className={styles.trackAuthor}>
-                      <span className={`num ${styles.inlineTime}`}>{formatTime(track.durationMs)} · </span>
-                      {track.author} · ขอโดย {track.requester.name}
-                    </span>
-                  </span>
-                  <span className={`num ${styles.time}`}>{formatTime(track.durationMs)}</span>
-                  <span onPointerDown={keepFromSwipe}>
-                    <LikeButton track={libraryTrack(track)} size={28} />
-                  </span>
-                  {canEdit ? (
-                    <span className={styles.actions}>
+                    <>
                       <button
                         type="button"
-                        className={styles.action}
+                        className={styles.grip}
+                        data-act="move"
+                        aria-label={`ย้าย ${track.title} (ลำดับที่ ${i + 1}) ใช้ลูกศรขึ้นลง`}
+                        onPointerDown={startDrag(i)}
+                        onKeyDown={onHandleKey(i)}
+                      >
+                        <Icon icon={DragDropVerticalIcon} size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        className="hit"
                         data-act="play"
-                        onPointerDown={keepFromSwipe}
                         aria-label={`เล่น ${track.title} ตอนนี้`}
-                        title="เล่นตอนนี้"
+                        title="เล่นเพลงนี้ตอนนี้"
                         onClick={() => void edit({ action: "playNow", index: i, uri: track.uri }, null)}
                       >
-                        <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                          <path d="M5 3l8 5-8 5z" fill="currentColor" />
-                        </svg>
+                        {song}
                       </button>
-                      <button
-                        type="button"
-                        className={styles.action}
-                        data-act="remove"
-                        onPointerDown={keepFromSwipe}
-                        aria-label={`ลบ ${track.title} ออกจากคิว`}
-                        title="ลบออกจากคิว"
-                        onClick={() => removeTrack(i)}
-                      >
-                        <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                          <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                        </svg>
-                      </button>
-                    </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className={`num ${styles.pos}`}>{i + 1}</span>
+                      <span className="hit">{song}</span>
+                    </>
+                  )}
+                  <span className="len num">
+                    {typeof start === "number" ? thaiTime(start) : formatTime(track.durationMs)}
+                  </span>
+                  {canEdit ? (
+                    <IconButton
+                      icon={Cancel01Icon}
+                      size={18}
+                      label={`ลบ ${track.title} ออกจากคิว`}
+                      title="ลบออกจากคิว"
+                      data-act="remove"
+                      onPointerDown={keepFromSwipe}
+                      onClick={() => removeTrack(i)}
+                    />
                   ) : null}
                 </div>
               );
@@ -340,7 +332,7 @@ export function QueuePanel({ guildId, player }: { guildId: string; player: Extra
                   {canEdit ? (
                     <SwipeRow
                       direction="left"
-                      height={60}
+                      height={63}
                       radius={0}
                       rowColor="var(--bg)"
                       drawerColor={danger}
@@ -401,10 +393,10 @@ function ClearConfirm({
         เพลง <span className="num">{count}</span> เพลงในคิวจะหายไป และย้อนกลับไม่ได้ เพลงที่เล่นอยู่ยังเล่นต่อ
       </p>
       <div className={styles.dialogActions}>
-        <button type="button" className={styles.cancel} onClick={onClose}>
+        <button type="button" className="btn slim" onClick={onClose}>
           ยกเลิก
         </button>
-        <button type="button" className={styles.danger} onClick={onConfirm}>
+        <button type="button" className={`btn slim ${styles.danger}`} onClick={onConfirm}>
           ล้างคิว
         </button>
       </div>
