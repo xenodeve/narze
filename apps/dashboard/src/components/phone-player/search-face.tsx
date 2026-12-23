@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { CatalogSearch } from "@/components/catalog";
 import { LockReason } from "@/components/controls/parts";
-import { OftenList, useOften } from "@/components/often";
+import { artistsOf, OftenList, useOften } from "@/components/often";
 import { Sheet } from "@/components/sheet";
 import { SkeletonRows } from "@/components/skeleton";
 import { addSong } from "@/lib/add-song";
@@ -22,8 +22,6 @@ const QueueAndKeys = dynamic(() => import("./queue-body").then((m) => m.QueueAnd
 
 /** What the server plays most, before anything is typed. */
 const SHOWN = 6;
-/** Words to try, in the one line they have. */
-const TIPS = 4;
 
 /** Search first (#198): the field at the bottom edge, what it finds above it, and the song in one line on top. */
 export default function SearchFace({ guildId, player, state, track }: FaceProps) {
@@ -34,7 +32,6 @@ export default function SearchFace({ guildId, player, state, track }: FaceProps)
   usePassingMessage(message, dismiss);
   const [queue, setQueue] = useState(false);
   const often = useOften(guildId, SHOWN);
-  const artists = [...new Set(often?.map((s) => s.artist).filter(Boolean))].slice(0, TIPS);
   const face = useRef<HTMLDivElement>(null);
 
   // A phone's keyboard lies over the bottom of the page without making it shorter: the field moves up by that much.
@@ -86,7 +83,7 @@ export default function SearchFace({ guildId, player, state, track }: FaceProps)
                 <div className="tabs" role="group" aria-label="ลองค้น">
                   {typed
                     ? null
-                    : artists.map((name) => (
+                    : artistsOf(often).map((name) => (
                         <button key={name} type="button" onClick={() => search(name)}>
                           {name}
                         </button>
