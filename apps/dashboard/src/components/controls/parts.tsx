@@ -3,6 +3,7 @@
 import type { PlayerAction, PlayerState } from "@narze/shared";
 import { useEffect, useRef, useState } from "react";
 import type { ControlAck } from "@/lib/control";
+import { axisOf } from "@/lib/swipe";
 import styles from "./controls.module.css";
 
 /** v5 sent volume after the slider rested this long (spec, dashboard volume). */
@@ -86,11 +87,14 @@ export function Volume({
 }) {
   const serverVolume = Math.min(state?.volume ?? 15, 100);
   const [volume, setVolume] = useState(serverVolume);
-  /** The volume when a drag began: what a refused change goes back to. Null when not dragging. */
-  const dragStart = useRef<number | null>(null);
+  /**
+   * A drag, null when there is none: where it began, the volume then (what a refused change goes back
+   * to), and its way. One that sets off up or down is a swipe that began here, not a new volume (#188).
+   */
+  const drag = useRef<{ x: number; y: number; before: number; axis: ReturnType<typeof axisOf> } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    if (dragStart.current === null) setVolume(serverVolume);
+    if (drag.current === null) setVolume(serverVolume);
   }, [serverVolume]);
 
   const send = (value: number, before: number) => {
@@ -99,20 +103,32 @@ export function Volume({
   };
   // While dragging, nothing is sent: one command on release. Keys and clicks are debounced 300 ms.
   const onVolume = (value: number) => {
+    if (drag.current?.axis === "y") return;
     setVolume(value);
-    if (dragStart.current !== null) return;
+    if (drag.current) return;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => send(value, serverVolume), VOLUME_DEBOUNCE_MS);
   };
-  const endDrag = () => {
-    const before = dragStart.current;
-    if (before === null) return;
-    dragStart.current = null;
-    send(volume, before);
+  const endDrag = (cancelled: boolean) => {
+    const ended = drag.current;
+    if (!ended) return;
+    drag.current = null;
+    if (cancelled || ended.axis === "y") setVolume(ended.before);
+    else send(volume, ended.before);
   };
 
   return (
     <label className={join(styles.volume, className)}>
+      <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18" className={styles.speaker}>
+        <path
+          d="M2.5 6v4h2.6L8.5 13V3L5.1 6zM11 5.8a3 3 0 0 1 0 4.4M12.9 3.9a5.7 5.7 0 0 1 0 8.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
       <span className="sr-only">ความดัง</span>
       <input
         type="range"
@@ -120,11 +136,17 @@ export function Volume({
         max={100}
         value={volume}
         disabled={disabled}
-        onPointerDown={() => {
-          dragStart.current = volume;
+        onPointerDown={(e) => {
+          if (e.isPrimary) drag.current = { x: e.clientX, y: e.clientY, before: volume, axis: null };
         }}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        onPointerMove={(e) => {
+          const moving = drag.current;
+          if (!moving || moving.axis || !e.isPrimary) return;
+          moving.axis = axisOf(e.clientX - moving.x, e.clientY - moving.y);
+          if (moving.axis === "y") setVolume(moving.before);
+        }}
+        onPointerUp={() => endDrag(false)}
+        onPointerCancel={() => endDrag(true)}
         onChange={(e) => onVolume(Number(e.currentTarget.value))}
         data-testid="volume"
       />

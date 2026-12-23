@@ -3,6 +3,7 @@
 import type { PlayerState } from "@narze/shared";
 import { progressAt } from "@narze/shared/progress";
 import { useEffect, useRef } from "react";
+import { axisOf } from "@/lib/swipe";
 import styles from "./now-playing.module.css";
 
 const NEVER = Number.NEGATIVE_INFINITY;
@@ -29,12 +30,6 @@ export function Progress({
   onSeek?: (positionMs: number) => void;
   className?: string;
 }) {
-  /** Ends a drag wherever the pointer is released, even outside the bar (or the window). */
-  const release = (value: number) => {
-    if (dragging.current === null) return;
-    dragging.current = null;
-    onSeek?.(value);
-  };
   const fill = useRef<HTMLDivElement>(null);
   const elapsed = useRef<HTMLSpanElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -42,6 +37,10 @@ export function Progress({
   const shown = useRef(state.positionMs);
   /** While the user drags the seek handle, the bar follows the handle, not the clock. */
   const dragging = useRef<number | null>(null);
+  const redraw = useRef(() => {});
+  const drag = useRef<AbortController>(undefined);
+  // Another song's bar is another one of these: a drag never carries over to it.
+  useEffect(() => () => drag.current?.abort(), []);
   const duration = state.current?.durationMs ?? 0;
 
   useEffect(() => {
@@ -54,6 +53,7 @@ export function Progress({
       durationMs: duration,
     };
     const draw = () => {
+      cancelAnimationFrame(frame);
       shown.current = dragging.current ?? progressAt(clock, Date.now(), shown.current, lastSeekAt);
       const ratio = duration > 0 ? shown.current / duration : 0;
       if (fill.current) fill.current.style.transform = `scaleX(${ratio})`;
@@ -68,9 +68,47 @@ export function Progress({
       }
       if (!state.paused || dragging.current !== null) frame = requestAnimationFrame(draw);
     };
+    redraw.current = draw;
     draw();
     return () => cancelAnimationFrame(frame);
   }, [state.positionMs, state.syncedAt, state.paused, state.lastSeekAt, duration]);
+
+  /**
+   * Follows a drag to wherever the pointer is released, even outside the bar. One that sets off up or
+   * down is a swipe that began here (#188), and one the browser takes over is not the user's to
+   * finish: both leave the song where it is.
+   */
+  const startDrag = (input: HTMLInputElement, start: { pointerId: number; clientX: number; clientY: number }) => {
+    const before = shown.current;
+    const stop = new AbortController();
+    drag.current = stop;
+    let axis: ReturnType<typeof axisOf> = null;
+    dragging.current = Number(input.value);
+    redraw.current();
+    const giveUp = () => {
+      dragging.current = null;
+      shown.current = before;
+      redraw.current();
+    };
+    const follow = (e: PointerEvent) => {
+      if (e.pointerId !== start.pointerId || axis) return;
+      axis = axisOf(e.clientX - start.clientX, e.clientY - start.clientY);
+      if (axis === "y") giveUp();
+    };
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== start.pointerId) return;
+      stop.abort();
+      if (axis === "y" || e.type === "pointercancel") {
+        giveUp();
+        return;
+      }
+      dragging.current = null;
+      onSeek?.(Number(input.value));
+    };
+    window.addEventListener("pointermove", follow, { signal: stop.signal });
+    window.addEventListener("pointerup", end, { signal: stop.signal });
+    window.addEventListener("pointercancel", end, { signal: stop.signal });
+  };
 
   const seekable = Boolean(onSeek) && duration > 0;
   return (
@@ -97,13 +135,10 @@ export function Progress({
             min={0}
             max={duration}
             step={1000}
-            key={state.syncedAt}
             defaultValue={state.positionMs}
             aria-label="เลื่อนไปยังเวลา"
             onPointerDown={(e) => {
-              const input = e.currentTarget;
-              dragging.current = Number(input.value);
-              window.addEventListener("pointerup", () => release(Number(input.value)), { once: true });
+              if (e.isPrimary) startDrag(e.currentTarget, e);
             }}
             onChange={(e) => {
               if (dragging.current !== null) dragging.current = Number(e.currentTarget.value);

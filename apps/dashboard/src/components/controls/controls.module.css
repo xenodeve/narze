@@ -112,6 +112,11 @@
   accent-color: var(--accent);
 }
 
+.speaker {
+  flex: none;
+  color: var(--ink-2);
+}
+
 .volumeValue {
   min-width: 3ch;
   color: var(--ink-2);
