@@ -136,6 +136,8 @@ describe("songs of sessions saved before #194", () => {
       [2, "a", 3_000, null],
     ]);
     expect(found?.[1]).toEqual({
+      // The song's public name (#195), made by the database.
+      id: expect.any(String),
       session_id: id,
       seq: 1,
       guild_id: G,

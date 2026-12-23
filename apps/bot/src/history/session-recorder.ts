@@ -8,8 +8,8 @@ import {
 } from "@narze/shared";
 import { z } from "zod";
 
-/** Spec #31: changes reach Supabase at most this long after the first unsaved one. */
-export const SESSION_FLUSH_MS = 5 * 60_000;
+/** Spec #31: a change that could not be saved is tried again after this long, or with the next song. */
+export const SESSION_RETRY_MS = 5 * 60_000;
 
 /** One track start, as the Player saw it. */
 export interface SessionPlay {
@@ -52,11 +52,10 @@ type SessionEventType = typeof GuildEventTypes.sessionUpdate | typeof GuildEvent
 
 /**
  * Listening Sessions (#108, spec #31): one active per Guild, from the first track until the Bot
- * leaves voice. A new session and an ended one go to Supabase at once, and the rest is written
- * behind within SESSION_FLUSH_MS. The local file holds each change before it is sent, and until it
- * is saved. Each save sends only the tracks not saved yet (#194), so its size does not grow with
- * the session. A failed save stays unsaved and is retried; it is never dropped (v5 dropped it before
- * committing).
+ * leaves voice. Every change goes to Supabase at once, so a Guild's recent songs are current (#195).
+ * The local file holds each change before it is sent, and until it is saved. Each save sends only
+ * the tracks not saved yet (#194), so its size does not grow with the session. A failed save stays
+ * unsaved and is retried; it is never dropped (v5 dropped it before committing).
  */
 export function createSessionRecorder({
   store,
@@ -79,7 +78,7 @@ export function createSessionRecorder({
    * after a newer change finds a different snapshot and leaves it unsaved.
    */
   const unsaved = new Map<string, SessionRecord>();
-  /** A write-behind is scheduled; later changes ride on it (the timer is not reset). */
+  /** A retry is scheduled; later failures ride on it (the timer is not reset). */
   let scheduled = false;
   let writing: Promise<void> = Promise.resolve();
 
@@ -91,10 +90,10 @@ export function createSessionRecorder({
     return writing;
   }
 
-  function later(): void {
+  function retryLater(): void {
     if (scheduled) return;
     scheduled = true;
-    setTimer(() => void flush(), SESSION_FLUSH_MS);
+    setTimer(() => void flush(), SESSION_RETRY_MS);
   }
 
   /** One session's saves run one after another, so an older snapshot never lands after a newer one. */
@@ -121,7 +120,7 @@ export function createSessionRecorder({
       }
     } catch (error) {
       log("save session", error);
-      later();
+      retryLater();
     }
   }
 
@@ -177,12 +176,12 @@ export function createSessionRecorder({
       touch(session);
       // In the file before any save: a Bot that dies halfway through one sends the song again.
       await mirror();
-      // The grid shows a session as soon as it starts; later tracks are written behind.
-      if (isNew) {
-        await save(session.id);
-        await mirror();
-      } else later();
-      publish(GuildEventTypes.sessionUpdate, eventOf(session));
+      // The grid reads a new session as soon as it hears of it. A later track is announced first:
+      // open tabs do not wait for the database.
+      if (!isNew) publish(GuildEventTypes.sessionUpdate, eventOf(session));
+      await save(session.id);
+      await mirror();
+      if (isNew) publish(GuildEventTypes.sessionUpdate, eventOf(session));
     },
 
     async ended(guildId: string): Promise<void> {

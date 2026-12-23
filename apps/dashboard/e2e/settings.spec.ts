@@ -77,6 +77,7 @@ test.afterAll(async () => {
   await redis.srem(RedisKeys.botGuilds, G_SET);
   await redis.del(RedisKeys.textChannels(G_SET), RedisKeys.playerState(G_SET));
   await db.from("guild_settings").delete().eq("guild_id", G_SET);
+  await db.from("song_sharing").delete().eq("discord_id", member.id);
   await redis.quit();
 });
 
@@ -169,4 +170,46 @@ test("now-playing notifications fire on a track change only while opted in and a
   await expect(page.getByTestId("now-title")).toHaveText("Third");
   await page.waitForTimeout(300);
   expect(await shown()).toBe(2);
+});
+
+test("I choose whether others see which songs I played: kept, and never shown as saved when it is not (#195)", async ({
+  page,
+}) => {
+  await db.from("song_sharing").delete().eq("discord_id", member.id);
+  await setFakeDiscordUser(member, [{ id: G_SET, name: "Settings Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Kai");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/settings");
+  const privacy = page.getByRole("main").getByRole("region", { name: "ความเป็นส่วนตัว" });
+  const toggle = privacy.getByRole("switch", { name: "แสดงชื่อฉันกับเพลงที่ฉันเปิด" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
+
+  await toggle.press("Space");
+  await expect(privacy.getByText("บันทึกแล้ว")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  const { data } = await db.from("song_sharing").select("shared").eq("discord_id", member.id);
+  expect(data).toEqual([{ shared: false }]);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+
+  // Not saved: the switch goes back to what is stored, and says so.
+  const url = "**/api/me/song-sharing";
+  await page.route(url, (route) => (route.request().method() === "PUT" ? route.abort() : route.fallback()));
+  // The words are part of the target.
+  await privacy.getByText("แสดงชื่อฉันกับเพลงที่ฉันเปิด").click();
+  await expect(privacy.getByRole("alert")).toHaveText("บันทึกไม่สำเร็จ ลองอีกครั้ง");
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+
+  // Not read: no switch at all, rather than one that guesses.
+  await page.unroute(url);
+  await page.route(url, (route) => route.abort());
+  await page.reload();
+  await expect(privacy.getByRole("alert")).toContainText("โหลดการตั้งค่าความเป็นส่วนตัวไม่ได้");
+  await expect(toggle).toHaveCount(0);
+  await page.unroute(url);
+  await privacy.getByRole("button", { name: "ลองอีกครั้ง" }).click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
 });

@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  type GuildSongPage,
+  GuildSongPageSchema,
   type ListeningSession,
   ListeningSessionSchema,
   type SessionEvent,
@@ -8,11 +10,15 @@ import {
   type SessionSummary,
   SessionSummarySchema,
   SocketEvents,
+  type SongSharing,
+  SongSharingSchema,
   type TopPlayed,
   TopPlayedSchema,
+  type VoiceMostPlayed,
+  VoiceMostPlayedSchema,
 } from "@narze/shared";
 import { useEffect } from "react";
-import { answer, apiGet, parsed } from "./api";
+import { answer, apiGet, apiSend, parsed } from "./api";
 import { onSocketEvents } from "./socket";
 
 /** The sessions I took part in (#108, spec #88), newest first; `q` searches server, people and tracks. */
@@ -41,6 +47,35 @@ export const topPlayed = async (of: { me: true } | { guildId: string }, limit = 
     ),
     TopPlayedSchema.array(),
   );
+
+/**
+ * One page of the songs played in a server (#195, #197), newest first. `before` is the last page's
+ * `next`. Every play is its own song here: one played twice comes twice. null when it failed.
+ */
+export const guildSongs = async (guildId: string, before: string | null = null, limit = 20) =>
+  parsed<GuildSongPage>(
+    await answer(
+      apiGet(
+        `/api/guilds/${encodeURIComponent(guildId)}/songs?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ""}`,
+      ),
+    ),
+    GuildSongPageSchema,
+  );
+
+/** What each person in my voice channel (else the Bot's) plays most in a server (#196); null when it failed. */
+export const voiceMostPlayed = async (guildId: string) =>
+  parsed<VoiceMostPlayed[]>(
+    await answer(apiGet(`/api/guilds/${encodeURIComponent(guildId)}/voice-most-played`)),
+    VoiceMostPlayedSchema.array(),
+  );
+
+/** Whether others see which songs I played (#195); null when it could not be read. */
+export const songSharing = async () =>
+  parsed<SongSharing>(await answer(apiGet("/api/me/song-sharing")), SongSharingSchema);
+
+/** Saves my choice; null when it was not saved. */
+export const saveSongSharing = async (change: SongSharing) =>
+  parsed<SongSharing>(await answer(apiSend("PUT", "/api/me/song-sharing", change)), SongSharingSchema);
 
 /** A session I am in started a track or ended (#108); the Backend sends these to participants only. */
 export function useSessionEvents(onSession: (event: SessionEvent) => void): void {

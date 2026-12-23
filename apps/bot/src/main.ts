@@ -325,9 +325,16 @@ client.on("channelCreate", (channel) => {
 client.on("channelDelete", (channel) => {
   if ("guild" in channel) publishTextChannels(channel.guild);
 });
-// A permission change can open or close a channel to the Bot (#106 review).
+// A permission change can open or close a channel to the Bot (#106 review), and hide a voice channel
+// from members: its people leave the published list at once, not when somebody next moves (#196).
 client.on("channelUpdate", (_old, channel) => {
-  if ("guild" in channel) publishTextChannels(channel.guild);
+  if (!("guild" in channel)) return;
+  publishTextChannels(channel.guild);
+  publishVoiceChannels(channel.guild);
+});
+client.on("roleUpdate", (_old, role) => {
+  // The @everyone role: what every channel without its own rule shows.
+  if (role.id === role.guild.id) publishVoiceChannels(role.guild);
 });
 client.on("guildMemberUpdate", (_old, member) => {
   if (member.id === client.user?.id) publishTextChannels(member.guild);

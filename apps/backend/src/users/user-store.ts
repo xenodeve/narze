@@ -15,7 +15,7 @@ const assertOk = (what: string, error: { message: string } | null) => {
   if (error) throw new Error(`${what}: ${error.message}`);
 };
 
-/** Dashboard users and their guild snapshot in Supabase (migration 20261108050000_users). */
+/** Dashboard users, their guild snapshot (migration 20261108050000_users) and their song sharing (#195). */
 @Injectable()
 export class UserStore {
   constructor(@Inject(SUPABASE) private readonly db: SupabaseClient) {}
@@ -53,6 +53,24 @@ export class UserStore {
       iconUrl: row.icon_url,
       isOwner: row.is_owner,
     }));
+  }
+
+  /** Whether others see which songs this user played (#195); yes until they say no. */
+  async sharesSongs(discordId: string): Promise<boolean> {
+    const { data, error } = await this.db
+      .from("song_sharing")
+      .select("shared")
+      .eq("discord_id", discordId)
+      .maybeSingle();
+    assertOk("read song sharing", error);
+    return data?.shared ?? true;
+  }
+
+  async setSharesSongs(discordId: string, shared: boolean): Promise<void> {
+    const { error } = await this.db
+      .from("song_sharing")
+      .upsert({ discord_id: discordId, shared, updated_at: new Date().toISOString() });
+    assertOk("save song sharing", error);
   }
 
   async setActive(discordId: string, active: boolean): Promise<void> {
