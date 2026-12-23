@@ -1,7 +1,8 @@
 /* Toast (#174): floats at the bottom centre, above the page, never pushing content. */
 .region {
   position: fixed;
-  inset: auto 0 max(24px, env(safe-area-inset-bottom));
+  /* Clear of the screen's edge, and of what is docked to it (#185). */
+  inset: auto 0 max(24px, env(safe-area-inset-bottom), calc(var(--dock-h) + 16px));
   z-index: 50;
   display: grid;
   justify-items: center;

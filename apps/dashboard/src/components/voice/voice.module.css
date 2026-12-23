@@ -2,7 +2,7 @@
 .sheet {
   position: fixed;
   top: calc(var(--nav-h) + 8px);
-  right: var(--gutter);
+  right: max(var(--gutter), env(safe-area-inset-right));
   z-index: 20;
   display: grid;
   gap: 10px;

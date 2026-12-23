@@ -12,7 +12,7 @@
   justify-content: space-between;
   gap: 16px;
   height: var(--nav-h);
-  padding: 0 var(--gutter);
+  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg) 78%, transparent);
   backdrop-filter: saturate(1.4) blur(14px);
@@ -30,6 +30,7 @@
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   max-width: var(--max);
   margin-inline: auto;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 .body[data-sidebar="none"] {
@@ -83,4 +84,15 @@
    the hint ink every other secondary text uses. */
 .nav :global(.branched-menu) {
   --bm-muted: var(--ink-2);
+}
+
+/* A 44px target like its rows (#185). */
+.nav :global(.branched-menu__head) {
+  min-height: 44px;
+}
+
+/* A long server name ends in an ellipsis instead of being cut mid-letter. */
+.nav :global(.branched-menu__label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

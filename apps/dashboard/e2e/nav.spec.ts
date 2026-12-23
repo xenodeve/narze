@@ -2,6 +2,7 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
 import { expect, type Locator, test } from "@playwright/test";
 import Redis from "ioredis";
+import { AUTH_STORAGE_KEY } from "../src/lib/supabase";
 import { signInThroughPopup, stubDiscordCdn } from "./support";
 
 const G_ICON = "945000000000000001";
@@ -222,4 +223,89 @@ test("on a phone each main page is one tap in the bottom menu, and a server is r
   await page.getByRole("main").getByRole("link", { name: "Picture Club", exact: true }).click();
   await expect(page).toHaveURL(`/guilds/${G_ICON}`);
   await expect.poll(() => marks(menu)).toEqual(["หน้าแรก:true"]);
+});
+
+test("the profile picture opens Settings, which holds the account and every server's settings (#185)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubDiscordCdn(page);
+  await setFakeDiscordUser(nina, TWO);
+  await signInThroughPopup(page, "Nina");
+  const profile = page.getByRole("banner").getByRole("link", { name: "ตั้งค่าและบัญชี Nina" });
+  await expect(profile.locator("img")).toBeVisible();
+  // Without a picture the initial stands in, so there is always something to tap.
+  await page.evaluate((key) => {
+    const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
+    delete stored.user.user_metadata.avatar_url;
+    localStorage.setItem(key, JSON.stringify(stored));
+  }, AUTH_STORAGE_KEY);
+  await page.reload();
+  await expect(profile.getByText("N", { exact: true })).toBeVisible();
+  await profile.click();
+  await expect(page).toHaveURL("/settings");
+  await expect(profile).toHaveAttribute("aria-current", "page");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "ตั้งค่า", level: 1 })).toBeVisible();
+  await expect(main.getByRole("region", { name: "บัญชี" }).getByText("Nina")).toBeVisible();
+  await expect(main.getByRole("button", { name: "ออกจากระบบ" })).toBeVisible();
+
+  const servers = main.getByRole("region", { name: "ตั้งค่าเซิร์ฟเวอร์" }).getByRole("link");
+  await expect(servers).toHaveCount(2);
+  await servers.filter({ hasText: "Zen room" }).click();
+  await expect(page).toHaveURL(`/guilds/${G_PLAIN}/settings`);
+  await expect(profile).toHaveAttribute("aria-current", "true");
+});
+
+for (const width of [320, 390, 1024, 1440]) {
+  test(`every menu target is at least 44px and inside the screen at ${width}px (#185)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await stubDiscordCdn(page);
+    await setFakeDiscordUser(nina, [
+      ...TWO,
+      { id: G_BROKEN, name: "A server with a name far too long for any menu to hold", icon: null, owner: false },
+    ]);
+    await signInThroughPopup(page, "Nina");
+    await page.goto(`/guilds/${G_PLAIN}`);
+    const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
+    await expect(menu.getByRole("link", { name: "ค้นหา" })).toBeVisible();
+    if (width > 900) await expect(menu.getByRole("button", { name: /Zen room/ })).toBeVisible();
+    const targets = [
+      ...(await menu.getByRole("link").all()),
+      ...(await menu.getByRole("button").all()),
+      page.getByRole("banner").getByRole("link", { name: /^ตั้งค่าและบัญชี/ }),
+    ];
+    expect(targets.length).toBe(width > 900 ? 10 : 5);
+    for (const target of targets) {
+      const box = await target.boundingBox();
+      const what = `${await target.textContent()} ${JSON.stringify(box)}`;
+      expect(box?.height, what).toBeGreaterThanOrEqual(44);
+      expect(box?.width, what).toBeGreaterThanOrEqual(44);
+      expect(box?.x, what).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0), what).toBeLessThanOrEqual(width);
+      expect((box?.y ?? 0) + (box?.height ?? 0), what).toBeLessThanOrEqual(844);
+    }
+  });
+}
+
+test("on a phone the bottom menu covers neither a focused row nor the end of a page (#185)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubDiscordCdn(page);
+  await setFakeDiscordUser(nina, TWO);
+  await signInThroughPopup(page, "Nina");
+  const link = page.getByTestId("guild-row").last().getByRole("link");
+  await expect(link).toBeVisible();
+  await page.getByTestId("page").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const bottom = () => link.evaluate((el) => el.getBoundingClientRect().bottom);
+  // A screen just tall enough for the last row, so the menu lies over it.
+  await page.setViewportSize({ width: 390, height: Math.ceil(await bottom()) + 4 });
+  const top = (await page.getByRole("navigation", { name: "เมนูหลัก" }).boundingBox())?.y ?? 0;
+  expect(await bottom()).toBeGreaterThan(top);
+  await page.getByTestId("guild-row").first().getByRole("link").focus();
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  expect(await bottom()).toBeLessThanOrEqual(top);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const row = await page.getByTestId("guild-row").last().boundingBox();
+  expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(top);
 });
