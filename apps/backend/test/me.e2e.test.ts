@@ -137,6 +137,28 @@ describe("signing in and listing servers (#99)", () => {
     expect(member).toMatchObject({ playing: true, queueLength: 2, badge: "in-voice" });
     await redis.del(RedisKeys.playerSummary(G_MEMBER), RedisKeys.voiceStates(G_MEMBER));
   });
+
+  test("a summary says whether the signed-in user is in voice there, and nothing about anyone else (#193)", async () => {
+    const inVoice = async (path = "/api/me/guilds") => {
+      const res = await api(path, { token: aliceSession.access_token });
+      return ((await res.json()) as GuildSummary[]).map((g) => [g.id, g.inVoice]);
+    };
+    // Bob alone in voice changes nothing for Alice, not even when she names him.
+    await redis.hset(RedisKeys.voiceStates(G_MEMBER), bob.id, "77");
+    const nowhere = [
+      [G_OWNED, false],
+      [G_MEMBER, false],
+    ];
+    expect(await inVoice()).toEqual(nowhere);
+    expect(await inVoice(`/api/me/guilds?discordId=${bob.id}`)).toEqual(nowhere);
+    // In any channel, whether or not the Bot plays there.
+    await redis.hset(RedisKeys.voiceStates(G_MEMBER), alice.id, "78");
+    expect(await inVoice()).toEqual([
+      [G_OWNED, false],
+      [G_MEMBER, true],
+    ]);
+    await redis.del(RedisKeys.voiceStates(G_MEMBER));
+  });
 });
 
 function connect(token: string): Promise<Socket> {
@@ -184,7 +206,7 @@ describe("live server list and Presence over the socket (#99)", () => {
       data: summary,
     };
     await redis.publish(Channels.guildEvents, JSON.stringify(event));
-    expect(await update).toMatchObject({ id: G_OWNED, playing: true, queueLength: 3, badge: "owner" });
+    expect(await update).toMatchObject({ id: G_OWNED, playing: true, queueLength: 3, badge: "owner", inVoice: false });
     socket.close();
   });
 

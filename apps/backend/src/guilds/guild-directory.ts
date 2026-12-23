@@ -54,6 +54,7 @@ export function summarize(
     playing: player?.playing ?? false,
     queueLength: player?.queueLength ?? 0,
     badge,
+    inVoice: userVoice !== null,
     ...(settings.avatar ? { avatar: settings.avatar } : {}),
   };
 }

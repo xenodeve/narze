@@ -24,6 +24,11 @@ export const GuildSummarySchema = z.object({
   playing: z.boolean(),
   queueLength: z.number().int().nonnegative(),
   badge: PermissionBadgeSchema,
+  /**
+   * Whether the user this summary is for is in a voice channel there (#193); never about anyone else.
+   * As of when it was built: joining or leaving voice sends no new summary.
+   */
+  inVoice: z.boolean(),
   /** The Guild's Bot Avatar outfit (#106); absent until the Bot has created its settings. */
   avatar: AvatarOutfitSchema.optional(),
 });
