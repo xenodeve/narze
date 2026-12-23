@@ -11,6 +11,8 @@
   font-weight: 600;
   /* DESIGN.md rule 4: Thai at zero tracking. */
   letter-spacing: 0;
+  /* A user without a name is titled by an 18-digit id. */
+  overflow-wrap: anywhere;
 }
 
 .subnav {
@@ -341,6 +343,11 @@ a.ghost {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+/* A line of several facts may break between them; `.num` alone would keep it on one line (320px). */
+.guildHead .hint {
+  white-space: normal;
 }
 
 .facts {

@@ -12,7 +12,9 @@
   justify-content: space-between;
   gap: 16px;
   height: var(--nav-h);
-  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
+  /* On a wide screen its ends line up with the left menu's icons and the content's right edge. */
+  --edge: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
+  padding: 0 max(var(--edge), env(safe-area-inset-right)) 0 max(var(--edge), env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg) 78%, transparent);
   backdrop-filter: saturate(1.4) blur(14px);
