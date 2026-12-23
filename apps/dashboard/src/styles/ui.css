@@ -344,7 +344,7 @@ input[type="range"]:disabled::-moz-range-thumb {
   flex: 1;
   min-width: 0;
   height: 46px;
-  padding: 0;
+  padding: 0 2px;
   border: 0;
   outline: none;
   background: none;
