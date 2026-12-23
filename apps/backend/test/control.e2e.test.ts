@@ -71,6 +71,7 @@ const command = (socket: Socket, body: unknown, token = tokens.get(socket)) =>
     ok: boolean;
     reason?: string;
     error?: string;
+    undo?: string;
   }>;
 
 beforeAll(async () => {
@@ -147,6 +148,32 @@ describe("Control Permission on the server (#101)", () => {
     });
     answer = { ok: true };
     socket.close();
+  });
+
+  test("play now and its undo need Control Permission; the undo id goes back to who asked (#191)", async () => {
+    await summary({ playing: true, queueLength: 0, voiceChannelId: "80" });
+    await redis.hdel(RedisKeys.voiceStates(GUILD), member.id);
+    const now = { action: "play", query: "x", next: false, now: true, voiceChannelId: null };
+    const outsider = await signedIn(memberSession);
+    const before = relayed.length;
+    for (const body of [now, { action: "undoPlayNow", id: "u1" }]) {
+      expect(await command(outsider, body)).toMatchObject({ ok: false, reason: "not-in-voice" });
+    }
+    expect(relayed.length).toBe(before);
+    outsider.close();
+
+    const socket = await signedIn(ownerSession);
+    try {
+      answer = { ok: true, undo: "u1" };
+      expect(await command(socket, now)).toEqual({ ok: true, undo: "u1" });
+      expect(relayed.at(-1)?.command).toMatchObject({ action: "play", now: true });
+      answer = { ok: false, error: "undo-changed" };
+      expect(await command(socket, { action: "undoPlayNow", id: "u1" })).toEqual({ ok: false, error: "undo-changed" });
+      expect(relayed.at(-1)?.command).toEqual({ action: "undoPlayNow", id: "u1" });
+    } finally {
+      answer = { ok: true };
+      socket.close();
+    }
   });
 
   test("an owner who handed the guild over loses owner rights on an open socket at once (#141)", async () => {

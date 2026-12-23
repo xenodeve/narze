@@ -39,9 +39,13 @@ export const PlayerActionSchema = z.discriminatedUnion("action", [
     query: z.string().trim().min(1).max(500),
     /** Play next: insert at the head of the queue instead of the end. */
     next: z.boolean(),
+    /** Play now (#191): starts it at once, cutting the current song; the rest of the queue keeps its order. */
+    now: z.boolean().optional(),
     /** Where to join when the Bot is not in voice yet (the picker, spec #86). */
     voiceChannelId: snowflake.nullable(),
   }),
+  /** Brings back the song a play now cut (#191). `id` is the `undo` of that play now's result. */
+  z.object({ action: z.literal("undoPlayNow"), id: z.string().min(1).max(64) }),
 ]);
 export type PlayerAction = z.infer<typeof PlayerActionSchema>;
 
@@ -65,14 +69,19 @@ export const ControlRequestSchema = z.object({
 });
 export type ControlRequest = z.infer<typeof ControlRequestSchema>;
 
-/** The ack of `player:command`: done, refused with a Control Permission reason, or failed with an error code. */
-export type ControlAck = { ok: true } | { ok: false; reason?: string; error?: string };
+/**
+ * The ack of `player:command`: done, refused with a Control Permission reason, or failed with an error
+ * code. `undo` comes with a play now that cut a song, and only to the tab that asked (#191).
+ */
+export type ControlAck = { ok: true; undo?: string } | { ok: false; reason?: string; error?: string };
 
 /** Bot → Backend: the outcome of one command, by id. `error` is a code the Dashboard maps to text. */
 export const CommandResultSchema = z.object({
   id: z.string().min(1),
   ok: z.boolean(),
   error: z.string().optional(),
+  /** What `undoPlayNow` needs to bring back the song this play now cut (#191). */
+  undo: z.string().optional(),
 });
 export type CommandResult = z.infer<typeof CommandResultSchema>;
 

@@ -1,6 +1,6 @@
 import { Channels, type CommandResult, type PlayerCommand, PlayerCommandSchema, parseJson } from "@narze/shared";
 import type Redis from "ioredis";
-import type { Music, QueueEdit } from "./music/music";
+import type { Music, QueueEdit, UndoResult } from "./music/music";
 
 export interface CommandBusOptions {
   /** A dedicated connection: Redis subscriber mode blocks other commands on it. */
@@ -14,7 +14,7 @@ export interface CommandBusOptions {
 type Outcome = Omit<CommandResult, "id">;
 const ok: Outcome = { ok: true };
 const fail = (error: string): Outcome => ({ ok: false, error });
-const edited = (result: QueueEdit): Outcome => (result === "ok" ? ok : fail(result));
+const edited = (result: QueueEdit | UndoResult): Outcome => (result === "ok" ? ok : fail(result));
 
 /**
  * Carries out commands the Backend relays (#101). Control Permission was already decided there;
@@ -38,8 +38,10 @@ export async function startCommandBus({ subscriber, redis, music, textChannelFor
         query: command.query,
         requester: actor,
         next: command.next,
+        skipplay: command.now,
       });
-      return result.kind === "error" ? fail(result.reason) : ok;
+      if (result.kind === "error") return fail(result.reason);
+      return result.kind === "started" && result.undo ? { ok: true, undo: result.undo } : ok;
     }
     if (!status) return fail("no-player");
     switch (command.action) {
@@ -70,6 +72,8 @@ export async function startCommandBus({ subscriber, redis, music, textChannelFor
         return (await music.clear(guildId)) ? ok : fail("no-player");
       case "playNow":
         return edited(await music.playNow(guildId, command.index, command.uri));
+      case "undoPlayNow":
+        return edited(await music.undoPlayNow(guildId, command.id));
     }
   }
 
