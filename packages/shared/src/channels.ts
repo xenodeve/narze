@@ -44,7 +44,7 @@ export const RedisKeys = {
    * Guild event, like the summary. The Backend's Hot Cache sits in front of it (ADR-0006).
    */
   playerState: (guildId: string) => `player:state:${guildId}`,
-  /** JSON VoiceChannelList of one Guild, for the voice-channel picker (spec #86). */
+  /** JSON PublishedVoiceChannelList of one Guild: the voice-channel picker (spec #86), who is in voice (#196). */
   voiceChannels: (guildId: string) => `bot:voice-channels:${guildId}`,
   /** JSON `TextChannelList`: text channels the Bot can post in, for the Music Channel picker (#106). */
   textChannels: (guildId: string) => `bot:text-channels:${guildId}`,
@@ -66,7 +66,7 @@ export const GuildEventTypes = {
   playerGone: "player:gone",
   /** data: `{ fromIndex, title }` — a queued track is about to play now; sent before the queue update (spec #39). */
   queueJump: "queue:jump",
-  /** data: VoiceChannelList — someone joined, left or moved voice channels in the Guild. */
+  /** data: PublishedVoiceChannelList — someone joined, left or moved voice channels in the Guild. */
   voiceUpdate: "voice:update",
   /** data: null — the guild changed hands (#141); its owner is in bot:guild-owners, tabs get permission again. */
   ownerUpdate: "guild:owner",

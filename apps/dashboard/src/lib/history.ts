@@ -12,8 +12,8 @@ import {
   SocketEvents,
   type SongSharing,
   SongSharingSchema,
-  type TopPlayed,
-  TopPlayedSchema,
+  type TopSong,
+  TopSongSchema,
   type VoiceMostPlayed,
   VoiceMostPlayedSchema,
 } from "@narze/shared";
@@ -36,8 +36,8 @@ export async function getSession(id: string): Promise<ListeningSession | "missin
 }
 
 /** Spec #84: my top-played across every server, or a server's. */
-export const topPlayed = async (of: { me: true } | { guildId: string }, limit = 5): Promise<TopPlayed[] | null> =>
-  parsed<TopPlayed[]>(
+export const topPlayed = async (of: { me: true } | { guildId: string }, limit = 5): Promise<TopSong[] | null> =>
+  parsed<TopSong[]>(
     await answer(
       apiGet(
         "me" in of
@@ -45,7 +45,7 @@ export const topPlayed = async (of: { me: true } | { guildId: string }, limit = 
           : `/api/history/top?guildId=${encodeURIComponent(of.guildId)}&limit=${limit}`,
       ),
     ),
-    TopPlayedSchema.array(),
+    TopSongSchema.array(),
   );
 
 /**

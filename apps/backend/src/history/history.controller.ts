@@ -33,7 +33,7 @@ export class HistoryController {
     return session;
   }
 
-  /** `scope=me`: my plays across every Guild. `guildId`: that Guild's plays, for its members only. */
+  /** `scope=me`: my plays across every Guild. `guildId`: that Guild's songs (#195), for its members only. */
   @Get("history/top")
   async top(
     @Headers("authorization") authorization: string | undefined,
@@ -44,7 +44,7 @@ export class HistoryController {
     const rows = rowsOf(limit);
     if (guildId) {
       await this.membership.require(authorization, guildId);
-      return this.history.top(guildId, "", rows);
+      return this.history.guildTop(guildId, rows);
     }
     const { discordId } = await this.auth.require(authorization);
     if (scope === "me") return this.history.top("", discordId, rows);
@@ -68,8 +68,8 @@ export class HistoryController {
 
   /**
    * What the people in the voice channel play most in this Guild (#196): in the caller's own channel,
-   * else in the Bot's. A channel hidden from members is not in the published list, so it answers
-   * nothing, and neither are Bots.
+   * else in the Bot's. A channel hidden from any role or person answers nothing, and Bots are not
+   * in it.
    */
   @Get("guilds/:guildId/voice-most-played")
   async voiceMostPlayed(
@@ -77,12 +77,11 @@ export class HistoryController {
     @Param("guildId") guildId: string,
   ): Promise<VoiceMostPlayed[]> {
     const { discordId } = await this.membership.require(authorization, guildId);
-    const [voices, player, channels] = await Promise.all([
+    const [voices, player] = await Promise.all([
       this.directory.userVoices(guildId, [discordId]),
       this.directory.playerSummary(guildId),
-      this.directory.voiceChannelList(guildId),
     ]);
     const channelId = voices.get(discordId) ?? player?.voiceChannelId;
-    return this.history.mostPlayedBy(guildId, channels.find((c) => c.id === channelId)?.members ?? []);
+    return this.history.mostPlayedBy(guildId, await this.directory.peopleInOpenVoice(guildId, channelId));
   }
 }

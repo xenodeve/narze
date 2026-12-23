@@ -248,16 +248,14 @@ describe("tracks in rows of their own (#194)", () => {
 });
 
 describe("top-played (#108, spec #84)", () => {
-  test("mine across every Guild, and the Guild's for its members; most played first", async () => {
+  test("mine across every Guild, most played first; a Guild's counts only its Guild Songs (#195)", async () => {
     const mine = z.array(TopPlayedSchema).parse(await (await call(umaSession, "/api/history/top?scope=me")).json());
     expect(mine.map((t) => [t.title, t.playCount])).toEqual([
       ["Idol", 3],
       ["Yoru", 1],
     ]);
-    const guild = z
-      .array(TopPlayedSchema)
-      .parse(await (await call(valSession, `/api/history/top?guildId=${G}`)).json());
-    expect(guild[0]).toMatchObject({ title: "Idol", playCount: 3 });
+    // The same plays, but no song row from a channel every member can see.
+    expect(await (await call(valSession, `/api/history/top?guildId=${G}`)).json()).toEqual([]);
     // Not a member of that Guild: refused.
     expect((await call(umaSession, `/api/history/top?guildId=${OTHER_G}`)).status).toBe(403);
   });

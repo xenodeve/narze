@@ -2,9 +2,9 @@ import {
   Channels,
   type GuildEvent,
   GuildEventTypes,
+  type PublishedVoiceChannelList,
   RedisKeys,
   type TextChannelList,
-  type VoiceChannelList,
 } from "@narze/shared";
 import type Redis from "ioredis";
 
@@ -68,7 +68,7 @@ export function createGuildRegistry(redis: Redis) {
       await redis.publish(Channels.guildEvents, JSON.stringify(event));
     },
     /** The Guild's voice channels and who is in them, for the picker; key first, then the event. */
-    async voiceChannels(guildId: string, list: VoiceChannelList): Promise<void> {
+    async voiceChannels(guildId: string, list: PublishedVoiceChannelList): Promise<void> {
       const event: GuildEvent = {
         type: GuildEventTypes.voiceUpdate,
         guildId,

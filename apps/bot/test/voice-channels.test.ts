@@ -40,6 +40,15 @@ describe("a voice channel every member can see (#194)", () => {
     expect(publicVoiceChannels(guild(room(ViewChannel, [{ id: "role", deny: ViewChannel }])))).toHaveLength(1);
     expect(publicVoiceChannels(guild(room(0n)))).toEqual([]);
   });
+
+  test("what is published says which channels are hidden from somebody (#196)", () => {
+    const guild = (channel: VoiceBasedChannel) =>
+      ({ roles: channel.guild.roles, channels: { cache: new Collection([["93", channel]]) } }) as unknown as Guild;
+    const flag = (channel: VoiceBasedChannel) => publicVoiceChannels(guild(channel))[0]?.visibleToEveryMember;
+    expect(flag(room(ViewChannel))).toBe(true);
+    expect(flag(room(ViewChannel, [{ id: "role", deny: ViewChannel }]))).toBe(false);
+    expect(flag(room(ViewChannel, [{ id: "member", deny: ViewChannel }]))).toBe(false);
+  });
 });
 
 describe("voice:update debounce (one per Guild per second, latest state)", () => {

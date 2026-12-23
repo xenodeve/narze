@@ -16,6 +16,7 @@ import {
   type PlayerCommand,
   PlayerCommandSchema,
   type PlayerSummary,
+  type PublishedVoiceChannelList,
   RedisKeys,
   SocketEvents,
   type VoiceChannelList,
@@ -43,7 +44,7 @@ let ownerSession: FakeSession;
 let memberSession: FakeSession;
 
 const summary = (s: PlayerSummary) => redis.set(RedisKeys.playerSummary(GUILD), JSON.stringify(s));
-const voiceUpdate = async (list: VoiceChannelList) => {
+const voiceUpdate = async (list: PublishedVoiceChannelList) => {
   await redis.set(RedisKeys.voiceChannels(GUILD), JSON.stringify(list));
   const event: GuildEvent = {
     type: GuildEventTypes.voiceUpdate,
@@ -278,6 +279,22 @@ describe("Control Permission on the server (#101)", () => {
       reason: "in-bot-voice",
     });
     socket.close();
+  });
+
+  test("clients get the voice channels without a word on who cannot see them (#196)", async () => {
+    const lounge = { id: "80", name: "Lounge", members: [{ id: member.id, name: "Member", avatarUrl: null }] };
+    const socket = await signedIn(memberSession);
+    const pushed = new Promise((resolve) => socket.once(SocketEvents.voiceChannels, resolve));
+    await voiceUpdate([{ ...lounge, visibleToEveryMember: false }]);
+    expect(await Promise.race([pushed, Bun.sleep(2000).then(() => null)])).toEqual({
+      guildId: GUILD,
+      channels: [lounge],
+    });
+    socket.close();
+    const res = await fetch(`${url}/api/guilds/${GUILD}/voice-channels`, {
+      headers: { authorization: `Bearer ${memberSession.access_token}` },
+    });
+    expect(await res.json()).toEqual([lounge]);
   });
 
   test("a change of hands reaches an open tab within 2 s (permission:update with the Bot's owner, #141)", async () => {

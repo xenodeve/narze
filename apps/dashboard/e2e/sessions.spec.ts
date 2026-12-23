@@ -195,15 +195,43 @@ test("before typing, Search offers my top-played and the current server's; a cli
     isMusic: true,
     isVideo: false,
   });
-  for (const title of ["Yoru", "Yoru", "Gunjou"]) {
+  // The last one was played in a hidden voice channel: mine to see, not the server's (#195).
+  const plays = ["Yoru", "Yoru", "Gunjou", "Secret"];
+  for (const title of plays) {
     await admin.rpc("record_play", { p_guild: G, p_user: nok.id, p_track: play(title) });
   }
+  const heard = { ...session(), id: `${SESSION_ID}-top` };
+  await admin.from("listening_sessions").insert({
+    id: heard.id,
+    guild_id: G,
+    guild_name: heard.guildName,
+    start_time: heard.startTime,
+    is_active: false,
+    end_time: Date.now(),
+    track_count: plays.length,
+  });
+  const { error } = await admin.from("listening_session_tracks").insert(
+    plays.map((title, seq) => ({
+      session_id: heard.id,
+      seq,
+      guild_id: G,
+      title,
+      author: "YOASOBI",
+      uri: play(title).uri,
+      duration_ms: 200_000,
+      played_at: Date.now() - plays.length + seq,
+      requester_id: nok.id,
+      requester_name: "Nok",
+      channel_visible: title !== "Secret",
+    })),
+  );
+  expect(error).toBeNull();
   await setFakeDiscordUser(nok, [{ id: G, name: "Session Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Nok");
   await page.goto("/search");
   const mine = page.getByRole("region", { name: "เพลงที่คุณเล่นบ่อย" });
   const server = page.getByRole("region", { name: "เพลงฮิตใน Session Club" });
-  await expect(mine.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);
+  await expect(mine.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Secret.*1/, /Gunjou.*1/]);
   // No server opened yet, so there is no server's list to show.
   await expect(server).toHaveCount(0);
 

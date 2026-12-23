@@ -1,4 +1,4 @@
-import type { Requester, TextChannelList, VoiceChannelList } from "@narze/shared";
+import type { PublishedVoiceChannelList, Requester, TextChannelList } from "@narze/shared";
 import {
   ChannelType,
   type Guild,
@@ -31,15 +31,16 @@ export function visibleToEveryMember(channel: VoiceBasedChannel): boolean {
 /**
  * The picker's view of one Guild (spec #86): voice channels every member can see, and the people
  * (not bots) in each. Hidden channels are left out, so their members are not shown to the whole
- * server through the Dashboard.
+ * server through the Dashboard. The Backend is told which of these are hidden from somebody (#196).
  */
-export function publicVoiceChannels(guild: Guild): VoiceChannelList {
+export function publicVoiceChannels(guild: Guild): PublishedVoiceChannelList {
   return guild.channels.cache
     .filter((c) => c.isVoiceBased() && everyoneSees(c))
     .map((c) => ({
       id: c.id,
       name: c.name,
       members: c.isVoiceBased() ? listenersOf(c) : [],
+      visibleToEveryMember: c.isVoiceBased() && visibleToEveryMember(c),
     }));
 }
 

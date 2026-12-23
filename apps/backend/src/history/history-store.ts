@@ -5,6 +5,7 @@ import type {
   SessionSummary,
   SessionTrack,
   TopPlayed,
+  TopSong,
   VoiceMostPlayed,
 } from "@narze/shared";
 import { Inject, Injectable } from "@nestjs/common";
@@ -56,6 +57,7 @@ interface MostPlayedRow {
   duration_ms: number;
   play_count: number;
 }
+type GuildTopRow = Omit<MostPlayedRow, "requester_id">;
 interface TopRow {
   track_id: string;
   title: string;
@@ -212,6 +214,20 @@ export class HistoryStore {
         },
       ];
     });
+  }
+
+  /** A Guild's most played songs for its members (#195), under the same rules: Play History knows no channels. */
+  async guildTop(guildId: string, limit: number): Promise<TopSong[]> {
+    const { data, error } = await this.db.rpc("guild_top_played", { p_guild: guildId, p_limit: limit });
+    check("guild top played", error);
+    return ((data ?? []) as GuildTopRow[]).map((r) => ({
+      title: r.title,
+      artist: r.author,
+      uri: r.uri,
+      thumbnail: r.thumbnail,
+      durationMs: Number(r.duration_ms),
+      playCount: Number(r.play_count),
+    }));
   }
 
   /** Spec #84: most played first. `guildId` "" means across every Guild, `discordId` "" every user. */
