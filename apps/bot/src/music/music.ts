@@ -26,7 +26,7 @@ export interface PlayRequest {
   next?: boolean;
   /** /playat: 0-based index in the upcoming queue (#102). */
   position?: number;
-  /** /skipplay and the Dashboard's play now (#191): play it now, dropping the current track and keeping the queue (#102). */
+  /** Play Now (/skipplay #102, the Dashboard #191): cuts the current track and keeps the queue. */
   skipplay?: boolean;
   /**
    * Operator console (#112, spec #119): this Player posts nothing to Discord for the rest of its
