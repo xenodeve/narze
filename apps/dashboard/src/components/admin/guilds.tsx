@@ -1,16 +1,9 @@
 "use client";
 
-import {
-  type AdminGuild,
-  type AdminGuildRow,
-  MESSAGE_PAGE,
-  type SessionSummary,
-  type TextChannelEntry,
-  type TopPlayed,
-} from "@narze/shared";
+import { type AdminGuildRow, MESSAGE_PAGE, type SessionSummary, type TopPlayed } from "@narze/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
 import { Cover } from "@/components/cover";
 import { GuildIcon } from "@/components/guild-icon";
