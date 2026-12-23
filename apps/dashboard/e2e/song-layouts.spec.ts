@@ -26,7 +26,7 @@ const MANY = Array.from({ length: 12 }, (_, i) => guild(100 + i));
 const ALL = [G_ONE, G_TWO, G_LOCKED, G_IDLE, G_FOREIGN, ...MANY];
 const lin = { id: "499660000000000001", username: "lin", globalName: "Lin" };
 /** A Developer from NARZE_DEVELOPER_IDS (a11y.spec). */
-const dev = { id: "490000000000000410", username: "devdash110", globalName: "Devi" };
+const dev = { id: "490000000000000413", username: "devdash110", globalName: "Devi" };
 
 const url = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
 const redis = new Redis(url);

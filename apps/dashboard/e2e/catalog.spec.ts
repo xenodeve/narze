@@ -13,8 +13,8 @@ import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
-const G_PLAY = "936000000000000001";
-const G_FAR = "936000000000000002";
+const G_PLAY = "936100000000000001";
+const G_FAR = "936100000000000002";
 const hana = { id: "460000000000000001", username: "hana", globalName: "Hana" };
 const url = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
 const redis = new Redis(url);
@@ -30,6 +30,8 @@ test.beforeAll(async () => {
   await bot.subscribe(Channels.botCommands);
   bot.on("message", (_channel, raw) => {
     const command = PlayerCommandSchema.parse(JSON.parse(raw));
+    // bot:commands is shared by every spec's pages: count only this spec's servers.
+    if (command.guildId !== G_PLAY && command.guildId !== G_FAR) return;
     received.push(command);
     void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ...answer }));
   });

@@ -297,6 +297,8 @@ test("my name leaves the Queue beside Settings as soon as I turn sharing off (#1
   await publish(null);
   await played(["Yoru", asMai]);
   await enter(page);
+  // The page has opened, so its server is the current one.
+  await expect(people(page)).toHaveCount(1);
   await page.goto("/settings");
   await expect(people(page)).toHaveText([/Mai เปิดบ่อยสุด$/]);
   await page.getByRole("switch", { name: "แสดงชื่อฉันกับเพลงที่ฉันเปิด" }).press("Space");
@@ -443,6 +445,8 @@ test("it fits a phone and the narrow column, under the page and in the Queue she
   const axe = async (at: string) => {
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
+      // Past the colours' change, which axe would measure halfway.
+      await page.waitForTimeout(300);
       const { violations } = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .exclude("canvas")

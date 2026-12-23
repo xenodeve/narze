@@ -13,7 +13,7 @@ import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
-const G_SET = "937000000000000001";
+const G_SET = "937100000000000001";
 const owner = { id: "470000000000000001", username: "jun", globalName: "Jun" };
 const member = { id: "470000000000000002", username: "kai", globalName: "Kai" };
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);

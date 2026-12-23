@@ -14,7 +14,7 @@ import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
 import { signInThroughPopup, signOut } from "./support";
 
-const dev = { id: "490000000000000410", username: "devdash110", globalName: "Devi" };
+const dev = { id: "490000000000000414", username: "devdash110", globalName: "Devi" };
 const lumi = { id: "490000000000000420", name: "Lumi", avatarUrl: null };
 const G = "491000000000000001";
 const OTHER = "491000000000000002";

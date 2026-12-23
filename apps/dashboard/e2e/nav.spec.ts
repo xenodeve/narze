@@ -8,7 +8,7 @@ import { signInThroughPopup, stubDiscordCdn } from "./support";
 const G_ICON = "945000000000000001";
 const G_PLAIN = "945000000000000002";
 const G_BROKEN = "945000000000000003";
-const nina = { id: "495000000000000001", username: "nina", globalName: "Nina" };
+const nina = { id: "495100000000000001", username: "nina", globalName: "Nina" };
 const TWO = [
   { id: G_ICON, name: "Picture Club", icon: "a1b2c3", owner: false },
   { id: G_PLAIN, name: "Zen room", icon: null, owner: false },

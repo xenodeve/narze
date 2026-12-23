@@ -4,8 +4,8 @@ import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
-const G_PLAY = "948000000000000001";
-const G_IDLE = "948000000000000002";
+const G_PLAY = "948100000000000001";
+const G_IDLE = "948100000000000002";
 const rae = { id: "498000000000000001", username: "rae", globalName: "Rae" };
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
 const RUN = Date.now();

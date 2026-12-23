@@ -18,9 +18,9 @@ import { signInThroughPopup } from "./support";
 const G_A = "957000000000000001";
 const G_B = "957000000000000002";
 const VOICE = "96";
-const fah = { id: "499800000000000001", username: "fah", globalName: "Fah" };
+const fah = { id: "499810000000000001", username: "fah", globalName: "Fah" };
 /** Plays from Discord, and turned sharing off. */
-const shy = { id: "499800000000000002", name: "Shy Person", avatarUrl: null };
+const shy = { id: "499810000000000002", name: "Shy Person", avatarUrl: null };
 const url = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
 const redis = new Redis(url);
 const bot = new Redis(url);

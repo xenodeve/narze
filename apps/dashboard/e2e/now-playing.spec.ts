@@ -67,6 +67,9 @@ test.afterAll(async () => {
   await redis.quit();
 });
 
+// Room for the whole song under the offline Bot's card: a low stage leaves out who asked.
+test.use({ viewport: { width: 1280, height: 900 } });
+
 test("a track started elsewhere shows on every open tab within 1 s, and the server row leads here", async ({
   page,
   context,

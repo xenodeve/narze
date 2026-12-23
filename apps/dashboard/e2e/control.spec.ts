@@ -109,6 +109,8 @@ test.beforeAll(async () => {
   await bot.subscribe(Channels.botCommands);
   bot.on("message", (_c, raw) => {
     const cmd = PlayerCommandSchema.parse(JSON.parse(raw));
+    // bot:commands is shared by every spec's pages: count only this spec's server.
+    if (cmd.guildId !== GUILD) return;
     commands.push(cmd);
     void redis.publish(Channels.botCommandResults, JSON.stringify({ id: cmd.id, ...answer(cmd) }));
   });

@@ -25,7 +25,7 @@ import { atDiscord, refused, setArt, signInButton, signInThroughPopup, undecided
  * idle guild, the chart, a Listening Session, Play History, a playlist, a like, and the admin pages
  * answered by a fake Bot. Signed in as the Developer from NARZE_DEVELOPER_IDS.
  */
-const dev = { id: "490000000000000410", username: "devdash110", globalName: "Devi" };
+const dev = { id: "490000000000000412", username: "devdash110", globalName: "Devi" };
 const G = "934000000000000001";
 const G_IDLE = "934000000000000002";
 const SESSION = `${G}-a11y`;
@@ -87,7 +87,7 @@ const messages: MessagePage = {
   messages: [
     {
       id: "937000000000000001",
-      content: "**hello** <@490000000000000410> `code`",
+      content: "**hello** <@490000000000000412> `code`",
       author: { id: dev.id, name: "Devi", avatarUrl: null, bot: false },
       at: 1_700_000_000_000,
       editedAt: null,
@@ -449,6 +449,8 @@ test("keyboard only: Tab reaches playback and queue controls, they show focus, a
   await bot.subscribe(Channels.botCommands);
   bot.on("message", (_c, raw) => {
     const cmd = PlayerCommandSchema.parse(JSON.parse(raw));
+    // bot:commands is shared by every spec's pages: count only this spec's server.
+    if (cmd.guildId !== G) return;
     heard.push(cmd.command.action);
     void redis.publish(Channels.botCommandResults, JSON.stringify({ id: cmd.id, ok: true }));
   });

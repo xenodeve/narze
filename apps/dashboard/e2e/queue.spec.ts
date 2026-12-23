@@ -15,7 +15,7 @@ import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
-const GUILD = "934000000000000001";
+const GUILD = "934100000000000001";
 const owner = { id: "440000000000000001", username: "quinn", globalName: "Quinn" };
 const url = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
 /** A fresh epoch per worker: Playwright reloads this file after a failure, restarting the revisions. */
@@ -99,6 +99,8 @@ test.beforeAll(async () => {
   let chain = Promise.resolve();
   bot.on("message", (_c, raw) => {
     const cmd = PlayerCommandSchema.parse(JSON.parse(raw));
+    // bot:commands is shared by every spec's pages: count only this spec's server.
+    if (cmd.guildId !== GUILD) return;
     heard.push(cmd.command.action);
     chain = chain.then(async () => {
       const ok = apply(cmd);

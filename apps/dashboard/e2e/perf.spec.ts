@@ -9,7 +9,7 @@ import { signInThroughPopup } from "./support";
  * + `next start`). Run twice: as is, and with 4x CPU throttling on a fast-4G network. The numbers go
  * to the console (PERF lines) for docs/reports; the test fails when a target is missed.
  */
-const dev = { id: "490000000000000410", username: "devdash110", globalName: "Devi" };
+const dev = { id: "490000000000000415", username: "devdash110", globalName: "Devi" };
 const G = "935000000000000001";
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
 const TARGETS = { lcp: 2500, cls: 0.05, inp: 200, jsKb: 180 };

@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { setArt, signInThroughPopup } from "./support";
 
-const G = "952000000000000001";
+const G = "952100000000000001";
 const ivy = { id: "482000000000000001", username: "ivy", globalName: "Ivy" };
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
 const RUN = Date.now();
