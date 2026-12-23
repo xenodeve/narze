@@ -4,14 +4,24 @@ import { expect, type Page, type Route } from "@playwright/test";
 export const signInButton = (page: Page) => page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" });
 
 /**
- * Signs in through the real popup flow (Supabase Auth → fake Discord) as whoever the fake Discord
- * was last set to, and waits until the account control shows `name`.
+ * Signs in on the page as it is, through the real popup flow (Supabase Auth → fake Discord), as
+ * whoever the fake Discord was last set to, and waits until the account control shows `name`.
  */
-export async function signInThroughPopup(page: Page, name: string): Promise<void> {
-  await page.goto("/");
+export async function signInHere(page: Page, name: string): Promise<void> {
   const popup = page.waitForEvent("popup");
   await signInButton(page).click();
   await (await popup).waitForEvent("close");
+  await expect(page.getByTestId("account-name")).toHaveText(name);
+}
+
+/**
+ * Signs in and opens the root page. Not signed in from there: that would open the server where the
+ * user is in voice (#193), which only landing.spec.ts is about.
+ */
+export async function signInThroughPopup(page: Page, name: string): Promise<void> {
+  await page.goto("/settings");
+  await signInHere(page, name);
+  await page.goto("/");
   await expect(page.getByTestId("account-name")).toHaveText(name);
 }
 

@@ -53,6 +53,7 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
   - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
   - Every menu target is at least 44px.
 - **Sign-in page (#192):** what a signed-out visitor sees at every address, which stays as it was, so signing in from a server's link lands on that server. The top bar holds only the brand.
+  - **Landing (#193):** signing in from `/` opens the server where the user is in a voice channel, else the current one (the last used), on any screen; with neither, Home shows the server list. A `Toast` on the page that opened says why in one sentence. Once per sign-in: a reload, a later visit to `/`, or another tab does not move the user.
   - Two rows of eight square pictures, edge to edge, drift slowly in opposite directions. Below them: one heading, one line, one large Discord button, and what Narze receives from the Discord account. Above 900px the words sit on the left and the button on the right.
   - **Three states:** ready; waiting for Discord, with a cancel button; failed, with a retry button. The state and its button take the same place, and keyboard focus follows them.
   - **No gap:** each row holds its pictures three times and moves by one third, so a tile is never narrower than 6.25vw. The tiles otherwise take the height the words leave, 96px at least.
@@ -83,7 +84,7 @@ House components (built here, Strata-styled):
 | `Badge` | mono 0.6875rem pill; status tint via 55 % border / 80 % text; closed set: `live idle offline ok warn danger` |
 | `Card` | r3, surface, 1px line, no shadow |
 | `Dialog` / `Sheet` | `<dialog>`; enter 200 ms y 8→0, scale .98→1; veil black 45 %; sheet from right 300 ms, `min(92vw, 380px)` |
-| `Toast` | 240 ms y 8, scale .98; surface, r2, menu shadow, `aria-live="polite"`; 3.2 s, or 10 s with its one 44px underlined button (undo, #191), and it stays while that button is focused or under the pointer |
+| `Toast` | 240 ms y 8, scale .98; surface, r2, menu shadow, `aria-live="polite"`; 3.2 s, or 10 s with its one 44px underlined button (undo, #191), and it stays while that button is focused or under the pointer. Above the bottom edge and what is docked there; the landing message (#193) is under the top bar, clear of the song page's controls |
 | `Chart` | HTML/CSS bars, zero-based, written values, hidden `<table>` |
 
 Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the rest are vendored into `apps/dashboard/src/components/vendor/`. All are kept as supplied and re-tokenised to Strata colours through their CSS variables:
@@ -200,6 +201,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
   - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
   - ทุกปุ่มในเมนูสูงอย่างน้อย 44px
 - **หน้าเข้าสู่ระบบ (#192):** ผู้มาเยือนที่ยังไม่เข้าสู่ระบบเห็นหน้านี้ในทุกที่อยู่ โดยที่อยู่ไม่เปลี่ยน เข้าสู่ระบบจากลิงก์ของเซิร์ฟเวอร์แล้วจึงอยู่ที่เซิร์ฟเวอร์นั้นต่อ แถบบนมีแค่ชื่อแบรนด์
+  - **หลังเข้าสู่ระบบ (#193):** ถ้าเข้าสู่ระบบจาก `/` จะเปิดเซิร์ฟเวอร์ที่ผู้ใช้อยู่ในห้องเสียง ถ้าไม่ได้อยู่ห้องไหน เปิดเซิร์ฟเวอร์ปัจจุบัน (ที่ใช้ล่าสุด) เหมือนกันทุกขนาดจอ ถ้าไม่มีทั้งคู่ Home แสดงรายชื่อเซิร์ฟเวอร์ หน้าที่เปิดมี `Toast` บอกเหตุผลหนึ่งประโยค เกิดครั้งเดียวต่อการเข้าสู่ระบบหนึ่งครั้ง โหลดหน้าใหม่ กลับมาที่ `/` ทีหลัง หรือแท็บอื่น จะไม่ถูกพาไปไหน
   - ภาพสี่เหลี่ยมจัตุรัสสองแถว แถวละแปดใบ เต็มความกว้างจอ เลื่อนช้า ๆ สวนทางกัน ใต้ภาพมีหัวข้อเดียว ข้อความบรรทัดเดียว ปุ่ม Discord ขนาดใหญ่ปุ่มเดียว และข้อความบอกว่า Narze ได้ข้อมูลอะไรจากบัญชี Discord เมื่อจอกว้างกว่า 900px ข้อความอยู่ซ้าย ปุ่มอยู่ขวา
   - **สามสถานะ:** พร้อม, รอ Discord พร้อมปุ่มยกเลิก, ไม่สำเร็จพร้อมปุ่มลองใหม่ ข้อความสถานะกับปุ่มสลับกันอยู่ที่เดิม และ focus ของคีย์บอร์ดย้ายตามไปด้วย
   - **ไม่มีช่องว่าง:** แต่ละแถวมีภาพชุดเดิมสามรอบ และเลื่อนไปหนึ่งในสาม ภาพจึงห้ามแคบกว่า 6.25vw ปกติภาพสูงตามพื้นที่ที่เหลือจากข้อความ แต่ไม่ต่ำกว่า 96px
@@ -230,7 +232,7 @@ component ที่เราสร้างเอง (สไตล์ Strata):
 | `Badge` | pill ตัว mono 0.6875rem สีสถานะได้จากขอบ 55 % / ตัวอักษร 80 % ชุดสถานะปิดตายไว้ที่ `live idle offline ok warn danger` |
 | `Card` | r3, พื้น surface, เส้น 1px, ไม่มีเงา |
 | `Dialog` / `Sheet` | ใช้ `<dialog>` เข้าฉาก 200 ms y 8→0, scale .98→1 ม่านดำ 45 % sheet เลื่อนจากขวา 300 ms กว้าง `min(92vw, 380px)` |
-| `Toast` | 240 ms y 8, scale .98 พื้น surface, r2, เงาแบบเมนู, `aria-live="polite"` อยู่ 3.2 วินาที หรือ 10 วินาทีเมื่อมีปุ่มขีดเส้นใต้สูง 44px หนึ่งปุ่ม (เลิกทำ, #191) และไม่หายไประหว่างที่ปุ่มถูกโฟกัสหรือชี้อยู่ |
+| `Toast` | 240 ms y 8, scale .98 พื้น surface, r2, เงาแบบเมนู, `aria-live="polite"` อยู่ 3.2 วินาที หรือ 10 วินาทีเมื่อมีปุ่มขีดเส้นใต้สูง 44px หนึ่งปุ่ม (เลิกทำ, #191) และไม่หายไประหว่างที่ปุ่มถูกโฟกัสหรือชี้อยู่ อยู่เหนือขอบล่างและสิ่งที่เกาะขอบล่าง ส่วนข้อความหลังเข้าสู่ระบบ (#193) อยู่ใต้แถบบน เพื่อไม่บังปุ่มควบคุมของหน้าเพลง |
 | `Chart` | แท่ง HTML/CSS เริ่มที่ศูนย์ เขียนค่ากำกับ มี `<table>` ซ่อนไว้ให้ screen reader |
 
 component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เป็นแพ็กเกจ npm ส่วนที่เหลือคัดลอกมาไว้ใน `apps/dashboard/src/components/vendor/` ทุกตัวคงไว้ตามที่ได้มา แต่ map สีเข้า token ของ Strata ผ่านตัวแปร CSS ของมันเอง):
