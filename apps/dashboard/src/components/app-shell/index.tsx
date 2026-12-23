@@ -15,6 +15,7 @@ import { useSession, useUserId } from "@/lib/session";
 import { useSongLayout } from "@/lib/song-layout";
 import { useGuilds } from "@/lib/use-guilds";
 import { useWide } from "@/lib/use-wide";
+import { AddedToast } from "./added-toast";
 import styles from "./app-shell.module.css";
 import { GuildSwitch } from "./guild-switch";
 import { Landing } from "./landing";
@@ -185,6 +186,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Room key={room} guildId={room} userId={userId} songPage={songPage || ownLayout} onCover={setCovered} />
       ) : null}
       {userId ? <Landing userId={userId} pathname={pathname} /> : null}
+      {/* Clear of the controls at the bottom of the song's page and of the phone's player. */}
+      {userId ? <AddedToast key={userId} top={songPage || ownLayout || covered} /> : null}
       {session.status === "signed-in" ? <BottomNav inert={covered} /> : null}
     </div>
   );

@@ -101,7 +101,7 @@ House components (built here, Strata-styled):
 | `Badge` | mono 0.6875rem pill; status tint via 55 % border / 80 % text; closed set: `live idle offline ok warn danger` |
 | `Card` | r3, surface, 1px line, no shadow |
 | `Dialog` / `Sheet` | `<dialog>`; enter 200 ms y 8→0, scale .98→1; veil black 45 %; sheet from right 300 ms, `min(92vw, 380px)` |
-| `Toast` | 240 ms y 8, scale .98; surface, r2, menu shadow, `aria-live="polite"`; 3.2 s, or 10 s with its one 44px underlined button (undo, #191), and it stays while that button is focused or under the pointer. Above the bottom edge and what is docked there; the landing message (#193) is under the top bar, clear of the song page's controls |
+| `Toast` | 240 ms y 8, scale .98; surface, r2, menu shadow, `aria-live="polite"`; 3.2 s, or 10 s with its one 44px underlined button (undo, #191), and it stays while that button is focused or under the pointer. Above the bottom edge and what is docked there; the landing message (#193), and any on the song page or over the phone's player, is under the top bar, clear of the controls there. How adding a song went is said by one toast in the app shell, so it and its undo stay when the page changes; a search inside a panel or sheet says it in place instead |
 | `Chart` | HTML/CSS bars, zero-based, written values, hidden `<table>` |
 
 Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the rest are vendored into `apps/dashboard/src/components/vendor/`. All are kept as supplied and re-tokenised to Strata colours through their CSS variables:
@@ -266,7 +266,7 @@ component ที่เราสร้างเอง (สไตล์ Strata):
 | `Badge` | pill ตัว mono 0.6875rem สีสถานะได้จากขอบ 55 % / ตัวอักษร 80 % ชุดสถานะปิดตายไว้ที่ `live idle offline ok warn danger` |
 | `Card` | r3, พื้น surface, เส้น 1px, ไม่มีเงา |
 | `Dialog` / `Sheet` | ใช้ `<dialog>` เข้าฉาก 200 ms y 8→0, scale .98→1 ม่านดำ 45 % sheet เลื่อนจากขวา 300 ms กว้าง `min(92vw, 380px)` |
-| `Toast` | 240 ms y 8, scale .98 พื้น surface, r2, เงาแบบเมนู, `aria-live="polite"` อยู่ 3.2 วินาที หรือ 10 วินาทีเมื่อมีปุ่มขีดเส้นใต้สูง 44px หนึ่งปุ่ม (เลิกทำ, #191) และไม่หายไประหว่างที่ปุ่มถูกโฟกัสหรือชี้อยู่ อยู่เหนือขอบล่างและสิ่งที่เกาะขอบล่าง ส่วนข้อความหลังเข้าสู่ระบบ (#193) อยู่ใต้แถบบน เพื่อไม่บังปุ่มควบคุมของหน้าเพลง |
+| `Toast` | 240 ms y 8, scale .98 พื้น surface, r2, เงาแบบเมนู, `aria-live="polite"` อยู่ 3.2 วินาที หรือ 10 วินาทีเมื่อมีปุ่มขีดเส้นใต้สูง 44px หนึ่งปุ่ม (เลิกทำ, #191) และไม่หายไประหว่างที่ปุ่มถูกโฟกัสหรือชี้อยู่ อยู่เหนือขอบล่างและสิ่งที่เกาะขอบล่าง ส่วนข้อความหลังเข้าสู่ระบบ (#193) และข้อความที่ขึ้นบนหน้าเพลงหรือบนหน้าเล่นเพลงของมือถือ อยู่ใต้แถบบน เพื่อไม่บังปุ่มควบคุมตรงนั้น ผลของการเพิ่มเพลงบอกด้วย toast เดียวใน app shell ข้อความและปุ่มเลิกทำจึงยังอยู่เมื่อเปลี่ยนหน้า ส่วนช่องค้นหาที่อยู่ในแผงหรือ sheet บอกผลตรงนั้นเอง |
 | `Chart` | แท่ง HTML/CSS เริ่มที่ศูนย์ เขียนค่ากำกับ มี `<table>` ซ่อนไว้ให้ screen reader |
 
 component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เป็นแพ็กเกจ npm ส่วนที่เหลือคัดลอกมาไว้ใน `apps/dashboard/src/components/vendor/` ทุกตัวคงไว้ตามที่ได้มา แต่ map สีเข้า token ของ Strata ผ่านตัวแปร CSS ของมันเอง):
