@@ -16,7 +16,7 @@ import { Idle } from "./idle";
 import { Meta } from "./meta";
 import styles from "./now-playing.module.css";
 import { Seek } from "./seek";
-import { VoiceLine } from "./voice-line";
+import { VoiceLine, voiceOf } from "./voice-line";
 
 /**
  * The mood for a track: sampled from the picture it shows (`src`) when the host allows, else derived
@@ -138,7 +138,7 @@ export function Stage({
                 onClick={() => void notify.toggle(!notify.optedIn)}
               />
             </Meta>
-            <VoiceLine voice={voice} />
+            <VoiceLine voice={voiceOf(state, voice)} />
             <Seek
               key={`progress:${track.uri}`}
               state={state}

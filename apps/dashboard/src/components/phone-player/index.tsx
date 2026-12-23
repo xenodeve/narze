@@ -16,7 +16,7 @@ import {
 } from "react";
 import { IconButton } from "@/components/icon";
 import { QuickAdd } from "@/components/now-playing/quick-add";
-import { VoiceLine } from "@/components/now-playing/voice-line";
+import { VoiceLine, voiceOf } from "@/components/now-playing/voice-line";
 import { Often } from "@/components/often";
 import { Mini } from "@/components/playing-bar";
 import { Sheet } from "@/components/sheet";
@@ -357,9 +357,9 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
                 />
               </span>
             </div>
-            {player.voice ? (
+            {voiceOf(state, player.voice) ? (
               <div className={styles.inset}>
-                <VoiceLine voice={player.voice} />
+                <VoiceLine voice={voiceOf(state, player.voice)} />
               </div>
             ) : null}
             <div className={styles.face} data-peek={pulls || undefined} inert={up}>

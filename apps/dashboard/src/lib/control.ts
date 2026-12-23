@@ -39,6 +39,7 @@ export const REASON_TH: Record<ControlReason, string> = {
 /** Thai text for a failed command's error code. */
 export const ERROR_TH: Record<string, string> = {
   timeout: "บอทไม่ตอบ ลองอีกครั้ง",
+  "not-ready": "เสียงหลุด กำลังต่อใหม่ ลองอีกครั้งในอีกสักครู่",
   "no-player": "ตอนนี้ยังไม่มีเพลงเล่นอยู่",
   "nothing-playing": "ตอนนี้ยังไม่มีเพลงเล่นอยู่",
   "not-found": "ไม่พบเพลงที่ค้นหา",
