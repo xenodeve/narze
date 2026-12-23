@@ -141,7 +141,8 @@ function answer(query: AdminQuery): unknown {
 const ROUTES: Array<[string, (page: Page) => ReturnType<Page["locator"]>]> = [
   ["/", (p) => p.getByRole("heading", { name: "เพลงของห้อง คุมได้จากทุกแท็บ", level: 1 })],
   // Early, so every page after it has the playing bar and the Queue of this server beside it (#187).
-  [`/guilds/${G}`, (p) => p.getByTestId("queue-row").first()],
+  // On a phone its player is over the page, with the Queue behind a button (#188).
+  [`/guilds/${G}`, (p) => p.getByTestId("queue-row").or(p.getByTestId("phone-player")).first()],
   ["/search", (p) => p.getByRole("tablist", { name: "ประเทศ" })],
   // The Liked page: its songs, and the playlists below them (#185).
   ["/library", (p) => p.getByRole("main").filter({ hasText: "Gurenge" }).filter({ hasText: "A11y list" })],
@@ -312,6 +313,19 @@ test("axe finds no violations on the signed-out landing page (#114 AC2)", async 
   }
 });
 
+test("axe finds no violations in a phone's player and its Queue (#188)", async ({ page }) => {
+  await signedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await open(page, `/guilds/${G}`, (p) => p.getByTestId("phone-player"));
+    expect(await axeOn(page, `phone player (${scheme})`)).toEqual([]);
+    await page.getByRole("button", { name: /^คิว/ }).click();
+    await expect(page.getByRole("dialog", { name: "คิวเพลง" }).getByTestId("queue-row").first()).toBeVisible();
+    expect(await axeOn(page, `phone Queue (${scheme})`)).toEqual([]);
+  }
+});
+
 test("no route scrolls sideways at 320, 390, 1024 or 1440 px, light or dark (#114)", async ({ page }) => {
   test.setTimeout(480_000);
   await signedIn(page);
@@ -341,14 +355,14 @@ test("no route scrolls sideways at 320, 390, 1024 or 1440 px, light or dark (#11
           );
         if (cut > 0) wide.push(`${route} @${width} ${scheme}: ${cut} menu links cut off`);
         const outside = await page
-          .getByTestId("playing-bar")
+          .locator('[data-testid="playing-bar"], [data-testid="phone-player"]')
           .locator("button, input")
           .evaluateAll(
             (controls) =>
               controls.filter((c) => c.getBoundingClientRect().left < 0 || c.getBoundingClientRect().right > innerWidth)
                 .length,
           );
-        if (outside > 0) wide.push(`${route} @${width} ${scheme}: ${outside} playing bar controls cut off`);
+        if (outside > 0) wide.push(`${route} @${width} ${scheme}: ${outside} player controls cut off`);
       }
     }
   }

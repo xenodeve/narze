@@ -435,7 +435,8 @@
  */
 @container stage (max-height: 540px) and (min-width: 500px) {
   .playing .content {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    /* Not under what the five buttons and the volume need. */
+    grid-template-columns: minmax(0, 2fr) minmax(348px, 3fr);
     grid-template-rows: auto minmax(0, 1fr);
     column-gap: 20px;
     row-gap: 4px;
@@ -464,7 +465,12 @@
   }
 
   .playing .meta fieldset {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 120px);
+    grid-template-columns: minmax(244px, 1fr) minmax(0, 160px);
     align-items: center;
+  }
+
+  /* The slider alone, so it is long enough to drag. */
+  .playing .meta fieldset label > :is(svg, :global(.num)) {
+    display: none;
   }
 }

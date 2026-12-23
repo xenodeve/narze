@@ -248,8 +248,13 @@ test("a refused command goes back and says why in the bar (#187)", async ({ page
 test("on a phone the bar sits on the menu and covers neither the page's end nor a toast (#187)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await enter(page);
-  // The Queue is under the song here, and nowhere else.
-  await expect(queue(page).getByTestId("queue-row")).toHaveCount(2);
+  // The Queue is in the song's player here (#188), and nowhere else.
+  await page.getByRole("button", { name: /^คิว/ }).click();
+  const list = page.getByRole("dialog", { name: "คิวเพลง" });
+  await expect(list.getByTestId("queue-row")).toHaveCount(2);
+  await list.getByRole("button", { name: "ปิด", exact: true }).click();
+  await page.getByRole("button", { name: "ย่อเพลงลง" }).click();
+  await expect(page).toHaveURL("/");
   await go(page, "ค้นหา");
   await expect(bar(page)).toBeVisible();
   await expect(queue(page)).toHaveCount(0);

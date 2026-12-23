@@ -48,12 +48,16 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 - **Main pages (#185):** four, always one tap or click away: Home (`/`, หน้าแรก on a phone; on a wide screen the left menu has เพลง in its place, and `/` leads on to the current server), Search (`/search`), Liked (`/library`: liked songs, then playlists), History (`/sessions`). Settings (`/settings`) holds the account and sign-out, each server's settings, and the Admin entry for Admins.
   - **Left menu** (> 900px): icon and label rows, then the servers (`BranchedMenu`), Settings at the foot, a 1px line on its right. Only the servers scroll; on a screen too short for that (≤ 520px high) the whole menu does. The เพลง row goes to the current server's player, and the server list marks that server on every page.
   - **Bottom menu** (≤ 900px): the four pages, on solid `--bg` so its small labels stay readable over artwork, fixed to the bottom edge with a 1px line on top. Settings is reached from the account pill. Anything else that docks there, and the end of every page, clears it with `--dock-h`.
-- **Playing bar (#187):** the song playing in the current server, on every page but that server's own, fixed to the bottom edge (on the bottom menu at ≤ 900px), solid `--bg` with a 1px line on top. Absent when nothing plays. Wide: cover, title and artist · pause and skip over the seek bar · volume. ≤ 900px: cover, title and artist · pause and skip, with progress as a 2px line on its top edge. A press on the song opens its page. Without Control Permission the reason takes the artist's place and there are no controls; a refused command says why there too, for 5 s. It says nothing about the Bot being offline.
-- **Queue column (#187):** Queue / Search tabs at the right of every page above 900px, sticky, scrolling on its own; the Search page has the Queue only. At ≤ 900px it is under the song on the server's page and nowhere else. The bar and the column are in the app shell, outside the page motion, so they stay as they are while pages change. Between 901 and 1120px lists use their phone layout, since the column takes their room.
+- **Playing bar (#187):** the song playing in the current server, on every page but that server's own, fixed to the bottom edge (on the bottom menu at ≤ 900px), solid `--bg` with a 1px line on top. Absent when nothing plays. Wide: cover, title and artist · pause and skip over the seek bar · volume. ≤ 900px: cover, title and artist · pause and skip, with progress as a 2px line on its top edge. A press on the song opens its page, or at ≤ 900px unfolds the phone player over the page. Without Control Permission the reason takes the artist's place and there are no controls; a refused command says why there too, for 5 s. It says nothing about the Bot being offline.
+- **Queue column (#187):** Queue / Search tabs at the right of every page above 900px, sticky, scrolling on its own; the Search page has the Queue only. At ≤ 900px it is in the phone player, behind its Queue button, and under the idle stage on the server's page. The bar and the column are in the app shell, outside the page motion, so they stay as they are while pages change. Between 901 and 1120px lists use their phone layout, since the column takes their room.
   - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
   - Every menu target is at least 44px.
 - **Bot status:** a card on Home only when something is wrong (Bot offline, or no connection after 5 s). A healthy Bot takes no space.
-- **Guild player page:** the Now Playing stage (radius 28, artwork ≥ 240px, Aurora behind), with the app shell's Queue column beside it. Playback controls never sit inside a scroll container.
+- **Guild player page:** the Now Playing stage (radius 28, Aurora behind), with the app shell's Queue column beside it. While a song plays the whole stage fits one screen: top row (Bot Avatar, status, server settings), artwork, title with the bell and the heart beside it, seek bar, then shuffle · restart · pause · skip · loop, volume, and the field that adds a song. The artwork gives way first (at most 480px, a square). Playback controls never sit inside a scroll container.
+- **Phone player (#188):** at ≤ 900px the same stage without its card, avatar and add field, filling the screen under the top bar, which stays in use for the server, Voice Command and the account. Its top row has the fold button and the Queue button.
+  - It is open on the server's own page, where folding it leads to Home, and opens over any other page from the playing bar; there Back folds it.
+  - Folding: swipe down, the fold button or Escape. Unfolding: swipe up on the bar, or press the song. A swipe takes more than 90px, or a quick flick, and follows the finger. One that starts on the seek bar or the volume belongs to that control, and changes it only if it sets off sideways.
+  - What it covers does not scroll and takes no focus. Held sideways, the artwork moves beside the controls; on a screen too short for all of it the requester goes first.
 - Grids always use `minmax(0, …)` tracks; children get `min-width: 0`. Overflow next to sticky elements is `clip`, never `hidden`.
 
 ## 5. Component map
@@ -105,6 +109,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 | Moment | Recipe |
 |---|---|
 | Route change | `page`: 260 ms, blur 6px → 0, scale .985 → 1 |
+| Phone player folds or unfolds | slides 420 ms `--ease` between the screen and the playing bar; follows the finger during a swipe |
 | Track title changes | `swap`: 280 ms, blur sharpen |
 | Artwork changes | crossfade 420 ms |
 | Track added to queue | `row`: 360 ms from −6px |
@@ -179,12 +184,16 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 - **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` บนมือถือเขียนว่า หน้าแรก ส่วนจอกว้าง เมนูซ้ายมี เพลง แทน และ `/` จะพาไปเซิร์ฟเวอร์ปัจจุบัน), ค้นหา (`/search`), ที่ถูกใจ (`/library` มีเพลงที่ถูกใจก่อน แล้วตามด้วย playlist), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) รวมบัญชีกับปุ่มออกจากระบบ, ตั้งค่าของแต่ละเซิร์ฟเวอร์ และทางเข้าแอดมินสำหรับ Admin
   - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อ ตามด้วยรายการเซิร์ฟเวอร์ (`BranchedMenu`) ตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา เลื่อนเฉพาะรายการเซิร์ฟเวอร์ ถ้าจอเตี้ยเกินไป (สูงไม่เกิน 520px) จะเลื่อนทั้งเมนู แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ปัจจุบัน และรายการเซิร์ฟเวอร์ทำเครื่องหมายที่เซิร์ฟเวอร์นั้นในทุกหน้า
   - **เมนูล่าง** (≤ 900px): สี่หน้าหลัก พื้นทึบสี `--bg` ให้อ่านชื่อเล็ก ๆ ได้แม้มีภาพเลื่อนอยู่ข้างใต้ ติดขอบล่าง มีเส้น 1px ด้านบน ไปหน้าตั้งค่าได้จาก pill บัญชี อะไรที่เกาะขอบล่างเพิ่ม และท้ายของทุกหน้า ต้องเว้นที่ให้เมนูนี้ด้วย `--dock-h`
-- **แถบเพลงที่กำลังเล่น (#187):** เพลงที่เล่นอยู่ในเซิร์ฟเวอร์ปัจจุบัน มีทุกหน้ายกเว้นหน้าของเซิร์ฟเวอร์นั้นเอง ติดขอบล่าง (ที่ ≤ 900px อยู่บนเมนูล่าง) พื้นทึบสี `--bg` มีเส้น 1px ด้านบน ถ้าไม่มีเพลงเล่นก็ไม่มีแถบ จอกว้าง: ปก ชื่อเพลงและศิลปิน · พักและข้าม อยู่เหนือแถบเลื่อนเวลา · เสียง ส่วน ≤ 900px: ปก ชื่อเพลงและศิลปิน · พักและข้าม โดยความคืบหน้าเป็นเส้น 2px ที่ขอบบน กดที่เพลงแล้วเปิดหน้าเพลง ถ้าไม่มี Control Permission จะแสดงเหตุผลแทนชื่อศิลปินและไม่มีปุ่มควบคุม คำสั่งที่ถูกปฏิเสธก็บอกเหตุผลตรงนั้น 5 วินาที แถบนี้ไม่พูดถึงเรื่องบอทออฟไลน์
-- **คอลัมน์คิว (#187):** แท็บ Queue / Search อยู่ขวาของทุกหน้าเมื่อจอกว้างกว่า 900px ติดอยู่กับที่และ scroll ในตัวเอง หน้าค้นหามีเฉพาะคิว ที่ ≤ 900px จะอยู่ใต้เพลงในหน้าของเซิร์ฟเวอร์เท่านั้น แถบเพลงและคอลัมน์คิวอยู่ในโครงแอป นอกส่วนที่มีท่าเปลี่ยนหน้า จึงอยู่เหมือนเดิมตอนเปลี่ยนหน้า ช่วง 901 ถึง 1120px รายการต่าง ๆ ใช้เลย์เอาต์แบบมือถือ เพราะคอลัมน์คิวใช้ที่ไป
+- **แถบเพลงที่กำลังเล่น (#187):** เพลงที่เล่นอยู่ในเซิร์ฟเวอร์ปัจจุบัน มีทุกหน้ายกเว้นหน้าของเซิร์ฟเวอร์นั้นเอง ติดขอบล่าง (ที่ ≤ 900px อยู่บนเมนูล่าง) พื้นทึบสี `--bg` มีเส้น 1px ด้านบน ถ้าไม่มีเพลงเล่นก็ไม่มีแถบ จอกว้าง: ปก ชื่อเพลงและศิลปิน · พักและข้าม อยู่เหนือแถบเลื่อนเวลา · เสียง ส่วน ≤ 900px: ปก ชื่อเพลงและศิลปิน · พักและข้าม โดยความคืบหน้าเป็นเส้น 2px ที่ขอบบน กดที่เพลงแล้วเปิดหน้าเพลง ส่วนที่ ≤ 900px จะกางหน้าเพลงบนมือถือขึ้นมาทับหน้าเดิม ถ้าไม่มี Control Permission จะแสดงเหตุผลแทนชื่อศิลปินและไม่มีปุ่มควบคุม คำสั่งที่ถูกปฏิเสธก็บอกเหตุผลตรงนั้น 5 วินาที แถบนี้ไม่พูดถึงเรื่องบอทออฟไลน์
+- **คอลัมน์คิว (#187):** แท็บ Queue / Search อยู่ขวาของทุกหน้าเมื่อจอกว้างกว่า 900px ติดอยู่กับที่และ scroll ในตัวเอง หน้าค้นหามีเฉพาะคิว ที่ ≤ 900px จะอยู่ในหน้าเพลงบนมือถือ เปิดด้วยปุ่มคิว และอยู่ใต้เวทีตอนไม่มีเพลงในหน้าของเซิร์ฟเวอร์ แถบเพลงและคอลัมน์คิวอยู่ในโครงแอป นอกส่วนที่มีท่าเปลี่ยนหน้า จึงอยู่เหมือนเดิมตอนเปลี่ยนหน้า ช่วง 901 ถึง 1120px รายการต่าง ๆ ใช้เลย์เอาต์แบบมือถือ เพราะคอลัมน์คิวใช้ที่ไป
   - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
   - ทุกปุ่มในเมนูสูงอย่างน้อย 44px
 - **สถานะบอท:** เป็นการ์ดบน Home ที่ขึ้นเฉพาะตอนมีปัญหา (บอทออฟไลน์ หรือต่อไม่ติดเกิน 5 วินาที) ถ้าบอทปกติดีจะไม่กินที่เลย
-- **หน้า player ของ guild:** เวที Now Playing (รัศมี 28, ปก ≥ 240px, มี Aurora อยู่ข้างหลัง) โดยมีคอลัมน์คิวของโครงแอปอยู่ข้าง ๆ ปุ่มควบคุมการเล่นห้ามอยู่ในกล่องที่ scroll ได้
+- **หน้า player ของ guild:** เวที Now Playing (รัศมี 28, มี Aurora อยู่ข้างหลัง) โดยมีคอลัมน์คิวของโครงแอปอยู่ข้าง ๆ ตอนมีเพลงเล่น ทั้งเวทีพอดีหนึ่งจอ เรียงเป็นแถวบน (Bot Avatar, สถานะ, ตั้งค่าเซิร์ฟเวอร์) ปก ชื่อเพลงที่มีกระดิ่งกับหัวใจอยู่ข้าง ๆ แถบเลื่อนเวลา แล้วเป็น สลับคิว · เริ่มใหม่ · พัก · ข้าม · วนซ้ำ ตามด้วยเสียง และช่องเพิ่มเพลง ถ้าที่ไม่พอ ปกหดก่อน (สี่เหลี่ยมจัตุรัส ไม่เกิน 480px) ปุ่มควบคุมการเล่นห้ามอยู่ในกล่องที่ scroll ได้
+- **หน้าเพลงบนมือถือ (#188):** ที่ ≤ 900px ใช้เวทีเดียวกันแต่ไม่มีกรอบการ์ด ไม่มี avatar และไม่มีช่องเพิ่มเพลง เต็มจอใต้แถบบน ซึ่งยังใช้เปลี่ยนเซิร์ฟเวอร์ สั่งด้วยเสียง และเข้าบัญชีได้ แถวบนมีปุ่มย่อกับปุ่มคิว
+  - เปิดอยู่แล้วในหน้าของเซิร์ฟเวอร์เอง ย่อจากตรงนั้นจะไปหน้าแรก ส่วนหน้าอื่นกางขึ้นมาจากแถบเพลง และกดย้อนกลับเพื่อย่อได้
+  - ย่อด้วยการปัดลง ปุ่มย่อ หรือ Escape กางด้วยการปัดแถบเพลงขึ้น หรือกดที่เพลง ต้องปัดเกิน 90px หรือสะบัดเร็ว ๆ และหน้าจอเลื่อนตามนิ้ว ถ้าเริ่มลากบนแถบเลื่อนเวลาหรือเสียง ถือว่าใช้ตัวนั้น และค่าจะเปลี่ยนเฉพาะตอนที่เริ่มลากไปทางข้าง
+  - หน้าที่ถูกทับเลื่อนไม่ได้และรับโฟกัสไม่ได้ ถือจอแนวนอน ปกจะย้ายไปอยู่ข้างปุ่มควบคุม ถ้าจอเตี้ยจนไม่พอ ชื่อคนขอเพลงหายไปก่อน
 - grid ใช้ track แบบ `minmax(0, …)` ทุกครั้ง และลูกของ grid ใส่ `min-width: 0` overflow ที่อยู่ติดกับของ sticky ใช้ `clip` ห้ามใช้ `hidden`
 
 ## 5. แผนที่ component
@@ -236,6 +245,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | จังหวะ | สูตร |
 |---|---|
 | เปลี่ยนหน้า | `page`: 260 ms, เบลอ 6px → 0, scale .985 → 1 |
+| ย่อหรือกางหน้าเพลงบนมือถือ | เลื่อน 420 ms ด้วย `--ease` ระหว่างเต็มจอกับแถบเพลง ระหว่างปัดเลื่อนตามนิ้ว |
 | ชื่อเพลงเปลี่ยน | `swap`: 280 ms, เบลอแล้วคมขึ้น |
 | ปกเปลี่ยน | crossfade 420 ms |
 | เพิ่มเพลงเข้าคิว | `row`: 360 ms จาก −6px |
