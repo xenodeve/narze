@@ -13,7 +13,7 @@ import styles from "./now-playing.module.css";
 import { Stage } from "./stage";
 
 /** The song page while its Player loads (#172): the real stage's place, so nothing moves when it lands. */
-function PlayerSkeleton() {
+export function PlayerSkeleton() {
   return (
     <div
       className={styles.page}
@@ -43,9 +43,10 @@ function QueueToggle() {
 
 /**
  * Now Playing for one Guild, as a page: the stage with controls (#100, #101). Its Queue is in the app
- * shell (#187), and so is a phone's player while a song plays (#188).
+ * shell (#187), and so is a phone's player while a song plays (#188). `alone` is false in a layout that
+ * has the Queue and adding songs beside it (#199), so the stage has neither.
  */
-export function NowPlaying({ guildId, userId }: { guildId: string; userId: string }) {
+export function NowPlaying({ guildId, userId, alone = true }: { guildId: string; userId: string; alone?: boolean }) {
   const view = usePlayer(guildId, userId);
   const [settings] = useGuildSettings(guildId);
   const outfit = settings.status === "ready" ? settings.view.settings.avatar : undefined;
@@ -66,6 +67,7 @@ export function NowPlaying({ guildId, userId }: { guildId: string; userId: strin
         state={state}
         permission={permission}
         voice={voice}
+        canAdd={alone}
         before={(mood) => (
           <span className={styles.avatar} aria-hidden="true">
             <GuildAvatar
@@ -79,7 +81,7 @@ export function NowPlaying({ guildId, userId }: { guildId: string; userId: strin
         )}
         after={
           <>
-            <QueueToggle />
+            {alone ? <QueueToggle /> : null}
             <Link className={styles.settingsLink} href={`/guilds/${guildId}/settings`}>
               ตั้งค่าเซิร์ฟเวอร์
             </Link>

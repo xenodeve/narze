@@ -16,6 +16,7 @@ import { z } from "zod";
 import { Authenticator } from "../auth/authenticator";
 import { DiscordApi, guildIconUrl } from "../discord/discord-api";
 import { GuildDirectory } from "../guilds/guild-directory";
+import { PlayerCache } from "../player/player-cache";
 import { UserStore } from "../users/user-store";
 
 const SyncBodySchema = z.object({ providerToken: z.string().min(1) });
@@ -28,6 +29,7 @@ export class MeController {
     @Inject(DiscordApi) private readonly discord: DiscordApi,
     @Inject(UserStore) private readonly store: UserStore,
     @Inject(GuildDirectory) private readonly directory: GuildDirectory,
+    @Inject(PlayerCache) private readonly players: PlayerCache,
   ) {}
 
   /**
@@ -90,5 +92,17 @@ export class MeController {
     const { discordId } = await this.auth.require(authorization);
     const mutual = await this.directory.mutual(await this.store.guildsOf(discordId), discordId);
     return this.directory.summaries(discordId, mutual);
+  }
+
+  /**
+   * Which of the user's Mutual Guilds have a current song, a paused one included (#199). Everyone's own
+   * list, an Admin's too: a Guild they are not in is never named.
+   */
+  @Get("playing")
+  async playing(@Headers("authorization") authorization: string | undefined): Promise<string[]> {
+    const { discordId } = await this.auth.require(authorization);
+    const mutual = await this.directory.mutual(await this.store.guildsOf(discordId), discordId);
+    const states = await Promise.all(mutual.map((guild) => this.players.get(guild.id)));
+    return mutual.flatMap((guild, i) => (states[i]?.current ? [guild.id] : []));
   }
 }

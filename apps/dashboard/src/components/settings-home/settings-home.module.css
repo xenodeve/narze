@@ -91,6 +91,39 @@
   outline: 2px solid var(--accent);
 }
 
+/* The song page's layout (#199): the whole row is the target. */
+.layout {
+  min-height: 72px;
+  cursor: pointer;
+}
+
+.layout input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.layout svg {
+  flex: none;
+}
+
+.layout:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.layout input:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 900px) {
+  .wideOnly {
+    display: none;
+  }
+}
+
 .error {
   margin: 0;
   color: var(--danger);

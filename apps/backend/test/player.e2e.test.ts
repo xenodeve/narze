@@ -133,6 +133,26 @@ describe("Player State through the Hot Cache (#100, ADR-0006)", () => {
     expect(body.state.current?.title).toBe("after restart");
   });
 
+  test("the user's own Guilds with a song are listed, a paused one too, and never another Guild (#199)", async () => {
+    const playing = async () => {
+      const res = await fetch(`${url}/api/me/playing`, {
+        headers: { authorization: `Bearer ${session.access_token}` },
+      });
+      expect(res.status).toBe(200);
+      return res.json();
+    };
+    // The Bot plays in G_OTHER as well; Erin is not in it.
+    await announce({ ...state("elsewhere", 1), guildId: G_OTHER });
+    await announce({ ...state("paused", 50, "boot-c"), paused: true });
+    await Bun.sleep(50);
+    expect(await playing()).toEqual([G_MINE]);
+    // 24/7 keeps the Player after its last song.
+    await announce({ ...state("over", 51, "boot-c"), current: null });
+    await Bun.sleep(50);
+    expect(await playing()).toEqual([]);
+    expect((await fetch(`${url}/api/me/playing`)).status).toBe(401);
+  });
+
   test("a Guild the user is not in is refused (View Permission)", async () => {
     expect((await getPlayer(G_OTHER)).status).toBe(403);
   });

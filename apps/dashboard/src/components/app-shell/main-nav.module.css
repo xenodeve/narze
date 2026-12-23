@@ -67,6 +67,30 @@
   }
 }
 
+/* Icons only (#199, app-shell): the words stay their names, and the top bar changes the server. */
+@media (min-width: 901px) and (max-width: 1180px) {
+  :global([data-menu="icons"]) .side {
+    padding-inline: 12px;
+  }
+
+  :global([data-menu="icons"]) .side .link {
+    justify-content: center;
+    padding: 0;
+  }
+
+  :global([data-menu="icons"]) .side .link span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  :global([data-menu="icons"]) .servers > * {
+    display: none;
+  }
+}
+
 .bottom {
   position: fixed;
   inset: auto 0 0;

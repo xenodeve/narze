@@ -2,7 +2,9 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setFakeDiscordUser } from "@narze/fake-discord";
+import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
 import { expect, type Locator, test } from "@playwright/test";
+import Redis from "ioredis";
 import { BUN } from "./bun-bin";
 import { signInThroughPopup } from "./support";
 
@@ -30,6 +32,41 @@ function stopBot(bot: ChildProcess): Promise<void> {
     bot.kill("SIGKILL");
   });
 }
+
+/** On a wide screen Home leads on to the current server, so its page says it too (#199). */
+test("a wide song page says when the Bot is offline and keeps no space for it otherwise; a phone's does not", async ({
+  page,
+}) => {
+  const G = "966000000000000901";
+  const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
+  await redis.sadd(RedisKeys.botGuilds, G);
+  let bot: ChildProcess | undefined;
+  try {
+    await setFakeDiscordUser({ id: "450000000000000002", username: "bea", globalName: "Bea" }, [
+      { id: G, name: "Status Hall", icon: null, owner: true },
+    ]);
+    await signInThroughPopup(page, "Bea");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/guilds/${G}`);
+    const status = page.getByRole("status", { name: "สถานะบอท" });
+    await expect(status).toContainText("บอทออฟไลน์");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+    await expect(status).toHaveCount(0);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    bot = startBot();
+    await expect(status).toBeEmpty({ timeout: 10_000 });
+    await page.getByTestId("page").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    // 24px under the 60px top bar, as if the card had never been there.
+    expect((await page.locator("main section").first().boundingBox())?.y).toBeCloseTo(84, 0);
+  } finally {
+    if (bot) await stopBot(bot);
+    await redis.srem(RedisKeys.botGuilds, G);
+    await redis.quit();
+  }
+});
 
 test.describe("Bot status on home", () => {
   let bot: ChildProcess | undefined;

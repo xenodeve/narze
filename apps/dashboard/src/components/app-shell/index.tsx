@@ -11,7 +11,9 @@ import BranchedMenu from "@/components/vendor/branched-menu/BranchedMenu";
 import { VoiceControl } from "@/components/voice";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { useSession } from "@/lib/session";
+import { useSongLayout } from "@/lib/song-layout";
 import { useGuilds } from "@/lib/use-guilds";
+import { useWide } from "@/lib/use-wide";
 import styles from "./app-shell.module.css";
 import { GuildSwitch } from "./guild-switch";
 import { Landing } from "./landing";
@@ -84,8 +86,10 @@ function GuildNav({ userId, currentId }: { userId: string; currentId: string | u
 
 function Sidebar({ userId, currentId, pathId }: { userId: string; currentId: string | undefined; pathId: string }) {
   const song = currentId ?? pathId;
+  // All rooms needs no Current Guild, so it has an address of its own (#199).
+  const rooms = useSongLayout() === "rooms";
   return (
-    <SideNav songHref={song ? `/guilds/${song}` : "/"}>
+    <SideNav songHref={rooms ? "/rooms" : song ? `/guilds/${song}` : "/"}>
       <nav aria-label="เซิร์ฟเวอร์ของคุณ" className={styles.nav}>
         <GuildNav userId={userId} currentId={currentId} />
       </nav>
@@ -121,6 +125,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const room = guildId || (current.status === "ready" ? (current.guild?.id ?? "") : "");
   const [covered, setCovered] = useState(false);
   const songPage = guildId !== "" && pathname === `/guilds/${guildId}`;
+  // A layout that has the Queue and the controls of its own (#199): the shell must not show them twice.
+  const layout = useSongLayout();
+  const wide = useWide();
+  const ownLayout = wide && (pathname === "/rooms" || (songPage && layout !== "sheet"));
   // Voice Commands go with the song: on its page, and in the player wherever that is open.
   const speakTo = guildId || (covered ? room : "");
   const change = (id: string) => {
@@ -149,7 +157,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SignIn />
         </main>
       ) : (
-        <div className={styles.body}>
+        <div className={styles.body} data-menu={ownLayout ? "icons" : undefined}>
           {session.status === "signed-in" ? (
             <Sidebar userId={session.userId} currentId={guild?.id} pathId={guildId} />
           ) : null}
@@ -162,7 +170,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </main>
           {/* Its place is kept while the current server is not known yet, so the page does not jump. */}
-          {userId && (room || current.status === "loading") ? (
+          {userId && !ownLayout && (room || current.status === "loading") ? (
             <QueueColumn
               guildId={room}
               userId={userId}
@@ -172,7 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       {userId && room ? (
-        <Room key={room} guildId={room} userId={userId} songPage={songPage} onCover={setCovered} />
+        <Room key={room} guildId={room} userId={userId} songPage={songPage || ownLayout} onCover={setCovered} />
       ) : null}
       {userId ? <Landing userId={userId} pathname={pathname} /> : null}
       {session.status === "signed-in" ? <BottomNav inert={covered} /> : null}
