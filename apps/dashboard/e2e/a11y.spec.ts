@@ -299,19 +299,21 @@ async function axeOn(page: Page, route: string): Promise<string[]> {
   );
 }
 
-for (const scheme of ["light", "dark"] as const) {
-  test(`axe finds no violations on any route, with content (${scheme}) (#114 AC2)`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.emulateMedia({ colorScheme: scheme });
-    await signedIn(page);
-    const found: string[] = [];
-    for (const [route, content] of allRoutes()) {
-      await open(page, route, content);
-      found.push(...(await axeOn(page, route)));
+test("axe finds no violations on any route, with content, light or dark (#114 AC2)", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signedIn(page);
+  const found: string[] = [];
+  for (const [route, content] of allRoutes()) {
+    await open(page, route, content);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      // Past the colours' change, which axe would measure halfway.
+      await page.waitForTimeout(300);
+      found.push(...(await axeOn(page, `${route} (${scheme})`)));
     }
-    expect(found).toEqual([]);
-  });
-}
+  }
+  expect(found).toEqual([]);
+});
 
 for (const art of [true, false]) {
   test(`axe finds no violations on the sign-in page, ready, waiting or failed, ${art ? "with" : "without"} its pictures (#114 AC2, #192)`, async ({
@@ -372,14 +374,14 @@ test("no route scrolls sideways at 320, 390, 1024 or 1440 px, light or dark (#11
   test.setTimeout(480_000);
   await signedIn(page);
   const wide: string[] = [];
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    for (const [route, content] of allRoutes()) {
-      // Opened narrow: on a wide screen Home leads on to the current server (#186), unmeasured.
-      await page.setViewportSize({ width: 390, height: 900 });
-      await open(page, route, content);
-      for (const width of [320, 390, 1024, 1440]) {
-        await page.setViewportSize({ width, height: 900 });
+  for (const [route, content] of allRoutes()) {
+    // Opened narrow: on a wide screen Home leads on to the current server (#186), unmeasured.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open(page, route, content);
+    for (const width of [320, 390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
         // The Queue joins a page on a wide screen (#187): measured with it there.
         if (width > 900 && route !== "/") await expect(page.locator("#queue-title")).toBeVisible();
         const over = await page.evaluate(
