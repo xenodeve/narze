@@ -24,6 +24,25 @@
   touch-action: none;
 }
 
+/*
+ * A part of the player that scrolls (#198): up and down is its own, and whose a drag in it is: startSwipe.
+ * There up and down over a slider scrolls too, and only sideways moves it.
+ */
+.sheet [data-own-scroll] {
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+}
+
+.sheet [data-own-scroll] input {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Modes with no edge of the Queue under them (#198): it is on screen already, or a button in the top row opens it. */
+.sheet:is([data-face="split"], [data-face="timeline"], [data-face="search"]) {
+  --peek: 0px;
+  --below: env(safe-area-inset-bottom);
+}
+
 .sheet:focus-visible {
   outline: none;
 }
@@ -81,6 +100,7 @@
 }
 
 .fold,
+.modeKey,
 .openQueue {
   flex: none;
   height: 44px;
@@ -100,23 +120,45 @@
   border: 0;
 }
 
-/* The Queue's edge does this job. As wide as the fold button takes, so the words between stay in the middle. */
-.openQueue {
-  visibility: hidden;
-  width: 34px;
+/* What changes the mode (#198), at the other end of the top row. */
+.modeKeys {
+  display: flex;
+  flex: none;
+  margin-right: -10px;
+}
+
+.modeKey {
+  display: grid;
+  place-items: center;
+  width: 44px;
   padding: 0;
-  overflow: hidden;
+  border: 0;
+}
+
+.modeKey[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* Where the Queue's edge does this job, it is not there. */
+.openQueue {
+  display: none;
+  padding: 0 16px;
   border: 1px solid var(--line);
   font-size: 0.875rem;
   white-space: nowrap;
 }
 
-:is(.fold, .openQueue, .plus, .add):active {
+.sheet[data-face="search"] .openQueue {
+  display: block;
+}
+
+:is(.fold, .modeKey, .openQueue, .plus, .add):active {
   transform: translateY(1px);
 }
 
 @media (hover: hover) {
-  :is(.fold, .openQueue, .plus):hover {
+  :is(.fold, .modeKey:not([aria-pressed="true"]), .openQueue, .plus):hover {
     background: var(--fill);
   }
 }
@@ -167,6 +209,8 @@
   background: inherit;
 }
 
+/* Search first (#198) has none of it to show. Weak, so the place it has when held sideways (below) still wins. */
+:where(.sheet[data-face="search"]) .queue .edge,
 .queue[data-up="true"] .edge {
   height: 44px;
   padding: 0;
@@ -333,6 +377,12 @@
   flex: none;
 }
 
+/* In the place of the keys (#198). */
+.foot .lock {
+  min-height: 44px;
+  margin: 0;
+}
+
 .message {
   flex: none;
   margin: 0;
@@ -384,6 +434,24 @@
   cursor: pointer;
 }
 
+/* Search first has the same Queue with no edge of its own: out of sight until its button, or a swipe up, brings it. */
+.sheet[data-face="search"] .queue:not([data-up="true"]) {
+  visibility: hidden;
+  transition:
+    transform var(--t-glide) var(--ease),
+    visibility 0s linear var(--t-glide);
+}
+
+.root[data-drag] .sheet[data-face="search"] .queue {
+  visibility: visible;
+  transition: none;
+}
+
+.sheet[data-face="search"] .edge > .plus,
+.sheet[data-face="search"] .pull > span {
+  display: none;
+}
+
 /*
  * A phone held sideways (the same screens as the stage's own layout for it): the song needs all the
  * height, so no edge shows. The Queue button at the top opens it, and up here its edge is beside the song.
@@ -395,9 +463,7 @@
   }
 
   .openQueue {
-    visibility: visible;
-    width: auto;
-    padding: 0 16px;
+    display: block;
   }
 
   .queue {
@@ -437,7 +503,7 @@
     padding-top: 4px;
   }
 
-  .strip {
+  .queueBody .strip {
     height: 60px;
     padding-left: calc(60px + max(0px, env(safe-area-inset-left) - 8px));
   }
@@ -488,4 +554,70 @@
 .dialog .slider input {
   min-width: 0;
   height: 44px;
+}
+
+/* The modes to choose from (#198). */
+.choices {
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r2);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice[aria-current="true"] {
+  background: var(--fill);
+}
+
+.choice:active {
+  transform: translateY(1px);
+}
+
+.choice:focus-visible {
+  outline-offset: -2px;
+}
+
+.choice svg {
+  flex: none;
+}
+
+.choice .words > * {
+  display: block;
+  line-height: 1.6;
+}
+
+.choice b {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.choice small {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+@media (hover: hover) {
+  .choice:hover {
+    background: var(--fill);
+  }
+}
+
+.failed {
+  margin: 0 0 8px;
+  color: var(--danger);
+  font-size: 0.875rem;
 }

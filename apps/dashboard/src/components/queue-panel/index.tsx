@@ -10,6 +10,7 @@ import { LikeButton, libraryTrack } from "@/components/like-button";
 import { formatTime } from "@/components/now-playing/progress";
 import { ADDED } from "@/components/now-playing/quick-add";
 import { explain, playInGuild, sendCommand } from "@/lib/control";
+import { keysOf } from "@/lib/queue-keys";
 import { useSession } from "@/lib/session";
 import { useTokenHex } from "@/lib/tokens";
 import { type Permission, usePlayer } from "@/lib/use-player";
@@ -35,16 +36,6 @@ const removeAt = (queue: Track[], index: number) => queue.filter((_, i) => i !==
 
 /** An acknowledged edit whose state update never arrives (lost event) stops showing the guess. */
 const GUESS_TIMEOUT_MS = 5_000;
-
-/** Stable keys: v5 used positions, so every edit re-keyed every row. A repeated track gets #2, #3… */
-function keysOf(queue: Track[]): string[] {
-  const seen = new Map<string, number>();
-  return queue.map((t) => {
-    const n = (seen.get(t.uri) ?? 0) + 1;
-    seen.set(t.uri, n);
-    return `${t.uri}#${n}`;
-  });
-}
 
 interface QueuePanelProps {
   guildId: string;

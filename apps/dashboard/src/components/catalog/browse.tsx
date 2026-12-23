@@ -1,12 +1,10 @@
 "use client";
 
-import type { GuildSummary, SearchTrack } from "@narze/shared";
+import type { SearchTrack } from "@narze/shared";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ChartPanel } from "@/components/charts";
 import { LoadError } from "@/components/load-error";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
 import { Toast, type ToastMessage, toastOf } from "@/components/toast";
-import { TopPlayedPanel } from "@/components/top-played";
 import { type AlbumPage, type ArtistPage, type ChannelPage, catalogPage } from "@/lib/catalog";
 import { type PlayHow, playInGuild, undoPlayNow } from "@/lib/control";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
@@ -14,6 +12,7 @@ import { useSession } from "@/lib/session";
 import { retryGuilds } from "@/lib/use-guilds";
 import styles from "./browse.module.css";
 import { CardLink, CatalogSearch, SongRow } from "./index";
+import { Suggestions } from "./suggestions";
 import { Thinking } from "./thinking";
 
 /** What a toast says about a song going into a server: on its way, done, and what failed. */
@@ -112,16 +111,6 @@ function GuildSearch({ play }: { play: (target: PlayTarget) => void }) {
   const current = useCurrentGuild(session.status === "signed-in" ? session.userId : "");
   const guild = current.status === "ready" ? current.guild : null;
   return <CatalogSearch onPlay={play} guildId={guild?.id} idle={<Suggestions guild={guild} play={play} />} />;
-}
-
-/** What Search offers before anything is typed (#185). */
-function Suggestions({ guild, play }: { guild: GuildSummary | null; play: (target: PlayTarget) => void }) {
-  return (
-    <div className={styles.suggestions}>
-      <TopPlayedPanel guild={guild} onPlay={play} />
-      <ChartPanel onPlay={play} />
-    </div>
-  );
 }
 
 /** Loads one catalog page; the states every browse page shares. */

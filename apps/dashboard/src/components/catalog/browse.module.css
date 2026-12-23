@@ -10,6 +10,12 @@
   gap: 24px;
 }
 
+/* A full target for a thumb: these are most of what a phone's search-first player shows (#198). */
+.suggestions button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .hero {
   display: grid;
   gap: 6px;

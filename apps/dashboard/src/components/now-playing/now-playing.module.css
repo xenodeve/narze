@@ -79,10 +79,6 @@
   min-width: 0;
 }
 
-.stage[data-phone] .status {
-  text-align: center;
-}
-
 /* Where the artwork may be: its box is a square of the smaller side. */
 .frame {
   container: frame / size;

@@ -81,7 +81,7 @@ function useAnswer<T>(
 /** When what is in it leaves with the focus, as a song does once it plays, the Queue's heading gets it. */
 function HandOver({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  useFocusHandover(root, "#queue-title");
+  useFocusHandover(root, () => document.querySelector<HTMLElement>("#queue-title"));
   return <div ref={root}>{children}</div>;
 }
 

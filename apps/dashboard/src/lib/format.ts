@@ -16,6 +16,7 @@ const time = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digi
 /** AC4 (#111): Thai dates, Buddhist year. */
 export const thaiDate = (ms: number) => day.format(ms);
 export const thaiDateTime = (ms: number) => dayTime.format(ms);
+/** The time of day: "16:32". */
 export const thaiTime = (ms: number) => time.format(ms);
 
 /** How long ago, in short: "เมื่อกี้", "5 นาทีก่อน", "2 ชม.ก่อน", "3 วันก่อน". */

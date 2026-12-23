@@ -4,15 +4,14 @@ import { PlusSignIcon, VolumeHighIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerState, Track } from "@narze/shared";
 import { useState } from "react";
-import { LockIcon, LoopButton, PauseButton, ShuffleButton, SkipButton, Volume } from "@/components/controls/parts";
-import { Cover } from "@/components/cover";
-import { Progress } from "@/components/now-playing/progress";
+import { LoopButton, ShuffleButton, Volume } from "@/components/controls/parts";
 import { QueuePanel } from "@/components/queue-panel";
-import { REASON_TH } from "@/lib/control";
 import { usePlayback } from "@/lib/use-playback";
 import type { PlayerView } from "@/lib/use-player";
 import { BottomSheet } from "./bottom-sheet";
 import styles from "./phone-player.module.css";
+import { Reason } from "./reason";
+import { SongStrip } from "./song-strip";
 
 /**
  * What is in the phone's Queue sheet (#189): the song in one line, the Queue, which alone scrolls, and
@@ -34,33 +33,14 @@ export function QueueBody({
   onAdd: () => void;
 }) {
   const { permission } = player;
-  const { paused, message, run, togglePause } = usePlayback(guildId, state);
+  const playback = usePlayback(guildId, state);
+  const { message, run } = playback;
   const [volume, setVolume] = useState(false);
   return (
     <div className={styles.queueBody} inert={!up}>
-      <div className={styles.strip}>
-        <span className={styles.cover} aria-hidden="true">
-          <Cover className={styles.picture} size={48} artwork={track.artworkUrl} uri={track.uri} />
-        </span>
-        <div className={styles.words}>
-          <p className={styles.song}>{track.title}</p>
-          <p className={styles.author}>{track.author || "ไม่ทราบชื่อศิลปิน"}</p>
-        </div>
-        {permission.canControl ? (
-          <>
-            <PauseButton paused={paused} onClick={togglePause} />
-            <SkipButton className={styles.key} onClick={() => void run({ action: "skip" })} />
-          </>
-        ) : null}
-        <Progress key={track.uri} className={styles.hair} state={state} />
-      </div>
+      <SongStrip state={state} track={track} permission={permission} playback={playback} />
       <div className={styles.list} data-queue-list>
-        {permission.canControl ? null : (
-          <p role="status" className={styles.lock}>
-            <LockIcon />
-            {REASON_TH[permission.reason] ?? permission.reason}
-          </p>
-        )}
+        {permission.canControl ? null : <Reason permission={permission} />}
         <QueuePanel
           guildId={guildId}
           queue={state.queue}

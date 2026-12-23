@@ -1,0 +1,77 @@
+/*
+ * 320x568 leaves it 508px: 52 for the top row, 64 for the song, 65 for the field and 327 for what it finds. The
+ * permission reason takes 41 of those.
+ */
+.face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* The results are always last. */
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  height: 100%;
+  padding-bottom: var(--keyboard, 0px);
+}
+
+.face > [data-face-head] {
+  padding: 8px max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
+}
+
+.face > [role="status"] {
+  margin: 8px var(--gutter);
+}
+
+.results {
+  grid-row: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+  overflow: hidden auto;
+}
+
+.results > :last-child {
+  padding-top: 12px;
+}
+
+/* What became of the last press, in view however far down the list it was. */
+.results > p {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  padding-block: 8px;
+  background: var(--bg);
+}
+
+/* While typing on a phone the results have the room; what is under the field then is the keyboard. */
+.face[data-typing] {
+  --below: 0px;
+}
+
+.face[data-typing] > [data-face-head] {
+  display: none;
+}
+
+/* Held sideways the search has all the height, and the song is beside it. */
+@media (min-width: 500px) and (max-height: 600px) {
+  .face {
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+    column-gap: 20px;
+  }
+
+  .face > * {
+    grid-column: 2;
+  }
+
+  .face > :not(.results) {
+    padding-left: 0;
+  }
+
+  .face > [role="status"] {
+    margin-left: 0;
+  }
+
+  .face > .results {
+    grid-area: 1 / 1 / 6 / 2;
+    padding-right: 0;
+  }
+}

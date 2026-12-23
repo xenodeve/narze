@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { QueuePanel } from "@/components/queue-panel";
 import type { PlayerView } from "@/lib/use-player";
 import pill from "@/styles/pill-tabs.module.css";
@@ -15,10 +15,13 @@ export function SidePanel({
   guildId,
   player,
   queueOnly,
+  idle,
 }: {
   guildId: string;
   player: Extract<PlayerView, { status: "ready" }>;
   queueOnly: boolean;
+  /** What its search offers until something is typed. */
+  idle?: ComponentProps<typeof QuickAdd>["idle"];
 }) {
   const [tab, setTab] = useState<"queue" | "search">("queue");
   // Search mounts the first time it is opened, then stays: switching back keeps the query (#174).
@@ -75,7 +78,7 @@ export function SidePanel({
         className={styles.pane}
         hidden={shown !== "search"}
       >
-        {searchOpened ? <QuickAdd guildId={guildId} /> : null}
+        {searchOpened ? <QuickAdd guildId={guildId} idle={idle} /> : null}
       </div>
     </div>
   );

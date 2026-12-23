@@ -1,7 +1,5 @@
 "use client";
 
-import { RefreshIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerAction, PlayerState } from "@narze/shared";
 import { useRef, useState } from "react";
 import { type ControlAck, REASON_TH } from "@/lib/control";
@@ -10,7 +8,7 @@ import { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import { usePresence } from "@/lib/use-presence";
 import styles from "./controls.module.css";
-import { LockIcon, LoopButton, PauseButton, ShuffleButton, SkipButton, Volume } from "./parts";
+import { LockIcon, LoopButton, PauseButton, RestartButton, ShuffleButton, SkipButton, Volume } from "./parts";
 import { VoicePicker } from "./voice-picker";
 
 interface ControlsProps {
@@ -43,17 +41,7 @@ export function Controls({ guildId, state, permission, canAdd }: ControlsProps) 
           <legend className="sr-only">ควบคุมการเล่น</legend>
           <div className={styles.row}>
             <ShuffleButton state={state} run={run} disabled={disabled} />
-            {/* ↺, not |◀: it restarts this track; there is no previous one (spec #107). */}
-            <button
-              type="button"
-              className={styles.icon}
-              onClick={() => void run({ action: "previous" })}
-              disabled={disabled}
-              aria-label="เริ่มเพลงนี้ใหม่"
-              title="เริ่มเพลงนี้ใหม่"
-            >
-              <HugeiconsIcon icon={RefreshIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
+            <RestartButton onClick={() => void run({ action: "previous" })} disabled={disabled} />
             <PauseButton paused={paused} onClick={togglePause} disabled={disabled} />
             <SkipButton onClick={() => void run({ action: "skip" })} disabled={disabled} />
             <LoopButton state={state} run={run} disabled={disabled} />

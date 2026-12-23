@@ -34,6 +34,31 @@
   display: grid;
 }
 
+/*
+ * The field at the bottom (#198). The box it scrolls in is a flex column: this fills it, however little
+ * there is to show. Not a grid, whose sticky items stay in their own row.
+ */
+.search[data-field-last] {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.search[data-field-last] > .field {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  order: 1;
+  margin-top: auto;
+  padding: 8px 0 calc(8px + var(--below, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.search[data-field-last] .orb {
+  top: 22px;
+}
+
 /* The pill tabs, on a 44px touch target. */
 .sources > button {
   min-height: 44px;

@@ -1,0 +1,227 @@
+/*
+ * 320x568 leaves it 508px: 52 for the top row, 77 for the keys, and 379 for the line, of which "now" is 334
+ * and the next song shows under it. A refused command takes up to 65 of the line's.
+ */
+.timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: 100%;
+}
+
+.timeline > [data-face-head],
+.scroll {
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+}
+
+.timeline > [data-face-head] {
+  padding-top: 8px;
+}
+
+.timeline > [role="alert"] {
+  grid-row: 3;
+}
+
+.keys {
+  grid-row: 4;
+  justify-content: space-between;
+}
+
+.scroll {
+  position: relative;
+  grid-area: 2 / 1;
+  overflow: hidden auto;
+  /* timeline-face.tsx keeps "now" in its place itself. */
+  overflow-anchor: none;
+}
+
+.line {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+}
+
+/* The line itself, behind the middle of the pictures. */
+.row:not(.end)::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 73px;
+  width: 2px;
+  background: var(--line);
+}
+
+.time {
+  flex: none;
+  width: 44px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.picture {
+  position: relative;
+  flex: none;
+  border-radius: var(--r1);
+  background: var(--bg);
+}
+
+.words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.6;
+}
+
+.title,
+.by {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.by {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.past .title {
+  color: var(--ink-2);
+}
+
+.past .picture {
+  filter: saturate(0.35);
+}
+
+.now {
+  display: flex;
+  gap: 10px;
+  padding-block: 12px;
+}
+
+.now:focus-visible {
+  outline-offset: -2px;
+}
+
+.now > .time {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.playing {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  max-width: 460px;
+}
+
+.playing .volume {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.playing .volume input {
+  min-width: 0;
+  height: 44px;
+}
+
+.end .by {
+  white-space: normal;
+}
+
+.acts {
+  display: flex;
+  flex: none;
+  margin-right: -6px;
+}
+
+.act {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.act + .act {
+  margin-left: -8px;
+}
+
+.act[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.act:active {
+  transform: translateY(1px);
+}
+
+@media (hover: hover) {
+  .act:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+}
+
+/* Over the end of the line, which goes on under it. */
+.back {
+  z-index: 1;
+  grid-area: 2 / 1;
+  align-self: end;
+  justify-self: center;
+  height: 44px;
+  margin-bottom: 12px;
+  padding: 0 18px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+/* Held sideways the line has all the height, and the keys are beside it. */
+@media (min-width: 500px) and (max-height: 600px) {
+  .timeline {
+    grid-template-columns: minmax(0, 1fr) minmax(244px, 0.7fr);
+    column-gap: 20px;
+  }
+
+  .scroll,
+  .back {
+    grid-area: 1 / 1 / 5 / 2;
+  }
+
+  .scroll {
+    padding-right: 0;
+  }
+
+  .timeline > [data-face-head],
+  .timeline > [role="alert"],
+  .timeline > .keys {
+    grid-column: 2;
+    padding-left: 0;
+  }
+}

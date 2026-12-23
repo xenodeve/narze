@@ -1,25 +1,27 @@
 "use client";
 
-import { RepeatIcon, RepeatOne01Icon, ShuffleIcon } from "@hugeicons/core-free-icons";
+import { RefreshIcon, RepeatIcon, RepeatOne01Icon, ShuffleIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerAction, PlayerState } from "@narze/shared";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ControlAck } from "@/lib/control";
 import { axisOf } from "@/lib/swipe";
 import styles from "./controls.module.css";
 
 /** v5 sent volume after the slider rested this long (spec, dashboard volume). */
-const VOLUME_DEBOUNCE_MS = 300;
+export const VOLUME_DEBOUNCE_MS = 300;
 
 interface ButtonProps {
   onClick: () => void;
   disabled?: boolean;
   className?: string;
+  /** Beside the icon: the button's name in words, on the phone's remote (#198). */
+  children?: ReactNode;
 }
 
 const join = (own: string | undefined, extra: string | undefined) => (extra ? `${own} ${extra}` : own);
 
-export function PauseButton({ paused, onClick, disabled, className }: ButtonProps & { paused: boolean }) {
+export function PauseButton({ paused, onClick, disabled, className, children }: ButtonProps & { paused: boolean }) {
   return (
     <button
       type="button"
@@ -39,11 +41,12 @@ export function PauseButton({ paused, onClick, disabled, className }: ButtonProp
           <path d="M4.5 3h2.5v10H4.5zM9 3h2.5v10H9z" fill="currentColor" />
         </svg>
       )}
+      {children}
     </button>
   );
 }
 
-export function SkipButton({ onClick, disabled, className }: ButtonProps) {
+export function SkipButton({ onClick, disabled, className, children }: ButtonProps) {
   return (
     <button
       type="button"
@@ -56,6 +59,23 @@ export function SkipButton({ onClick, disabled, className }: ButtonProps) {
       <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
         <path d="M12 3v10M3 3.5 10 8l-7 4.5z" fill="currentColor" />
       </svg>
+      {children}
+    </button>
+  );
+}
+
+/** ↺, not |◀: it restarts this track; there is no previous one (spec #107). */
+export function RestartButton({ onClick, disabled, className }: ButtonProps) {
+  return (
+    <button
+      type="button"
+      className={join(styles.icon, className)}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label="เริ่มเพลงนี้ใหม่"
+      title="เริ่มเพลงนี้ใหม่"
+    >
+      <HugeiconsIcon icon={RefreshIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
 }
