@@ -150,13 +150,14 @@ test.beforeAll(async () => {
     if (command.guildId !== G) return;
     received.push(command);
     const c = command.command;
+    const place = model.current === null ? undefined : model.queue.length + 1;
     if (!refusal && c.action === "play") {
       const title = c.query.replace(uriOf(""), "");
       await (model.current === null ? publish(title) : publish(model.current, [...model.queue, title]));
     }
     await redis.publish(
       Channels.botCommandResults,
-      JSON.stringify(refusal ? { id: command.id, ok: false, error: refusal } : { id: command.id, ok: true }),
+      JSON.stringify({ id: command.id, ...(refusal ? { ok: false, error: refusal } : { ok: true, place }) }),
     );
   });
 });
@@ -257,7 +258,7 @@ test("an empty Queue invites with the songs of the people here and the recent on
   await expect(page.getByTestId("queue-row")).toContainText("Gurenge");
   await expect(heading(page)).toHaveText("ถัดไป 1 เพลง");
   await expect(heading(page)).toBeFocused();
-  await expect(column(page).locator("[aria-live=polite]").filter({ hasText: "เพิ่ม Gurenge แล้ว" })).toHaveCount(1);
+  await expect(page.getByText("เพิ่มแล้ว อยู่ลำดับที่ 1")).toBeVisible();
   await expect(page.getByTestId("song-pick")).toHaveCount(0);
 });
 
@@ -396,13 +397,14 @@ test("a refused song says why and can be pressed again (#195)", async ({ page })
   // An owner is asked where the Bot should go; they would rather not say.
   await expect(page.getByRole("dialog", { name: "เลือกห้องเสียง" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(column(page).getByRole("alert")).toHaveText("เข้าห้องเสียงก่อน บอทจะเข้าห้องเดียวกับคุณ");
+  const why = page.getByText("เพิ่มไม่ได้: เข้าห้องเสียงก่อน บอทจะเข้าห้องเดียวกับคุณ");
+  await expect(why).toBeVisible();
   await expect(lemon).toBeFocused();
   await expect(recent(page)).toHaveText([/^Lemon.*เล่น 1 วันก่อน$/]);
   refusal = null;
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("now-title")).toHaveText("Lemon");
-  await expect(column(page).getByRole("alert")).toHaveCount(0);
+  await expect(why).toHaveCount(0);
 });
 
 test("without Control Permission the songs can be seen, with what to do first and nothing to press (#195)", async ({

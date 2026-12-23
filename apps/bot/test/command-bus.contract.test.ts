@@ -136,13 +136,24 @@ describe("commands relayed from the Backend reach the engine (#101)", () => {
     expect(undo).toBeString();
     const until = Date.now() + 2000;
     while (music.status(GUILD)?.current?.title !== "Idol" && Date.now() < until) await Bun.sleep(10);
-    expect(await send({ action: "undoPlayNow", id: undo ?? "" })).toEqual({ id: expect.any(String), ok: true });
+    expect(await send({ action: "undo", id: undo ?? "" })).toEqual({ id: expect.any(String), ok: true });
     expect(music.status(GUILD)?.current?.title).toBe("Lemon");
-    expect(await send({ action: "undoPlayNow", id: undo ?? "" })).toMatchObject({ ok: false, error: "undo-gone" });
+    expect(await send({ action: "undo", id: undo ?? "" })).toMatchObject({ ok: false, error: "undo-gone" });
+  });
+
+  test("a song that goes into the Queue says where it is and what takes it out again (#207)", async () => {
+    const add = (query: string, next = false): PlayerAction => ({ action: "play", query, next, voiceChannelId: "70" });
+    expect(await send(add("lemon"))).toEqual({ id: expect.any(String), ok: true });
+    const { undo, place } = await send(add("idol"));
+    expect(place).toBe(1);
+    expect(await send(add("lemon"))).toMatchObject({ ok: true, place: 2 });
+    expect(await send(add("lemon", true))).toMatchObject({ ok: true, place: 1 });
+    expect(await send({ action: "undo", id: undo ?? "" })).toEqual({ id: expect.any(String), ok: true });
+    expect(music.status(GUILD)?.queue.map((t) => t.title)).toEqual(["Lemon", "Lemon"]);
   });
 
   test("an action with no player answers no-player", async () => {
     expect(await send({ action: "skip" })).toMatchObject({ ok: false, error: "no-player" });
-    expect(await send({ action: "undoPlayNow", id: "x" })).toMatchObject({ ok: false, error: "no-player" });
+    expect(await send({ action: "undo", id: "x" })).toMatchObject({ ok: false, error: "no-player" });
   });
 });

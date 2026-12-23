@@ -73,6 +73,7 @@ const command = (socket: Socket, body: unknown, token = tokens.get(socket)) =>
     reason?: string;
     error?: string;
     undo?: string;
+    place?: number;
   }>;
 
 beforeAll(async () => {
@@ -157,7 +158,7 @@ describe("Control Permission on the server (#101)", () => {
     const now = { action: "play", query: "x", next: false, now: true, voiceChannelId: null };
     const outsider = await signedIn(memberSession);
     const before = relayed.length;
-    for (const body of [now, { action: "undoPlayNow", id: "u1" }]) {
+    for (const body of [now, { action: "undo", id: "u1" }]) {
       expect(await command(outsider, body)).toMatchObject({ ok: false, reason: "not-in-voice" });
     }
     expect(relayed.length).toBe(before);
@@ -165,12 +166,12 @@ describe("Control Permission on the server (#101)", () => {
 
     const socket = await signedIn(ownerSession);
     try {
-      answer = { ok: true, undo: "u1" };
-      expect(await command(socket, now)).toEqual({ ok: true, undo: "u1" });
+      answer = { ok: true, undo: "u1", place: 8 };
+      expect(await command(socket, now)).toEqual({ ok: true, undo: "u1", place: 8 });
       expect(relayed.at(-1)?.command).toMatchObject({ action: "play", now: true });
       answer = { ok: false, error: "undo-changed" };
-      expect(await command(socket, { action: "undoPlayNow", id: "u1" })).toEqual({ ok: false, error: "undo-changed" });
-      expect(relayed.at(-1)?.command).toEqual({ action: "undoPlayNow", id: "u1" });
+      expect(await command(socket, { action: "undo", id: "u1" })).toEqual({ ok: false, error: "undo-changed" });
+      expect(relayed.at(-1)?.command).toEqual({ action: "undo", id: "u1" });
     } finally {
       answer = { ok: true };
       socket.close();

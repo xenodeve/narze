@@ -41,7 +41,13 @@ export async function startCommandBus({ subscriber, redis, music, textChannelFor
         skipplay: command.now,
       });
       if (result.kind === "error") return fail(result.reason);
-      return result.kind === "started" && result.undo ? { ok: true, undo: result.undo } : ok;
+      const place =
+        result.kind === "queued"
+          ? result.position
+          : result.kind === "playlist" && !result.started
+            ? result.firstPosition
+            : undefined;
+      return { ok: true, undo: result.undo, place };
     }
     if (!status) return fail("no-player");
     switch (command.action) {
@@ -72,8 +78,8 @@ export async function startCommandBus({ subscriber, redis, music, textChannelFor
         return (await music.clear(guildId)) ? ok : fail("no-player");
       case "playNow":
         return edited(await music.playNow(guildId, command.index, command.uri));
-      case "undoPlayNow":
-        return edited(await music.undoPlayNow(guildId, command.id));
+      case "undo":
+        return edited(await music.undo(guildId, command.id));
     }
   }
 

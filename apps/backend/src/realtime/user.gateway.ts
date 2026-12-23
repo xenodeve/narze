@@ -363,6 +363,8 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       actor: { id: identity.discordId, name: identity.name, avatarUrl: identity.avatarUrl },
       command,
     });
-    return result.ok ? { ok: true, undo: result.undo } : { ok: false, error: result.error ?? "failed" };
+    return result.ok
+      ? { ok: true, undo: result.undo, place: result.place }
+      : { ok: false, error: result.error ?? "failed" };
   }
 }
