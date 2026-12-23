@@ -113,7 +113,7 @@ test("liking a track puts it in Liked; unliking takes it out (#107, AC4)", async
   // A liked song plays from here, in the Current Guild, with nothing to choose (#186).
   const before = received.length;
   await page.getByRole("button", { name: "เล่น Idol" }).click();
-  await expect(page.getByText("เพิ่ม Idol ใน Library Club แล้ว")).toBeVisible();
+  await expect(page.getByText("กำลังเล่น Idol")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(received.slice(before)).toEqual([expect.objectContaining({ guildId: G_LIB })]);
   await page.getByRole("button", { name: "ถูกใจ Idol" }).click();

@@ -53,10 +53,10 @@ const within = <T>(ms: number, promise: Promise<T>): Promise<T> =>
   Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
 
 export type PlayResult =
-  /** `undo`: it cut a song, which `undoPlayNow` brings back with this id (#191). */
+  /** `undo`: the id that undoes it, after a play that cut a song (#191) or went into the queue (#207). */
   | { kind: "started"; track: Track; undo?: string }
-  | { kind: "queued"; track: Track; position: number }
-  | { kind: "playlist"; playlist: AddedPlaylist; started: boolean; firstPosition: number }
+  | { kind: "queued"; track: Track; position: number; undo: string }
+  | { kind: "playlist"; playlist: AddedPlaylist; started: boolean; firstPosition: number; undo?: string }
   | { kind: "error"; reason: "empty" | "unsupported" | "coming-soon" | "not-found" | "failed" };
 
 export interface MusicOptions {
@@ -96,6 +96,8 @@ const FLAGS = "narze.flags";
 const REVISION = "narze.revision";
 const TEXT_CHANNEL = "narze.textChannelId";
 const ADDED_AT = "addedAt";
+/** Track userData: the play that added it, which `undo` takes back (#207). */
+const ADDED_BY = "addedBy";
 /** Track userData: the playlist a track was added from (spec #66). */
 const PLAYLIST = "playlist";
 /** Track userData: the resolved picture (spec #62/#63), null when none checked out. */
@@ -136,8 +138,9 @@ const isSilent = (player: Player) => player.get<boolean | undefined>(SILENT) ===
 const flagsOf = (player: Player): AnnounceFlags => player.get<AnnounceFlags | undefined>(FLAGS) ?? NO_FLAGS;
 /** lavalink-client's `position` keeps counting from its last update while the Player is paused. */
 const positionOf = (player: Player) => (player.paused ? player.lastPosition : player.position);
-const addedAtOf = (track: LavalinkTrack): number | undefined =>
-  (track.userData as Record<string, unknown> | undefined)?.[ADDED_AT] as number | undefined;
+const dataOf = (track: LavalinkTrack, key: string): unknown =>
+  (track.userData as Record<string, unknown> | undefined)?.[key];
+const addedAtOf = (track: LavalinkTrack) => dataOf(track, ADDED_AT) as number | undefined;
 
 /**
  * The Bot's music engine over lavalink-client: commands call it, and every change it makes is
@@ -155,7 +158,7 @@ async function spotifyOembedTitle(url: string): Promise<string | null> {
 
 /** The outcome of a queue edit that names its track (#102). */
 export type QueueEdit = "ok" | "invalid-index" | "stale";
-/** The outcome of undoing a play now (#191): used, replaced or never there, or the queue moved on. */
+/** The outcome of an undo (#191, #207): used, replaced or never there, or the queue moved on. */
 export type UndoResult = "ok" | "undo-gone" | "undo-changed";
 
 export function createMusic({
@@ -379,15 +382,17 @@ export function createMusic({
     const listName = (result as { playlist?: { name?: string } | null }).playlist?.name;
     const name = listName === undefined ? undefined : playlistDisplayName(listName);
     const playlist = listed ? { name: name ?? resolved.query, url: resolved.query } : null;
+    const undo = crypto.randomUUID();
     tracks.forEach((track, i) => {
       track.userData = {
         ...track.userData,
         [ADDED_AT]: now(),
+        [ADDED_BY]: undo,
         // Spec #66: every playlist track knows where it came from, 1-based.
         ...(playlist ? { [PLAYLIST]: { ...playlist, index: i + 1, total: tracks.length } } : {}),
       };
     });
-    return { tracks, playlist } as const;
+    return { tracks, playlist, undo } as const;
   }
 
   function playerFor(request: { guildId: string; voiceChannelId: string; textChannelId: string | null }): Player {
@@ -583,6 +588,7 @@ export function createMusic({
     request: PlayRequest,
     tracks: LavalinkTrack[],
     from: { name: string; url: string },
+    undo: string,
   ): Promise<PlayResult> {
     const playlist: AddedPlaylist = {
       ...from,
@@ -614,7 +620,7 @@ export function createMusic({
         return { kind: "playlist", playlist, started: true, firstPosition: 1 };
       }
       await commit(player);
-      return { kind: "playlist", playlist, started: false, firstPosition: index + 1 };
+      return { kind: "playlist", playlist, started: false, firstPosition: index + 1, undo };
     }
     const placed = at !== undefined || request.skipplay;
     player.set(FLAGS, { ...NO_FLAGS, firstFromCommand: !placed, dontShow: Boolean(placed) });
@@ -645,7 +651,7 @@ export function createMusic({
     // track it actually adds (a console typo must not silence someone's Discord session).
     if (request.silent) player.set(SILENT, true);
     if (!player.connected) await player.connect();
-    if (found.playlist) return addPlaylist(player, request, found.tracks, found.playlist);
+    if (found.playlist) return addPlaylist(player, request, found.tracks, found.playlist, found.undo);
     // Where in the upcoming queue: /playnext and play-next at the head, /playat at its 0-based index
     // (clamped to the end, as v5 did), otherwise the end.
     const at = request.next ? 0 : request.position;
@@ -673,7 +679,8 @@ export function createMusic({
       await player.queue.add(first, index);
       await commit(player);
       artLater(player, first);
-      return { kind: "queued", track: shown, position: (index ?? player.queue.tracks.length - 1) + 1 };
+      const position = (index ?? player.queue.tracks.length - 1) + 1;
+      return { kind: "queued", track: shown, position, undo: found.undo };
     }
     // From idle, /play announces in its own reply; /playnext, /playat and /skipplay never post a notice (spec #24).
     const placed = at !== undefined || request.skipplay;
@@ -816,16 +823,23 @@ export function createMusic({
     },
 
     /**
-     * Undoes a play now (#191): the song it cut goes on where it was, the song that cut it is dropped.
-     * Once per play now, and only while that song still plays over the queue it left, or could not be
-     * loaded and the next one plays.
+     * Undoes one play. What it added to the queue goes, wherever it is by then, unless it plays already (#207).
+     * After a play now (#191) the song it cut goes on where it was and the song that cut it is dropped: once,
+     * and only while that song still plays over the queue it left, or could not be loaded and the next one plays.
      */
-    undoPlayNow(guildId: string, id: string): Promise<UndoResult> {
+    undo(guildId: string, id: string): Promise<UndoResult> {
       return serial(guildId, async () => {
         const player = existing(guildId);
-        const cut = player?.get<Cut | undefined>(CUT);
-        if (!player || cut?.id !== id) return "undo-gone";
+        if (!player) return "undo-gone";
         const tracks = player.queue.tracks as LavalinkTrack[];
+        const cut = player.get<Cut | undefined>(CUT);
+        if (cut?.id !== id) {
+          const others = tracks.filter((t) => dataOf(t, ADDED_BY) !== id);
+          if (others.length === tracks.length) return "undo-gone";
+          await player.queue.splice(0, tracks.length, others);
+          await commit(player);
+          return "ok";
+        }
         const holds = (list: LavalinkTrack[]) => tracks.length === list.length && tracks.every((t, i) => t === list[i]);
         const [next, ...after] = cut.left;
         // A looping queue also put the failed song at its end.

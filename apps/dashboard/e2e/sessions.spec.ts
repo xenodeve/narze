@@ -166,7 +166,7 @@ test("a session shows up live, and its detail replays a track into a server (#10
     command: { action: "play", query: "https://www.youtube.com/watch?v=idol" },
   });
   // Asked once: the next song from History goes to the same server by itself (#186).
-  await expect(page.getByText("เพิ่ม Idol ใน Session Club แล้ว")).toBeVisible();
+  await expect(page.getByText("กำลังเล่น Idol")).toBeVisible();
   const before = received.length;
   await page.getByRole("button", { name: "เล่น Idol" }).click();
   await expect.poll(() => received.length).toBe(before + 1);

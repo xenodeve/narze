@@ -10,10 +10,12 @@ import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { AddedToast } from "@/components/app-shell/added-toast";
 import { IconButton } from "@/components/icon";
 import { QuickAdd } from "@/components/now-playing/quick-add";
 import { VoiceLine } from "@/components/now-playing/voice-line";
@@ -442,9 +444,16 @@ export function AddSheet({ guildId, open, onClose }: { guildId: string; open: bo
     },
     [],
   );
+  const place = useId();
   return (
     <Sheet open={open} title="เพิ่มเพลง" tall onClose={onClose}>
-      <QuickAdd guildId={guildId} top idle={(play) => <Often guildId={guildId} limit={6} onPlay={play} />} />
+      <QuickAdd
+        guildId={guildId}
+        place={place}
+        top
+        idle={(play) => <Often guildId={guildId} limit={6} onPlay={play} />}
+      />
+      <AddedToast guildId={guildId} place={place} />
     </Sheet>
   );
 }

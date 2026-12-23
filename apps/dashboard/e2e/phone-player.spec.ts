@@ -83,7 +83,7 @@ test.beforeAll(async () => {
     received.push(command);
     void redis.publish(
       Channels.botCommandResults,
-      JSON.stringify({ id: command.id, ...(refusing ? { ok: false, error: "failed" } : { ok: true }) }),
+      JSON.stringify({ id: command.id, ...(refusing ? { ok: false, error: "failed" } : { ok: true, place: 1 }) }),
     );
   });
 });
@@ -1097,7 +1097,7 @@ test("search first keeps its field at the bottom, plays what it finds, and opens
   await player(page).getByRole("tab", { name: "YouTube Music" }).click();
   await player(page).getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
   await expect.poll(() => received.map((c) => c.command.action)).toEqual(["play"]);
-  await expect(page.getByText(/^เพิ่ม Lemon.* แล้ว/)).toBeInViewport();
+  await expect(page.getByText("เพิ่มแล้ว อยู่ลำดับที่ 1")).toBeInViewport();
   await expect(field).toBeInViewport({ ratio: 1 });
 
   const opener = player(page).getByRole("button", { name: /^คิว/ });
