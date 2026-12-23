@@ -159,6 +159,15 @@ test("the song and all its controls fit one screen, upright, sideways and on a d
       page.getByRole("button", { name: "แจ้งเตือนฉัน" }),
     ]) {
       await expect(control, `${at} ${control}`).toBeInViewport({ ratio: 1 });
+      // Not under the Queue's edge (#189).
+      const { x, y } = await middle(control);
+      expect(
+        await page.evaluate(
+          ([px, py]) => Boolean(document.elementFromPoint(px, py)?.closest('[data-testid="phone-queue"]')),
+          [x, y] as const,
+        ),
+        `${at} ${control}`,
+      ).toBe(false);
     }
     expect(await page.evaluate(() => window.scrollY), at).toBe(0);
   }
@@ -294,17 +303,173 @@ test("Back folds it over the page it was opened on, Forward unfolds it, and Esca
   await expectOpen(page);
 });
 
-test("the Queue opens over the player, and Escape closes one at a time (#188)", async ({ page }) => {
-  await page.getByRole("button", { name: /^คิว/ }).click();
-  const queue = page.getByRole("dialog", { name: "คิวเพลง" });
-  await expect(queue.getByTestId("queue-row")).toHaveCount(2);
-  // A question inside it closes alone.
-  await queue.getByRole("button", { name: "ล้างคิว" }).click();
-  await page.getByRole("dialog", { name: "ล้างคิวทั้งหมด?" }).getByRole("button", { name: "ยกเลิก" }).click();
-  await expect(queue).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(queue).toHaveCount(0);
+const queue = (page: Page) => page.getByTestId("phone-queue");
+const pullUp = (page: Page) => page.getByRole("button", { name: /^เปิดคิว/ });
+const pushDown = (page: Page) => page.getByRole("button", { name: "ย่อคิวลง" });
+
+/** Up: it covers the player, which cannot be reached. Down: only its edge is there. */
+async function expectQueue(page: Page, up: boolean): Promise<void> {
+  await expect(queue(page)).toHaveAttribute("data-up", String(up));
+  await expect(queue(page).getByTestId("queue")).toHaveCount(up ? 1 : 0);
   await expectOpen(page);
+}
+
+test("the Queue opens and closes by button and by swipe, and Escape closes one thing at a time (#189)", async ({
+  page,
+}) => {
+  await expect(pullUp(page)).toContainText("ถัดไป Idol");
+  await expect(pullUp(page)).toContainText("2 ในคิว");
+  await pullUp(page).focus();
+  await page.keyboard.press("Enter");
+  await expectQueue(page, true);
+  await expect(queue(page).getByTestId("queue-row")).toHaveCount(2);
+  await expect(pushDown(page)).toBeFocused();
+  // Nothing under it takes focus.
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest("main, nav, [inert]")))).toBe(false);
+  }
+  await pushDown(page).click();
+  await expectQueue(page, false);
+  await expect(pullUp(page)).toBeFocused();
+
+  // Up from its edge, and from the song above it.
+  for (const from of [pullUp(page), page.getByTestId("now-title")]) {
+    await drag(page, from, 0, -250);
+    await expectQueue(page, true);
+    await page.waitForTimeout(500);
+    // Not far, and slowly: it stays.
+    const { x, y } = await middle(pushDown(page));
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 60, { steps: 5 });
+    expect(await queue(page).evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(100);
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expectQueue(page, true);
+    await drag(page, pushDown(page), 0, 250);
+    await expectQueue(page, false);
+  }
+
+  // A swipe that begins on a button in it does not press it; it closes the Queue, not the player.
+  await pullUp(page).click();
+  await page.waitForTimeout(500);
+  await drag(page, queue(page).getByTestId("toggle-pause"), 0, 250);
+  await expectQueue(page, false);
+  expect(received).toEqual([]);
+
+  // A question inside it closes alone, then the Queue, then the player.
+  await pullUp(page).click();
+  await queue(page).getByRole("button", { name: "ล้างคิว" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "ล้างคิวทั้งหมด?" })).toBeHidden();
+  await expectQueue(page, true);
+  await page.keyboard.press("Escape");
+  await expectQueue(page, false);
+  await page.keyboard.press("Escape");
+  await expectFolded(page);
+  expect(received).toEqual([]);
+});
+
+test("a long Queue scrolls between the song and its keys, which stay and work (#189)", async ({ page }) => {
+  await publish("Lemon", ["Idol", ...Array.from({ length: 30 }, (_, i) => `Song ${i}`), "Last one"]);
+  await expect(pullUp(page)).toContainText("32 ในคิว");
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [667, 375],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const at = `${width}x${height}`;
+    // Held sideways its button is at the top.
+    await page
+      .getByRole("button", { name: /^(เปิด)?คิว/ })
+      .filter({ visible: true })
+      .click();
+    await expectQueue(page, true);
+    await queue(page).getByText("Last one").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await expect(queue(page).getByText("Last one"), at).toBeInViewport({ ratio: 1 });
+    for (const control of [
+      queue(page).getByRole("button", { name: /^วนซ้ำ/ }),
+      queue(page).getByRole("button", { name: "สลับคิว" }),
+      queue(page).getByRole("button", { name: "ปรับความดัง" }),
+      queue(page).getByRole("button", { name: "เพิ่มเพลง" }),
+      queue(page).getByTestId("toggle-pause"),
+      pushDown(page),
+    ]) {
+      await expect(control, `${at} ${control}`).toBeInViewport({ ratio: 1 });
+      // On top, not under something, and big enough for a finger.
+      const { x, y } = await middle(control);
+      expect(
+        await control.evaluate((el, [px, py]) => el.contains(document.elementFromPoint(px, py)), [x, y] as const),
+        `${at} ${control}`,
+      ).toBe(true);
+      const box = await control.boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0), `${at} ${control}`).toBeGreaterThanOrEqual(44);
+    }
+    await pushDown(page).click();
+    await expectQueue(page, false);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await pullUp(page).click();
+  await queue(page).getByRole("button", { name: /^วนซ้ำ/ }).click();
+  await queue(page).getByRole("button", { name: "สลับคิว" }).click();
+  await expect.poll(() => received.map((c) => c.command.action)).toEqual(["loop", "shuffle"]);
+  await queue(page).getByRole("button", { name: "ปรับความดัง" }).click();
+  const volume = page.getByRole("dialog", { name: "ความดัง" });
+  await volume.getByRole("slider", { name: "ความดัง" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => received.at(-1)?.command).toEqual({ action: "volume", volume: 41 });
+  await volume.getByRole("button", { name: "ปิด" }).click();
+  await expect(volume).toHaveCount(0);
+  await expect(queue(page).getByRole("button", { name: "ปรับความดัง" })).toBeFocused();
+  await queue(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
+  await expect(add.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(add).toHaveCount(0);
+  await expectQueue(page, true);
+});
+
+test("a drag in the list never moves a sheet, not even in a list too short to scroll (#189)", async ({ page }) => {
+  await pullUp(page).click();
+  await page.waitForTimeout(500);
+  const first = queue(page).getByTestId("queue-row").first();
+  for (const dy of [250, -250]) await drag(page, first.locator("[class*=trackTitle]"), 0, dy);
+  await page.waitForTimeout(600);
+  await expectQueue(page, true);
+  expect(received).toEqual([]);
+
+  // By its handle the row moves, and nothing else does.
+  await drag(page, first.getByRole("button", { name: /^ย้าย Idol/ }), 0, 90);
+  await expect
+    .poll(() => received.map((c) => c.command))
+    .toEqual([{ action: "move", from: 0, to: 2, uri: track("Idol").uri }]);
+  await page.waitForTimeout(600);
+  await expectQueue(page, true);
+});
+
+test("without Control Permission the Queue opens to look at, with the reason and no keys (#189)", async ({
+  browser,
+}) => {
+  const nan = { id: "499800000000000002", username: "nan", globalName: "Nan" };
+  await setFakeDiscordUser(nan, [{ id: GUILD, name: "Pocket Room", icon: null, owner: false }]);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await signInThroughPopup(page, "Nan");
+  await page.goto(`/guilds/${GUILD}`);
+  await expect(page.getByTestId("phone-player").getByTestId("control-reason")).toBeVisible();
+  await expect(page.getByRole("button", { name: "เพิ่มเพลง" })).toHaveCount(0);
+  await pullUp(page).click();
+  await expect(queue(page).getByTestId("queue-row")).toHaveCount(2);
+  await expect(queue(page).getByRole("status")).toContainText("เข้าห้องเสียงก่อน");
+  for (const name of ["ล้างคิว", "สลับคิว", "ปรับความดัง", "เพิ่มเพลง"]) {
+    await expect(queue(page).getByRole("button", { name })).toHaveCount(0);
+  }
+  await context.close();
 });
 
 test("the bell and Voice Command work in it, also over another page (#188)", async ({ page }) => {
@@ -373,9 +538,10 @@ test("the player leaves with the song, and the next one does not open it by itse
 test.describe("with real touches", () => {
   test.use({ hasTouch: true, isMobile: true });
 
-  test("a finger folds and unfolds it; the browser takes neither for a scroll (#188)", async ({ page }) => {
+  /** Swipes up or down with a real touch, which the browser may take for a scroll. */
+  async function finger(page: Page) {
     const client = await page.context().newCDPSession(page);
-    const swipe = async (from: Locator, dy: number) => {
+    return async (from: Locator, dy: number) => {
       const { x, y } = await middle(from);
       await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
       for (let i = 1; i <= 10; i++) {
@@ -386,6 +552,10 @@ test.describe("with real touches", () => {
       }
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
+  }
+
+  test("a finger folds and unfolds it; the browser takes neither for a scroll (#188)", async ({ page }) => {
+    const swipe = await finger(page);
     await onSearch(page);
     await swipe(unfold(page), -300);
     await expectOpen(page);
@@ -395,5 +565,35 @@ test.describe("with real touches", () => {
     await swipe(page.getByTestId("now-title"), 250);
     await expectFolded(page);
     expect(received).toEqual([]);
+  });
+
+  test("a finger opens the Queue, scrolls it, reorders in it and closes it (#189)", async ({ page }) => {
+    await publish("Lemon", ["Idol", ...Array.from({ length: 30 }, (_, i) => `Song ${i}`)]);
+    await expect(pullUp(page)).toContainText("31 ในคิว");
+    const swipe = await finger(page);
+    await swipe(pullUp(page), -300);
+    await expectQueue(page, true);
+    await page.waitForTimeout(500);
+
+    const list = queue(page).locator("[data-queue-list]");
+    const scrolled = () => list.evaluate((el) => el.scrollTop);
+    // Down at the very top: the list has nothing above, and still does not hand it to the sheet.
+    await swipe(queue(page).getByText("Song 1", { exact: true }), 250);
+    await page.waitForTimeout(600);
+    await expectQueue(page, true);
+    await swipe(queue(page).getByRole("button", { name: /^ย้าย Idol/ }), 90);
+    await expect
+      .poll(() => received.map((c) => c.command))
+      .toEqual([{ action: "move", from: 0, to: 2, uri: track("Idol").uri }]);
+    expect(await scrolled()).toBe(0);
+    await expectQueue(page, true);
+
+    await swipe(queue(page).getByText("Song 5", { exact: true }), -250);
+    await expect.poll(scrolled).toBeGreaterThan(50);
+    await expectQueue(page, true);
+
+    await swipe(pushDown(page), 300);
+    await expectQueue(page, false);
+    expect(received).toHaveLength(1);
   });
 });

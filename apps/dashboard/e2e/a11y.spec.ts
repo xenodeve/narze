@@ -320,8 +320,10 @@ test("axe finds no violations in a phone's player and its Queue (#188)", async (
     await page.emulateMedia({ colorScheme: scheme });
     await open(page, `/guilds/${G}`, (p) => p.getByTestId("phone-player"));
     expect(await axeOn(page, `phone player (${scheme})`)).toEqual([]);
-    await page.getByRole("button", { name: /^คิว/ }).click();
-    await expect(page.getByRole("dialog", { name: "คิวเพลง" }).getByTestId("queue-row").first()).toBeVisible();
+    await page.getByRole("button", { name: /^เปิดคิว/ }).click();
+    await expect(page.getByTestId("phone-queue").getByTestId("queue-row").first()).toBeInViewport({ ratio: 1 });
+    // Past the slide, which axe would measure halfway.
+    await page.waitForTimeout(600);
     expect(await axeOn(page, `phone Queue (${scheme})`)).toEqual([]);
   }
 });

@@ -236,6 +236,51 @@ test("without Control Permission the song and the Queue stay, with the reason an
   await expect(queue(page).getByRole("button", { name: "ล้างคิว" })).toHaveCount(0);
 });
 
+test("the song page hides and shows the Queue, and keeps the choice; other pages always have it (#189)", async ({
+  page,
+}) => {
+  await enter(page);
+  const hide = page.getByRole("button", { name: "ซ่อนคิว" });
+  const show = page.getByRole("button", { name: "แสดงคิว" });
+  await queue(page).getByRole("tab", { name: "ค้นหา" }).click();
+  const box = queue(page).getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
+  await box.fill("lemon");
+  const width = async () => (await page.getByRole("main").boundingBox())?.width ?? 0;
+  const beside = await width();
+  await hide.focus();
+  await page.keyboard.press("Enter");
+  await expect(queue(page)).toBeHidden();
+  await expect(show).toBeFocused();
+  // The song takes the room.
+  expect(await width()).toBeGreaterThan(beside + 300);
+  // What was typed is still there.
+  await page.keyboard.press("Enter");
+  await expect(box).toHaveValue("lemon");
+  await hide.click();
+
+  await page.reload();
+  await expect(page.getByTestId("now-title")).toHaveText("Lemon");
+  await expect(show).toBeVisible();
+  await expect(queue(page)).toBeHidden();
+  await go(page, "ค้นหา");
+  await expect(queue(page).getByTestId("queue-row")).toHaveCount(2);
+  await go(page, "เพลง");
+  await expect(show).toBeVisible();
+  await expect(queue(page)).toBeHidden();
+  // Always there, on the narrowest desktop and without a song too.
+  await page.setViewportSize({ width: 901, height: 700 });
+  await expect(show).toBeInViewport({ ratio: 1 });
+  await show.click();
+  await expect(queue(page)).toBeVisible();
+  await expect(hide).toBeInViewport({ ratio: 1 });
+  await publish(G_PLAY, null);
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(hide).toBeInViewport({ ratio: 1 });
+  await page.reload();
+  await expect(queue(page)).toBeVisible();
+  await expect(hide).toBeVisible();
+});
+
 test("a refused command goes back and says why in the bar (#187)", async ({ page }) => {
   await enter(page);
   await go(page, "ที่ถูกใจ");
@@ -249,10 +294,9 @@ test("on a phone the bar sits on the menu and covers neither the page's end nor 
   await page.setViewportSize({ width: 390, height: 844 });
   await enter(page);
   // The Queue is in the song's player here (#188), and nowhere else.
-  await page.getByRole("button", { name: /^คิว/ }).click();
-  const list = page.getByRole("dialog", { name: "คิวเพลง" });
-  await expect(list.getByTestId("queue-row")).toHaveCount(2);
-  await list.getByRole("button", { name: "ปิด", exact: true }).click();
+  await page.getByRole("button", { name: /^เปิดคิว/ }).click();
+  await expect(page.getByTestId("phone-queue").getByTestId("queue-row")).toHaveCount(2);
+  await page.getByRole("button", { name: "ย่อคิวลง" }).click();
   await page.getByRole("button", { name: "ย่อเพลงลง" }).click();
   await expect(page).toHaveURL("/");
   await go(page, "ค้นหา");

@@ -34,7 +34,9 @@ const track = (title: string): Track => ({
 });
 
 /** The test plays the Bot: a real queue, every edit applied in order and published with a new revision. */
-const model = { current: track("Lemon"), queue: [] as Track[], revision: 2000 };
+const model = { current: track("Lemon") as Track | null, paused: false, queue: [] as Track[], revision: 2000 };
+/** Every action the page asked for, in order. */
+const heard: string[] = [];
 
 async function publish(): Promise<void> {
   const state: PlayerState = {
@@ -42,7 +44,7 @@ async function publish(): Promise<void> {
     current: model.current,
     positionMs: 0,
     syncedAt: Date.now(),
-    paused: false,
+    paused: model.paused,
     volume: 15,
     loop: "off",
     twentyFourSeven: false,
@@ -76,6 +78,9 @@ function apply(cmd: PlayerCommand): boolean {
     model.queue = next;
   } else if (c.action === "remove") model.queue = model.queue.filter((_, i) => i !== c.index);
   else if (c.action === "clear") model.queue = [];
+  else if (c.action === "pause" || c.action === "resume") model.paused = c.action === "pause";
+  else if (c.action === "skip") model.current = model.queue.shift() ?? null;
+  else if (c.action === "playNow") model.current = model.queue.splice(c.index, 1)[0] ?? null;
   else return false;
   return true;
 }
@@ -94,6 +99,7 @@ test.beforeAll(async () => {
   let chain = Promise.resolve();
   bot.on("message", (_c, raw) => {
     const cmd = PlayerCommandSchema.parse(JSON.parse(raw));
+    heard.push(cmd.command.action);
     chain = chain.then(async () => {
       const ok = apply(cmd);
       if (ok) await publish();
@@ -206,4 +212,88 @@ test("dragging a row by its handle moves it, and a cancelled drag moves nothing"
   await page.mouse.up();
   await expect(rows(page)).toHaveText(["R3", "P1", "Q2"]);
   expect(model.revision).toBe(before);
+});
+
+test("the Queue works from the keyboard alone, focus is never lost, and clearing asks first (#189)", async ({
+  page,
+}) => {
+  model.current = track("K0");
+  model.queue = ["K1", "K2", "K3"].map(track);
+  await publish();
+  await setFakeDiscordUser(owner, [{ id: GUILD, name: "Queue Club", icon: null, owner: true }]);
+  await signInThroughPopup(page, "Quinn");
+  await page.goto(`/guilds/${GUILD}`);
+  await expect(rows(page)).toHaveText(["K1", "K2", "K3"]);
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
+  const press = async (name: string | RegExp) => {
+    await button(name).focus();
+    await page.keyboard.press("Enter");
+  };
+
+  await press("พัก");
+  await expect(button("เล่นต่อ")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button("พัก")).toBeFocused();
+  await press("ข้าม");
+  await expect(page.getByTestId("now-title")).toHaveText("K1");
+  await expect(button("ข้าม")).toBeFocused();
+
+  // Added with Enter in the field, then with the button, which the empty field turns off.
+  const field = page.getByLabel("ชื่อเพลงหรือลิงก์");
+  await field.focus();
+  await page.keyboard.type("K4");
+  await page.keyboard.press("Enter");
+  await expect(rows(page)).toHaveText(["K2", "K3", "K4"]);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await page.keyboard.type("K5");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(button("เพิ่มคิว")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(rows(page)).toHaveText(["K2", "K3", "K4", "K5"]);
+  await expect(field).toBeFocused();
+
+  await button(/^ย้าย K5/).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(rows(page)).toHaveText(["K2", "K3", "K5", "K4"]);
+  await expect(button(/^ย้าย K5/)).toBeFocused();
+  // Moved on by Tab, the focus is not pulled back to the handle by the next change.
+  await page.keyboard.press("Tab");
+  await publish();
+  await page.waitForTimeout(300);
+  await expect(button(/^ย้าย K5/)).not.toBeFocused();
+
+  // The row that takes the place of the one that left, on the same button; the last one's is above it.
+  await press("ลบ K3 ออกจากคิว");
+  await expect(rows(page)).toHaveText(["K2", "K5", "K4"]);
+  await expect(button("ลบ K5 ออกจากคิว")).toBeFocused();
+  await press("ลบ K4 ออกจากคิว");
+  await expect(rows(page)).toHaveText(["K2", "K5"]);
+  await expect(button("ลบ K5 ออกจากคิว")).toBeFocused();
+  await press("เล่น K2 ตอนนี้");
+  await expect(rows(page)).toHaveText(["K5"]);
+  await expect(button("เล่น K5 ตอนนี้")).toBeFocused();
+
+  heard.length = 0;
+  await press("ล้างคิว");
+  const confirm = page.getByRole("dialog", { name: "ล้างคิวทั้งหมด?" });
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toBeHidden();
+  await expect(button("ล้างคิว")).toBeFocused();
+  await expect(rows(page)).toHaveText(["K5"]);
+  expect(heard).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "ล้างคิว" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("คิวว่าง")).toBeVisible();
+  await expect(page.locator("#queue-title")).toBeFocused();
+  await expect.poll(() => heard).toEqual(["clear"]);
+
+  // The last song goes, and the controls with it.
+  await press("ข้าม");
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
 });
