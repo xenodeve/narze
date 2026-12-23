@@ -7,7 +7,17 @@ import {
   localSupabase,
   signInWithFakeDiscord,
 } from "@narze/fake-discord/supabase-local";
-import { DEFAULT_REDIS_URL, type GuildSongPage, GuildSongPageSchema, GuildSongSchema, RedisKeys } from "@narze/shared";
+import {
+  DEFAULT_REDIS_URL,
+  type GuildSongPage,
+  GuildSongPageSchema,
+  GuildSongSchema,
+  type PlayerSummary,
+  RedisKeys,
+  type VoiceChannelList,
+  type VoiceMostPlayed,
+  VoiceMostPlayedSchema,
+} from "@narze/shared";
 import type { INestApplication } from "@nestjs/common";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
@@ -23,6 +33,9 @@ const cat = { id: "361000000000000103", username: "cat195", globalName: "Cat" };
 const dan = { id: "361000000000000104", name: "Dan", avatarUrl: null };
 const asAnn = { id: ann.id, name: "Ann", avatarUrl: null };
 const asBen = { id: ben.id, name: "Ben of G", avatarUrl: "https://cdn.discordapp.com/avatars/ben195.png" };
+const LOUNGE = "361000000000000201";
+const STAGE = "361000000000000202";
+const HIDDEN = "361000000000000203";
 
 const supabase = localSupabase();
 const admin = createClient(supabase.url, supabase.secretKey, { auth: { persistSession: false } });
@@ -111,6 +124,7 @@ async function signIn(user: typeof ann, guildId: string): Promise<FakeSession> {
 const forget = async () => {
   await admin.from("listening_sessions").delete().in("guild_id", [G, OTHER_G]);
   await admin.from("song_sharing").delete().in("discord_id", [ann.id, ben.id, cat.id]);
+  await redis.del(RedisKeys.voiceStates(G), RedisKeys.voiceChannels(G), RedisKeys.playerSummary(G));
 };
 
 beforeAll(async () => {
@@ -192,7 +206,7 @@ describe("a Guild's songs, for its members (#195)", () => {
   });
 
   test("someone who is not a member is refused, like a visitor", async () => {
-    for (const path of ["songs"]) {
+    for (const path of ["songs", "voice-most-played"]) {
       expect((await call(catSession, `/api/guilds/${G}/${path}`)).status).toBe(403);
       expect((await call(null, `/api/guilds/${G}/${path}`)).status).toBe(401);
     }
@@ -282,6 +296,100 @@ describe("the sharing setting is each user's own (#195)", () => {
   });
 });
 
+describe("what the people in the voice channel play most here (#196)", () => {
+  const most = async (session: FakeSession): Promise<VoiceMostPlayed[]> => {
+    const res = await call(session, `/api/guilds/${G}/voice-most-played`);
+    expect(res.status).toBe(200);
+    return VoiceMostPlayedSchema.strict()
+      .array()
+      .parse(await res.json());
+  };
+  const channels = (list: VoiceChannelList) => redis.set(RedisKeys.voiceChannels(G), JSON.stringify(list));
+  const botIn = (voiceChannelId: string | null) =>
+    redis.set(
+      RedisKeys.playerSummary(G),
+      JSON.stringify({ playing: true, queueLength: 0, voiceChannelId } satisfies PlayerSummary),
+    );
+  const found = (list: VoiceMostPlayed[]) => list.map((m) => [m.person.id, m.title, m.playCount]);
+
+  test("each person once, with the song they played most in this Guild; of equals, the latest", async () => {
+    await channels([{ id: LOUNGE, name: "Lounge", members: [asBen, asAnn, dan] }]);
+    await redis.hset(RedisKeys.voiceStates(G), ann.id, LOUNGE);
+    await played(G, [
+      { title: "Idol", at: start + 1, uri: "https://x.test/old-upload" },
+      { title: "Yoru", at: start + 2 },
+      { title: "Idol", at: start + 3, uri: "https://x.test/new-upload" },
+      { title: "Lemon", at: start + 4, by: asBen },
+      { title: "Gunjou", at: start + 5, by: asBen },
+    ]);
+    // Dan has played nothing here yet, so there is no song to show for him.
+    const list = await most(annSession);
+    expect(found(list)).toEqual([
+      [ben.id, "Gunjou", 1],
+      [ann.id, "Idol", 2],
+    ]);
+    expect(list[1]?.uri).toBe("https://x.test/new-upload");
+  });
+
+  test("only songs members may see are counted, and only this Guild's", async () => {
+    await channels([{ id: LOUNGE, name: "Lounge", members: [asAnn] }]);
+    await redis.hset(RedisKeys.voiceStates(G), ann.id, LOUNGE);
+    await played(G, [
+      { title: "seen", at: start + 1 },
+      { title: "hidden", at: start + 2, visible: false },
+      { title: "hidden", at: start + 3, visible: false },
+      { title: "unknown", at: start + 4, visible: null },
+      { title: "unknown", at: start + 5, visible: null },
+      { title: "too-old", at: start - 2 },
+      { title: "too-old", at: start - 1 },
+    ]);
+    await played(OTHER_G, [
+      { title: "elsewhere", at: start + 6 },
+      { title: "elsewhere", at: start + 7 },
+    ]);
+    expect(found(await most(annSession))).toEqual([[ann.id, "seen", 1]]);
+  });
+
+  test("my own channel comes before the Bot's; without one, the Bot's; with neither, nothing", async () => {
+    await channels([
+      { id: LOUNGE, name: "Lounge", members: [asAnn] },
+      { id: STAGE, name: "Stage", members: [asBen] },
+    ]);
+    await played(G, [
+      { title: "Idol", at: start + 1 },
+      { title: "Lemon", at: start + 2, by: asBen },
+    ]);
+    expect(await most(annSession)).toEqual([]);
+    await botIn(STAGE);
+    expect(found(await most(annSession))).toEqual([[ben.id, "Lemon", 1]]);
+    await redis.hset(RedisKeys.voiceStates(G), ann.id, LOUNGE);
+    expect(found(await most(annSession))).toEqual([[ann.id, "Idol", 1]]);
+  });
+
+  test("a hidden channel answers nothing, for the people in it and for everyone else", async () => {
+    // As the Bot publishes it: every voice state, but only the channels members can see.
+    await channels([{ id: LOUNGE, name: "Lounge", members: [] }]);
+    await played(G, [{ title: "Lemon", at: start + 1, by: asBen }]);
+    await redis.hset(RedisKeys.voiceStates(G), ben.id, HIDDEN);
+    await botIn(HIDDEN);
+    expect(await most(annSession)).toEqual([]);
+    expect(await most(benSession)).toEqual([]);
+  });
+
+  test("someone who turned sharing off is not in the answer at all", async () => {
+    await channels([{ id: LOUNGE, name: "Lounge", members: [asAnn, asBen] }]);
+    await redis.hset(RedisKeys.voiceStates(G), ann.id, LOUNGE);
+    await played(G, [
+      { title: "Idol", at: start + 1 },
+      { title: "Lemon", at: start + 2, by: asBen },
+    ]);
+    await share(benSession, { shared: false });
+    const body = await (await call(annSession, `/api/guilds/${G}/voice-most-played`)).text();
+    for (const trace of [ben.id, asBen.name, "ben195", "Lemon"]) expect(body).not.toContain(trace);
+    expect(found(JSON.parse(body))).toEqual([[ann.id, "Idol", 1]]);
+  });
+});
+
 test("neither a visitor nor a signed-in user reads any of it from the database", async () => {
   const client = (headers: Record<string, string> = {}) =>
     createClient(supabase.url, supabase.publishableKey, { auth: { persistSession: false }, global: { headers } });
@@ -292,5 +400,6 @@ test("neither a visitor nor a signed-in user reads any of it from the database",
     expect((await db.from("song_sharing").select("shared")).error).toMatchObject(refused);
     expect((await db.from("song_sharing").insert({ discord_id: ben.id, shared: true })).error).toMatchObject(refused);
     expect((await db.rpc("guild_songs_page", { p_guild: G, p_limit: 1 })).error).toMatchObject(refused);
+    expect((await db.rpc("guild_most_played", { p_guild: G, p_users: [ann.id] })).error).toMatchObject(refused);
   }
 });

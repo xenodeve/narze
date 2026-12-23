@@ -1,4 +1,4 @@
-import type { GuildSongPage } from "@narze/shared";
+import type { GuildSongPage, VoiceMostPlayed } from "@narze/shared";
 import {
   BadRequestException,
   Controller,
@@ -18,7 +18,7 @@ import { HistoryStore, songCursor } from "./history-store";
 /** Rows asked for: 1 to 50. */
 const rowsOf = (limit: string | undefined): number => Math.min(50, Math.max(1, Number.parseInt(limit ?? "", 10) || 20));
 
-/** Listening Sessions and top-played (#108, spec #42, #84, #88), and a Guild's songs (#195, #197). */
+/** Listening Sessions and top-played (#108, spec #42, #84, #88), and a Guild's songs (#195, #196, #197). */
 @Controller("api")
 export class HistoryController {
   constructor(
@@ -74,6 +74,26 @@ export class HistoryController {
     // Refused, not read as the first page: a list that loads more would start over.
     if (before !== undefined && !cursor) throw new BadRequestException("invalid cursor");
     return this.history.guildSongs(guildId, rowsOf(limit), cursor);
+  }
+
+  /**
+   * What the people in the voice channel play most in this Guild (#196): in the caller's own channel,
+   * else in the Bot's. A channel hidden from members is not in the published list, so it answers
+   * nothing, and neither are Bots.
+   */
+  @Get("guilds/:guildId/voice-most-played")
+  async voiceMostPlayed(
+    @Headers("authorization") authorization: string | undefined,
+    @Param("guildId") guildId: string,
+  ): Promise<VoiceMostPlayed[]> {
+    const { discordId } = await this.member(authorization, guildId);
+    const [voices, player, channels] = await Promise.all([
+      this.directory.userVoices(guildId, [discordId]),
+      this.directory.playerSummary(guildId),
+      this.directory.voiceChannelList(guildId),
+    ]);
+    const channelId = voices.get(discordId) ?? player?.voiceChannelId;
+    return this.history.mostPlayedBy(guildId, channels.find((c) => c.id === channelId)?.members ?? []);
   }
 
   /** View Permission: the caller must be in this Mutual Guild. */

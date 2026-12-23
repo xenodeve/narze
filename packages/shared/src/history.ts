@@ -93,6 +93,18 @@ export type GuildSong = z.infer<typeof GuildSongSchema>;
 export const GuildSongPageSchema = z.object({ songs: z.array(GuildSongSchema), next: z.string().nullable() });
 export type GuildSongPage = z.infer<typeof GuildSongPageSchema>;
 
+/** Someone in a voice channel and the song they played most in this Guild (#196). */
+export const VoiceMostPlayedSchema = z.object({
+  person: RequesterSchema,
+  title: z.string(),
+  author: z.string(),
+  uri: z.string().min(1),
+  thumbnail: z.string().nullable(),
+  durationMs: ms,
+  playCount: z.number().int().positive(),
+});
+export type VoiceMostPlayed = z.infer<typeof VoiceMostPlayedSchema>;
+
 /** A user's own choice whether others see which songs they played (#195); on until they turn it off. */
 export const SongSharingSchema = z.object({ shared: z.boolean() });
 export type SongSharing = z.infer<typeof SongSharingSchema>;

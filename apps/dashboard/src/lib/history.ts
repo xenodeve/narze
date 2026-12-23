@@ -14,6 +14,8 @@ import {
   SongSharingSchema,
   type TopPlayed,
   TopPlayedSchema,
+  type VoiceMostPlayed,
+  VoiceMostPlayedSchema,
 } from "@narze/shared";
 import { useEffect } from "react";
 import { answer, apiGet, apiSend, parsed } from "./api";
@@ -58,6 +60,13 @@ export const guildSongs = async (guildId: string, before: string | null = null, 
       ),
     ),
     GuildSongPageSchema,
+  );
+
+/** What each person in my voice channel (else the Bot's) plays most in a server (#196); null when it failed. */
+export const voiceMostPlayed = async (guildId: string) =>
+  parsed<VoiceMostPlayed[]>(
+    await answer(apiGet(`/api/guilds/${encodeURIComponent(guildId)}/voice-most-played`)),
+    VoiceMostPlayedSchema.array(),
   );
 
 /** Whether others see which songs I played (#195); null when it could not be read. */

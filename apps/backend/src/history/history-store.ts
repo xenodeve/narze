@@ -1,4 +1,12 @@
-import type { GuildSongPage, ListeningSession, SessionSummary, SessionTrack, TopPlayed } from "@narze/shared";
+import type {
+  GuildSongPage,
+  ListeningSession,
+  Requester,
+  SessionSummary,
+  SessionTrack,
+  TopPlayed,
+  VoiceMostPlayed,
+} from "@narze/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows, check } from "../supabase-check";
@@ -38,6 +46,15 @@ interface GuildSongRow {
   requester_id: string | null;
   requester_name: string | null;
   requester_avatar_url: string | null;
+}
+interface MostPlayedRow {
+  requester_id: string;
+  title: string;
+  author: string;
+  uri: string;
+  thumbnail: string | null;
+  duration_ms: number;
+  play_count: number;
 }
 interface TopRow {
   track_id: string;
@@ -169,6 +186,32 @@ export class HistoryStore {
       })),
       next: rows.length > limit && last ? `${last.played_at}_${last.id}` : null,
     };
+  }
+
+  /** The song each of these people played most in a Guild (#196), under the same rules, decided in SQL too. */
+  async mostPlayedBy(guildId: string, people: Requester[]): Promise<VoiceMostPlayed[]> {
+    if (people.length === 0) return [];
+    const { data, error } = await this.db.rpc("guild_most_played", {
+      p_guild: guildId,
+      p_users: people.map((p) => p.id),
+    });
+    check("most played in voice", error);
+    const songs = new Map(((data ?? []) as MostPlayedRow[]).map((r) => [r.requester_id, r]));
+    return people.flatMap((person) => {
+      const song = songs.get(person.id);
+      if (!song) return [];
+      return [
+        {
+          person,
+          title: song.title,
+          author: song.author,
+          uri: song.uri,
+          thumbnail: song.thumbnail,
+          durationMs: Number(song.duration_ms),
+          playCount: Number(song.play_count),
+        },
+      ];
+    });
   }
 
   /** Spec #84: most played first. `guildId` "" means across every Guild, `discordId` "" every user. */
