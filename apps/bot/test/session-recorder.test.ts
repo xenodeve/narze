@@ -226,6 +226,31 @@ describe("each song is saved once (#194)", () => {
     expect(after.file.written).toEqual([]);
   });
 
+  test("a Bot that dies during a new session's first save leaves its song in the file, for the next one", async () => {
+    const before = rig();
+    // The session's row got through and its song did not: the save never answers.
+    before.store.save = () => new Promise(() => {});
+    void before.recorder.trackStarted(G, play("Idol"));
+    await settle();
+    expect(sent(before.file.written)).toEqual([["0 Idol"]]);
+    const after = rig(before.file.written);
+    await after.recorder.restore([G]);
+    expect(sent(after.store.saves)).toEqual([["0 Idol"]]);
+  });
+
+  test("a Bot that dies while saving an ended session leaves its end in the file, and the next one announces it", async () => {
+    const { recorder, store, file, advance } = rig();
+    await recorder.trackStarted(G, play("Idol"));
+    advance(10_000);
+    store.save = () => new Promise(() => {});
+    void recorder.ended(G);
+    await settle();
+    expect(file.written).toMatchObject([{ isActive: false, endTime: 11_000 }]);
+    const after = rig(file.written);
+    await after.recorder.restore([G]);
+    expect(after.events).toMatchObject([{ type: "session:end", session: { isActive: false, endTime: 11_000 } }]);
+  });
+
   test("an event carries what the Dashboard is allowed to know: no unsaved list, no channel visibility", async () => {
     const { recorder, events } = rig();
     await recorder.trackStarted(G, play("Idol"));

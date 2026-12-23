@@ -53,9 +53,10 @@ type SessionEventType = typeof GuildEventTypes.sessionUpdate | typeof GuildEvent
 /**
  * Listening Sessions (#108, spec #31): one active per Guild, from the first track until the Bot
  * leaves voice. A new session and an ended one go to Supabase at once, and the rest is written
- * behind within SESSION_FLUSH_MS; until then the local file holds it. Each save sends only the
- * tracks not saved yet (#194), so its size does not grow with the session. A failed save stays
- * unsaved and is retried; it is never dropped (v5 dropped it before committing).
+ * behind within SESSION_FLUSH_MS. The local file holds each change before it is sent, and until it
+ * is saved. Each save sends only the tracks not saved yet (#194), so its size does not grow with
+ * the session. A failed save stays unsaved and is retried; it is never dropped (v5 dropped it before
+ * committing).
  */
 export function createSessionRecorder({
   store,
@@ -174,10 +175,13 @@ export function createSessionRecorder({
       for (const member of play.members) join(session, member, at);
       join(session, play.track.requester, at);
       touch(session);
-      // The grid shows a session as soon as it starts; later tracks are written behind.
-      if (isNew) await save(session.id);
-      else later();
+      // In the file before any save: a Bot that dies halfway through one sends the song again.
       await mirror();
+      // The grid shows a session as soon as it starts; later tracks are written behind.
+      if (isNew) {
+        await save(session.id);
+        await mirror();
+      } else later();
       publish(GuildEventTypes.sessionUpdate, eventOf(session));
     },
 
@@ -188,6 +192,7 @@ export function createSessionRecorder({
       session.isActive = false;
       session.endTime = now();
       touch(session);
+      await mirror();
       await save(session.id);
       await mirror();
       publish(GuildEventTypes.sessionEnd, eventOf(session));
@@ -202,18 +207,19 @@ export function createSessionRecorder({
      */
     async restore(guildIds: readonly string[]): Promise<void> {
       const at = now();
-      const closed: SessionRecord[] = [];
+      const ended: SessionRecord[] = [];
       for (const session of await file.read().catch(() => [] as SessionRecord[])) {
         if (session.isActive) {
           session.isActive = false;
           session.endTime = at;
-          closed.push(session);
         }
+        ended.push(session);
         touch(session);
       }
       await flush();
-      // Open tabs still show them as Live; tell their participants they ended.
-      for (const session of closed) publish(GuildEventTypes.sessionEnd, eventOf(session));
+      // Open tabs may still show them as Live; tell their participants they ended. One that ended
+      // before the stop may have been announced already: the Dashboard takes the same event twice.
+      for (const session of ended) publish(GuildEventTypes.sessionEnd, eventOf(session));
       await store.closeActive(at, guildIds).catch((error) => log("close active sessions", error));
     },
   };
