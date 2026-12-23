@@ -78,3 +78,21 @@ export const TopPlayedSchema = z.object({
   lastPlayedAt: z.string(),
 });
 export type TopPlayed = z.infer<typeof TopPlayedSchema>;
+
+/**
+ * A song played in a Guild, as any of its members may see it (#195, #197). `requester` is null when
+ * that person turned sharing off. `id` names this play and nothing else.
+ */
+export const GuildSongSchema = SessionTrackSchema.extend({
+  id: z.string().min(1),
+  requester: RequesterSchema.nullable(),
+});
+export type GuildSong = z.infer<typeof GuildSongSchema>;
+
+/** Newest first. `next` is what to send as `before` for the songs below these; null at the end. */
+export const GuildSongPageSchema = z.object({ songs: z.array(GuildSongSchema), next: z.string().nullable() });
+export type GuildSongPage = z.infer<typeof GuildSongPageSchema>;
+
+/** A user's own choice whether others see which songs they played (#195); on until they turn it off. */
+export const SongSharingSchema = z.object({ shared: z.boolean() });
+export type SongSharing = z.infer<typeof SongSharingSchema>;

@@ -1,4 +1,4 @@
-import type { GuildSummary, PlayPermission } from "@narze/shared";
+import { type GuildSummary, type PlayPermission, type SongSharing, SongSharingSchema } from "@narze/shared";
 import {
   BadGatewayException,
   BadRequestException,
@@ -10,6 +10,7 @@ import {
   HttpCode,
   Inject,
   Post,
+  Put,
 } from "@nestjs/common";
 import { z } from "zod";
 import { Authenticator } from "../auth/authenticator";
@@ -63,6 +64,25 @@ export class MeController {
         return { guildId: guild.id, name: guild.name, iconUrl: guild.iconUrl ?? null, canPlay: canControl, reason };
       }),
     );
+  }
+
+  /** My own song sharing (#195). There is no way to name another user: identity is the token's. */
+  @Get("song-sharing")
+  async songSharing(@Headers("authorization") authorization: string | undefined): Promise<SongSharing> {
+    const { discordId } = await this.auth.require(authorization);
+    return { shared: await this.store.sharesSongs(discordId) };
+  }
+
+  @Put("song-sharing")
+  async setSongSharing(
+    @Headers("authorization") authorization: string | undefined,
+    @Body() body: unknown,
+  ): Promise<SongSharing> {
+    const { discordId } = await this.auth.require(authorization);
+    const change = SongSharingSchema.safeParse(body);
+    if (!change.success) throw new BadRequestException("shared must be true or false");
+    await this.store.setSharesSongs(discordId, change.data.shared);
+    return change.data;
   }
 
   @Get("guilds")

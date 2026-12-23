@@ -1,4 +1,4 @@
-import type { ListeningSession, SessionSummary, SessionTrack, TopPlayed } from "@narze/shared";
+import type { GuildSongPage, ListeningSession, SessionSummary, SessionTrack, TopPlayed } from "@narze/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows, check } from "../supabase-check";
@@ -24,6 +24,19 @@ interface SessionTrackRow {
   played_at: number;
   requester_id: string;
   requester_name: string;
+  requester_avatar_url: string | null;
+}
+/** The person's columns are null together, when they turned sharing off. */
+interface GuildSongRow {
+  id: string;
+  title: string;
+  author: string;
+  uri: string;
+  thumbnail: string | null;
+  duration_ms: number;
+  played_at: number;
+  requester_id: string | null;
+  requester_name: string | null;
   requester_avatar_url: string | null;
 }
 interface TopRow {
@@ -64,6 +77,18 @@ const trackOf = (row: SessionTrackRow): SessionTrack => ({
   playedAt: Number(row.played_at),
   requester: { id: row.requester_id, name: row.requester_name, avatarUrl: row.requester_avatar_url },
 });
+
+/** Where a page of a Guild's songs starts: just below this one. */
+export interface SongCursor {
+  playedAt: number;
+  id: string;
+}
+const CURSOR = /^(\d{1,15})_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+/** The cursor a client sent back; null when it is not one of ours. */
+export function songCursor(raw: unknown): SongCursor | null {
+  const match = typeof raw === "string" ? CURSOR.exec(raw) : null;
+  return match?.[1] && match[2] ? { playedAt: Number(match[1]), id: match[2] } : null;
+}
 
 /**
  * Listening Sessions and Play History (#108), read for the Dashboard. A session is only ever read
@@ -108,6 +133,42 @@ export class HistoryStore {
       .limit(limit);
     check("list guild sessions", error);
     return ((data ?? []) as SessionRow[]).map(summaryOf);
+  }
+
+  /**
+   * The songs a Guild's members may see (#195, #197). Which songs, and whose name goes with them, is
+   * decided in SQL (migration 20261223110000_guild_songs), so what is hidden never gets here.
+   */
+  async guildSongs(guildId: string, limit: number, before: SongCursor | null): Promise<GuildSongPage> {
+    const { data, error } = await this.db
+      .rpc("guild_songs_page", {
+        p_guild: guildId,
+        // One more than asked for tells whether there is a next page.
+        p_limit: limit + 1,
+        ...(before ? { p_before_at: before.playedAt, p_before_id: before.id } : {}),
+      })
+      .order("played_at", { ascending: false })
+      .order("id", { ascending: false });
+    check("list guild songs", error);
+    const rows = (data ?? []) as GuildSongRow[];
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      songs: page.map((r) => ({
+        id: r.id,
+        title: r.title,
+        author: r.author,
+        uri: r.uri,
+        thumbnail: r.thumbnail,
+        durationMs: Number(r.duration_ms),
+        playedAt: Number(r.played_at),
+        requester:
+          r.requester_id === null
+            ? null
+            : { id: r.requester_id, name: r.requester_name ?? "", avatarUrl: r.requester_avatar_url },
+      })),
+      next: rows.length > limit && last ? `${last.played_at}_${last.id}` : null,
+    };
   }
 
   /** Spec #84: most played first. `guildId` "" means across every Guild, `discordId` "" every user. */
