@@ -219,7 +219,10 @@ test("with no Player, the owner picks a voice channel and playback starts there"
       data: null,
     }),
   );
-  await voiceUpdate([{ id: member.id, name: "Milo" }]);
+  await voiceUpdate([
+    { id: member.id, name: "Milo" },
+    { id: "491000000000000099", name: "เอก" },
+  ]);
   const olive = await pageFor(browser, owner);
   answer = (cmd) =>
     cmd.command.action === "play" && cmd.command.voiceChannelId === null
@@ -231,6 +234,8 @@ test("with no Player, the owner picks a voice channel and playback starts there"
   const picker = olive.getByRole("dialog", { name: "เลือกห้องเสียง" });
   await expect(picker).toBeVisible();
   await expect(picker.getByTestId("voice-channel").first()).toContainText("Milo");
+  // Without pictures: a Thai leading vowel is not a letter.
+  await expect(picker.getByTestId("voice-channel").first()).toContainText("Mอ");
   await picker.getByTestId("voice-channel").filter({ hasText: "Lounge" }).click();
   await expect(picker).toBeHidden();
   await expect
