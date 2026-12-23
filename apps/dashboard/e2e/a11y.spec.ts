@@ -437,8 +437,9 @@ for (const [name, setup, query] of [
     await signedIn(page);
     await open(page, `/guilds/${G}${query}`, (p) => p.getByTestId("queue-row").first());
     await expect(page.getByTestId("toggle-pause")).toBeVisible();
-    // The microphone's own small canvas is plain 2D; nothing else draws.
-    await expect(page.locator("canvas:not(.voice-pill__wave)")).toHaveCount(0);
+    // A 2D canvas (the Bot's avatar, the microphone's wave) has no WebGL context to give.
+    const webgl = (all: Element[]) => all.filter((c) => (c as HTMLCanvasElement).getContext("webgl2")).length;
+    expect(await page.locator("canvas").evaluateAll(webgl)).toBe(0);
     expect(errors).toEqual([]);
   });
 }
