@@ -393,7 +393,7 @@ p.reason {
   border-top: 1px solid var(--line);
 }
 
-:is(.strip, .foot, .dialogHead) .key {
+:is(.strip, .foot) .key {
   display: grid;
   flex: none;
   place-items: center;
@@ -405,7 +405,7 @@ p.reason {
   cursor: pointer;
 }
 
-:is(.strip, .foot, .dialogHead) .key:not([aria-pressed="true"]) {
+:is(.strip, .foot) .key:not([aria-pressed="true"]) {
   background: transparent;
   color: var(--ink);
 }
@@ -501,67 +501,14 @@ p.reason {
   }
 }
 
-/* A question from the bottom edge. Its motion is the shared dialog rule (base.css). */
-.dialog {
-  width: 100%;
-  max-width: 100%;
-  max-height: calc(100dvh - var(--nav-h));
-  margin: auto 0 0;
-  padding: 8px max(var(--gutter), env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom))
-    max(var(--gutter), env(safe-area-inset-left));
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  border: 0;
-  border-radius: var(--r-window) var(--r-window) 0 0;
-  background: var(--bg);
-  color: var(--ink);
-}
-
-.dialog[data-tall] {
-  height: calc(100dvh - var(--nav-h));
-}
-
-.dialogHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.dialogHead .key {
-  margin-right: -10px;
-}
-
-.dialogTitle {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-
-.dialog .slider {
-  width: 100%;
-  min-width: 0;
-}
-
-.dialog .slider input {
-  min-width: 0;
-  height: 44px;
-}
-
 /* The modes to choose from (#198). */
-.choices {
-  margin: 0 -8px;
-  padding: 0;
-  list-style: none;
-}
-
 .choice {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
   min-height: 60px;
-  padding: 6px 8px;
+  padding: 0 10px;
   border: 0;
   border-radius: var(--r2);
   background: transparent;

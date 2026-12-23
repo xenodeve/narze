@@ -2,45 +2,19 @@
   min-height: 100dvh;
 }
 
-/* Sticky glass top bar, 60px (DESIGN.md §4). */
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: var(--nav-h);
-  /* On a wide screen its ends line up with the left menu's icons and the content's right edge. */
-  --edge: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
-  padding: 0 max(var(--edge), env(safe-area-inset-right)) 0 max(var(--edge), env(safe-area-inset-left));
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
-}
-
-.brand {
-  color: var(--ink-2);
-  text-decoration: none;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
-/* On a phone the server's name takes the brand's place; the bottom menu leads home. */
-@media (max-width: 520px) {
-  .bar[data-guild] .brand,
-  .bar:has(> [data-guild-name]) .brand {
-    display: none;
-  }
-}
-
 .body {
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   max-width: var(--max);
   margin-inline: auto;
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+/* On a window wider than the shell, its outer edges get the hairline its columns have. */
+@media (min-width: 1441px) {
+  .body {
+    border-inline: 1px solid var(--line);
+  }
 }
 
 .body:has(> [data-queue-column]) {
@@ -72,25 +46,16 @@
   }
 }
 
-.nav {
-  font-size: 0.9375rem;
-}
-
 /* The content always sits after the menu's column, whether or not the menu has rendered yet. */
 .content {
   grid-column: 2;
   min-width: 0;
-  padding: clamp(24px, 4vw, 48px) var(--gutter);
   /* The bottom menu and the playing bar never cover the end of a page. */
-  padding-bottom: calc(clamp(24px, 4vw, 48px) + var(--dock-h));
+  padding: 20px var(--gutter) calc(20px + var(--dock-h));
 }
 
-.content:focus-visible {
-  outline: none;
-}
-
-.body[data-sidebar="none"] .content {
-  grid-column: 1;
+.visited {
+  margin-bottom: 12px;
 }
 
 @media (max-width: 900px) {
@@ -101,42 +66,11 @@
 
   .content {
     grid-column: 1;
+    padding: 16px var(--gutter) calc(24px + var(--dock-h));
   }
 
   /* The Queue comes after the song here, and ends the page instead. */
   .body:has(> [data-queue-column]) .content {
     padding-bottom: 0;
   }
-}
-
-.barEnd {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-/* The supplied menu fades inactive rows to 55% of its ink, under 4.5:1 on paper (axe, #114): they use
-   the hint ink every other secondary text uses. */
-.nav :global(.branched-menu) {
-  --bm-muted: var(--ink-2);
-}
-
-/* A 44px target like its rows (#185). */
-.nav :global(.branched-menu__head) {
-  min-height: 44px;
-}
-
-/* A long server name ends in an ellipsis instead of being cut mid-letter. */
-.nav :global(.branched-menu__label) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  /* Room for Thai marks above and below, which the clipping would cut at the supplied 1.2. */
-  line-height: 1.75;
-}
-
-/* The supplied menu draws no focus ring. Inside the row, since what scrolls and folds clips the rest. */
-.nav :global(.branched-menu__head):focus-visible,
-.nav :global(.branched-menu__item):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }

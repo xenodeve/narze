@@ -2,16 +2,16 @@
 
 import {
   Clock01Icon,
-  FavouriteIcon,
   Home01Icon,
+  LibraryIcon,
   MusicNote01Icon,
   Search01Icon,
-  Settings02Icon,
+  Settings01Icon,
 } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Icon, type IconShape } from "@/components/icon";
 import styles from "./main-nav.module.css";
 
 type Section = "song" | "search" | "liked" | "history" | "settings";
@@ -33,7 +33,7 @@ export function useCurrent(section: Section, href: string): "page" | "true" | un
 
 const PAGES = [
   { section: "search", href: "/search", label: "ค้นหา", icon: Search01Icon },
-  { section: "liked", href: "/library", label: "ที่ถูกใจ", icon: FavouriteIcon },
+  { section: "liked", href: "/library", label: "ที่ถูกใจ", icon: LibraryIcon },
   { section: "history", href: "/sessions", label: "ประวัติ", icon: Clock01Icon },
 ] as const;
 
@@ -41,24 +41,24 @@ interface Item {
   section: Section;
   href: string;
   label: string;
-  icon: typeof Home01Icon;
+  icon: IconShape;
 }
 
-function NavLink({ section, href, label, icon }: Item) {
+function NavLink({ section, href, label, icon, size }: Item & { size?: number }) {
   return (
     // Not prefetched: a menu on every page would load every main page's code with it (#140).
     <Link className={styles.link} href={href} title={label} prefetch={false} aria-current={useCurrent(section, href)}>
-      <HugeiconsIcon icon={icon} size={20} strokeWidth={1.75} aria-hidden="true" />
+      <Icon icon={icon} size={size} />
       <span>{label}</span>
     </Link>
   );
 }
 
 /**
- * The left menu of a wide screen (#185): the four pages, the servers (`children`), then Settings,
- * which stays in view however many servers there are.
+ * The left menu of a wide screen (#185): the four pages, the servers (`children`), then the account
+ * (`foot`) and Settings, which stay in view however many servers there are.
  */
-export function SideNav({ songHref, children }: { songHref: string; children: ReactNode }) {
+export function SideNav({ songHref, foot, children }: { songHref: string; foot: ReactNode; children: ReactNode }) {
   return (
     <nav aria-label="เมนูหลัก" className={styles.side}>
       <NavLink section="song" href={songHref} label="เพลง" icon={MusicNote01Icon} />
@@ -66,8 +66,8 @@ export function SideNav({ songHref, children }: { songHref: string; children: Re
         <NavLink key={page.href} {...page} />
       ))}
       <div className={styles.servers}>{children}</div>
-      {/* Settings02Icon: the gear BranchedMenu already loads. */}
-      <NavLink section="settings" href="/settings" label="ตั้งค่า" icon={Settings02Icon} />
+      {foot}
+      <NavLink section="settings" href="/settings" label="ตั้งค่า" icon={Settings01Icon} />
     </nav>
   );
 }
@@ -76,9 +76,9 @@ export function SideNav({ songHref, children }: { songHref: string; children: Re
 export function BottomNav({ inert }: { inert: boolean }) {
   return (
     <nav aria-label="เมนูหลัก" className={styles.bottom} inert={inert}>
-      <NavLink section="song" href="/" label="หน้าแรก" icon={Home01Icon} />
+      <NavLink section="song" href="/" label="หน้าแรก" icon={Home01Icon} size={22} />
       {PAGES.map((page) => (
-        <NavLink key={page.href} {...page} />
+        <NavLink key={page.href} {...page} size={22} />
       ))}
     </nav>
   );

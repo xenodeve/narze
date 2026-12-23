@@ -41,27 +41,26 @@ export function SignOutButton() {
   );
 }
 
-/** Top-right account control: who is signed in, leading to Settings (#185). Signed out, the page itself signs in (#192). */
-export function Account() {
+/**
+ * Who is signed in, leading to Settings (#185): the picture at the end of a phone's top bar, or with the name
+ * (`named`) a row of the left menu, where the row under it is the one marked as Settings. Signed out, the
+ * page itself signs in (#192).
+ */
+export function Account({ named }: { named?: boolean }) {
   const session = useSession();
   const current = useCurrent("settings", "/settings");
-
-  if (session.status === "loading") return <span className={styles.placeholder} aria-hidden="true" />;
-
   if (session.status !== "signed-in") return null;
-
   return (
     <Link
-      className={styles.who}
+      className={named ? styles.row : `ib ${styles.who}`}
       href="/settings"
       prefetch={false}
       aria-label={`ตั้งค่าและบัญชี ${session.user.name}`}
-      aria-current={current}
+      title={named ? session.user.name : undefined}
+      aria-current={named ? undefined : current}
     >
-      <Face user={session.user} size={28} />
-      <span className={styles.name} data-testid="account-name">
-        {session.user.name}
-      </span>
+      <Face user={session.user} size={named ? 24 : 32} />
+      {named ? <span data-testid="account-name">{session.user.name}</span> : null}
     </Link>
   );
 }

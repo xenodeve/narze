@@ -9,8 +9,8 @@ import {
   TimelineListIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { Sheet } from "@/components/sheet";
 import { PHONE_MODES, type PhoneMode } from "@/lib/phone-mode";
-import { BottomSheet } from "./bottom-sheet";
 import styles from "./phone-player.module.css";
 
 const ABOUT: Record<PhoneMode, { name: string; what: string; icon: typeof Search01Icon }> = {
@@ -37,14 +37,14 @@ export function ModePicker({
   onClose: () => void;
 }) {
   return (
-    <BottomSheet open={open} title="เลือกโหมด" onClose={onClose}>
+    <Sheet open={open} title="เลือกโหมด" onClose={onClose}>
       {/* A reload, as the bundler may keep a failed load for as long as the page is open. */}
       {failed ? (
         <p role="alert" className={styles.failed}>
           เปิดโหมดนี้ไม่ได้ โหลดหน้าใหม่แล้วลองอีกครั้ง
         </p>
       ) : null}
-      <ul className={styles.choices}>
+      <ul>
         {PHONE_MODES.map((value) => {
           const { name, what, icon } = ABOUT[value];
           return (
@@ -68,6 +68,6 @@ export function ModePicker({
           );
         })}
       </ul>
-    </BottomSheet>
+    </Sheet>
   );
 }

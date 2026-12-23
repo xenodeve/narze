@@ -15,6 +15,7 @@ import {
 } from "react";
 import { QuickAdd } from "@/components/now-playing/quick-add";
 import { PlayingBar } from "@/components/playing-bar";
+import { Sheet } from "@/components/sheet";
 import { SkeletonRows } from "@/components/skeleton";
 import { type PhoneMode, setPhoneMode, usePhoneMode } from "@/lib/phone-mode";
 import { dropPlayerEntry, hasPlayerEntry, pushPlayerEntry } from "@/lib/player-history";
@@ -23,7 +24,6 @@ import { useFocusHandover } from "@/lib/use-focus-handover";
 import type { PlayerView } from "@/lib/use-player";
 import { usePresence } from "@/lib/use-presence";
 import { useVoiceSheetOpen } from "@/lib/voice";
-import { BottomSheet } from "./bottom-sheet";
 import { faceOf, loadFace } from "./faces";
 import { ModePicker } from "./mode-picker";
 import styles from "./phone-player.module.css";
@@ -457,8 +457,8 @@ export function AddSheet({ guildId, open, onClose }: { guildId: string; open: bo
     [],
   );
   return (
-    <BottomSheet open={open} title="เพิ่มเพลง" tall onClose={onClose}>
+    <Sheet open={open} title="เพิ่มเพลง" tall onClose={onClose}>
       <QuickAdd guildId={guildId} />
-    </BottomSheet>
+    </Sheet>
   );
 }

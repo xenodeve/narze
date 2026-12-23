@@ -2,7 +2,7 @@
 
 import { GuildIcon } from "@/components/guild-icon";
 import { getAdminGuild, useAdminRole, useLoad } from "@/lib/admin";
-import styles from "./guild-switch.module.css";
+import styles from "./head.module.css";
 
 /**
  * The name of a server an Admin opened without being in it (#186): it is not in their own list, so
@@ -18,9 +18,9 @@ function Name({ guildId }: { guildId: string }) {
   const guild = useLoad(() => getAdminGuild(guildId), guildId);
   if (guild === null || guild === "failed") return null;
   return (
-    <span className={styles.visited} data-guild-name data-testid="visited-guild">
-      <GuildIcon guildId={guildId} name={guild.name} iconUrl={guild.iconUrl} size={24} />
-      <span className={styles.name}>{guild.name}</span>
+    <span className={styles.visited} data-testid="visited-guild">
+      <GuildIcon guildId={guildId} name={guild.name} iconUrl={guild.iconUrl} size={32} />
+      <b>{guild.name}</b>
     </span>
   );
 }

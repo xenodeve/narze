@@ -30,15 +30,16 @@
   --r-stage: 28px;
   --r-pill: 999px;
 
-  --gutter: clamp(16px, 3vw, 32px);
-  --nav-h: 60px;
-  --side-w: 240px;
-  --queue-w: clamp(320px, 28vw, 380px);
-  --max: 1320px;
+  --gutter: 24px;
+  /* The top bar of a phone (#207): a wide screen and the sign-in page have none. */
+  --nav-h: 0px;
+  --side-w: 224px;
+  --queue-w: minmax(300px, 360px);
+  --max: 1440px;
   /* What is docked to the bottom edge: the bottom menu on a phone (#185), and the playing bar above
      it while there is one (#187). Whatever must clear them uses --dock-h. */
   --menu-h: 0px;
-  --bar-h: 88px;
+  --bar-h: 111px;
   --dock-h: var(--menu-h);
 
   --shadow-menu: 0 18px 40px -16px rgb(0 0 0 / 0.3);
@@ -52,8 +53,19 @@
 
 @media (max-width: 900px) {
   :root {
-    --menu-h: calc(56px + env(safe-area-inset-bottom));
+    --gutter: max(16px, calc((100vw - 560px) / 2));
+    --menu-h: calc(61px + env(safe-area-inset-bottom));
     --bar-h: 64px;
+  }
+
+  :root:has([data-top-bar]) {
+    --nav-h: 57px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1000px) {
+  :root {
+    --queue-w: 290px;
   }
 }
 

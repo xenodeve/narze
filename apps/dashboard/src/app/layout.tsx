@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anuphan, Inter, JetBrains_Mono } from "next/font/google";
 import "../styles/tokens.css";
 import "../styles/base.css";
+import "../styles/ui.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const anuphan = Anuphan({ subsets: ["thai", "latin"], variable: "--font-anuphan", display: "swap" });

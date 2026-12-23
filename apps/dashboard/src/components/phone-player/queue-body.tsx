@@ -6,9 +6,9 @@ import type { PlayerState, Track } from "@narze/shared";
 import { useState } from "react";
 import { LockReason, LoopButton, ShuffleButton, Volume } from "@/components/controls/parts";
 import { QueuePanel } from "@/components/queue-panel";
+import { Sheet } from "@/components/sheet";
 import { usePlayback } from "@/lib/use-playback";
 import type { PlayerView } from "@/lib/use-player";
-import { BottomSheet } from "./bottom-sheet";
 import styles from "./phone-player.module.css";
 import { SongStrip } from "./song-strip";
 
@@ -67,9 +67,9 @@ export function QueueBody({
           </button>
         </div>
       ) : null}
-      <BottomSheet open={volume && up && permission.canControl} title="ความดัง" onClose={() => setVolume(false)}>
-        <Volume className={styles.slider} state={state} run={run} />
-      </BottomSheet>
+      <Sheet open={volume && up && permission.canControl} title="ความดัง" onClose={() => setVolume(false)}>
+        <Volume state={state} run={run} />
+      </Sheet>
     </div>
   );
 }
