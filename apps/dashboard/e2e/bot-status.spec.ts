@@ -1,8 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setFakeDiscordUser } from "@narze/fake-discord";
 import { expect, type Locator, test } from "@playwright/test";
 import { BUN } from "./bun-bin";
+import { signInThroughPopup } from "./support";
 
 const BOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../bot");
 
@@ -29,8 +31,13 @@ function stopBot(bot: ChildProcess): Promise<void> {
   });
 }
 
-test.describe("Bot status on the landing page", () => {
+test.describe("Bot status on home", () => {
   let bot: ChildProcess | undefined;
+  // Home is for signed-in users: a visitor sees the sign-in page instead (#192).
+  test.beforeEach(async ({ page }) => {
+    await setFakeDiscordUser({ id: "450000000000000001", username: "bow", globalName: "Bow" }, []);
+    await signInThroughPopup(page, "Bow");
+  });
   test.afterEach(async () => {
     if (bot) await stopBot(bot);
     bot = undefined;
@@ -40,7 +47,6 @@ test.describe("Bot status on the landing page", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/");
     const status = page.getByRole("status", { name: "สถานะบอท" });
     // The avatar's own canvas carries role="img" and a per-state label ("<shape> bot, <state>").
     const avatar = page.locator('canvas[role="img"]');
@@ -55,7 +61,7 @@ test.describe("Bot status on the landing page", () => {
     // No gap is left where it was: what follows starts at the page's own edge.
     const left = async (l: Locator) => (await l.boundingBox())?.x;
     const main = page.getByRole("main");
-    expect(await left(main.getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }))).toBe(
+    expect(await left(main.getByRole("heading", { name: "เซิร์ฟเวอร์ของคุณ" }))).toBe(
       await left(main.getByRole("heading", { level: 1 })),
     );
 
@@ -74,7 +80,7 @@ test.describe("Bot status on the landing page", () => {
     await page.routeWebSocket(/socket\.io/, (ws) => ws.close());
     await page.goto("/");
     const status = page.getByRole("status", { name: "สถานะบอท" });
-    await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
     await expect(status).toBeEmpty();
     await expect(status).toContainText("ยังเชื่อมต่อ Narze ไม่ได้", { timeout: 8_000 });
   });
@@ -91,23 +97,5 @@ test.describe("Bot status on the landing page", () => {
     await home.click();
     await expect(page).toHaveURL("/");
     await expect(status).toContainText("บอทออฟไลน์");
-  });
-
-  test("renders without horizontal overflow at 320 and 390 px in both themes", async ({ page }) => {
-    for (const width of [320, 390]) {
-      await page.setViewportSize({ width, height: 844 });
-      for (const scheme of ["light", "dark"] as const) {
-        await page.emulateMedia({ colorScheme: scheme });
-        await page.goto("/");
-        const button = page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" });
-        await expect(button).toBeVisible();
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        expect(overflow, `horizontal overflow at ${width}px in ${scheme}`).toBe(0);
-        const box = await button.boundingBox();
-        expect((box?.x ?? 0) + (box?.width ?? 0), `the sign-in button at ${width}px`).toBeLessThanOrEqual(width);
-      }
-    }
   });
 });

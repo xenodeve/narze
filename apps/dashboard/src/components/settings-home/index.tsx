@@ -3,7 +3,7 @@
 import { isAtLeast } from "@narze/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Face, SignInPrompt, SignOutButton } from "@/components/account";
+import { Face, SignOutButton } from "@/components/account";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
 import { SkeletonRows } from "@/components/skeleton";
@@ -17,10 +17,7 @@ export function SettingsHome() {
   const session = useSession();
   // Listed for Admins only (#110); the Backend refuses everyone else anyway.
   const role = useAdminRole();
-  if (session.status === "loading") return null;
-  if (session.status === "signed-out") {
-    return <SignInPrompt>เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเห็นการตั้งค่าของคุณ</SignInPrompt>;
-  }
+  if (session.status !== "signed-in") return null;
   return (
     <div className={styles.page}>
       <h1 className={styles.title}>ตั้งค่า</h1>

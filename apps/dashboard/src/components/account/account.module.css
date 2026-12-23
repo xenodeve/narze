@@ -1,10 +1,3 @@
-.account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
 .placeholder {
   display: block;
   width: 180px;
@@ -13,7 +6,6 @@
   background: var(--fill);
 }
 
-.primary,
 .ghost {
   font: inherit;
   font-weight: 500;
@@ -24,34 +16,20 @@
     background-color var(--t1) var(--ease),
     border-color var(--t1) var(--ease),
     opacity var(--t1) var(--ease);
-}
-
-.primary:active,
-.ghost:active {
-  transform: translateY(1px);
-}
-
-.primary:disabled,
-.ghost:disabled {
-  opacity: 0.55;
-  cursor: progress;
-}
-
-/* Primary buttons are ink-filled, not blue (DESIGN.md §2 rule 2). */
-.primary {
-  height: 44px;
-  padding: 0 20px;
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.ghost {
   height: 44px;
   padding: 0 16px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--ink);
+}
+
+.ghost:active {
+  transform: translateY(1px);
+}
+
+.ghost:disabled {
+  opacity: 0.55;
+  cursor: progress;
 }
 
 .ghost:hover:not(:disabled) {
@@ -104,11 +82,6 @@
   max-width: 14em;
 }
 
-.error {
-  color: var(--danger);
-  font-size: 0.875rem;
-}
-
 @media (max-width: 520px) {
   .name {
     display: none;
@@ -117,17 +90,4 @@
   .who {
     padding: 0;
   }
-}
-
-/* A "sign in first" prompt is never a dead end (#176): the reason, then the button. */
-.prompt {
-  display: grid;
-  justify-items: start;
-  gap: 16px;
-  padding-block: 24px;
-}
-
-.prompt > p {
-  margin: 0;
-  color: var(--ink-2);
 }

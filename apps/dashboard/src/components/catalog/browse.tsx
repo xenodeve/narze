@@ -2,7 +2,6 @@
 
 import type { SearchTrack } from "@narze/shared";
 import { type ReactNode, useEffect, useState } from "react";
-import { SignInPrompt } from "@/components/account";
 import { ChartPanel } from "@/components/charts";
 import { LoadError } from "@/components/load-error";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
@@ -18,17 +17,10 @@ import { Thinking } from "./thinking";
  * Browse and Library pages need a signed-in user: the catalog, the Library and the play permissions
  * are per user. Children get `play`, which opens Select Server.
  */
-export function SignedIn({
-  children,
-  signedOut = "เข้าสู่ระบบด้วย Discord ก่อน แล้วจะค้นหาเพลงได้",
-}: {
-  children: (play: (target: PlayTarget) => void) => ReactNode;
-  signedOut?: string;
-}) {
+export function SignedIn({ children }: { children: (play: (target: PlayTarget) => void) => ReactNode }) {
   const session = useSession();
   const [target, setTarget] = useState<PlayTarget | null>(null);
-  if (session.status === "loading") return null;
-  if (session.status === "signed-out") return <SignInPrompt>{signedOut}</SignInPrompt>;
+  if (session.status !== "signed-in") return null;
   return (
     <>
       {children(setTarget)}

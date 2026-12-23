@@ -6,7 +6,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { SignInPrompt } from "@/components/account";
 import { Thinking } from "@/components/catalog/thinking";
 import { getStats, powerBot, useAdminRole, useAdminRoom } from "@/lib/admin";
 import { kb } from "@/lib/format";
@@ -20,8 +19,8 @@ import styles from "./admin.module.css";
 const SloshGauge = dynamic(() => import("@/components/vendor/slosh-gauge/SloshGauge"), { ssr: false });
 
 /**
- * The admin area's gate (#110, spec #97): signed out sees the sign-in prompt; signed in but not on
- * the whitelist is sent home (the Backend refuses every admin call anyway).
+ * The admin area's gate (#110, spec #97): signed in but not on the whitelist is sent home (the
+ * Backend refuses every admin call anyway).
  */
 export function AdminArea({
   needs = "admin",
@@ -37,7 +36,6 @@ export function AdminArea({
   useEffect(() => {
     if (session.status === "signed-in" && role !== "loading" && !allowed) router.replace("/");
   }, [session.status, role, allowed, router]);
-  if (session.status === "signed-out") return <SignInPrompt>เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเข้าหน้าแอดมินได้</SignInPrompt>;
   if (role === "loading" || !allowed) return null;
   return (
     <div className={styles.page}>

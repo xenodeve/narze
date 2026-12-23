@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -12,6 +13,9 @@ import { useSession } from "@/lib/session";
 import { useGuilds } from "@/lib/use-guilds";
 import styles from "./app-shell.module.css";
 import { BottomNav, SideNav } from "./main-nav";
+
+// Its own chunk: a signed-in user never downloads the sign-in page.
+const SignIn = dynamic(() => import("@/components/sign-in").then((m) => m.SignIn));
 
 /** Marks no row: BranchedMenu takes an empty `defaultActive` as "mark the first one". */
 const NO_GUILD = "none";
@@ -104,18 +108,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Account />
         </span>
       </header>
-      {/* Signed out there is no menu, so the content takes the whole width (#172). While the
-          session loads, the sidebar's column stays reserved so the content does not jump. */}
-      <div className={styles.body} data-sidebar={session.status === "signed-out" ? "none" : undefined}>
-        {session.status === "signed-in" ? <Sidebar userId={session.userId} guildId={guildId} /> : null}
-        <main className={styles.content}>
-          {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
-              `page` motion; a search-param change (a tab) does not replay it (#172). */}
-          <div key={pathname} className={styles.page} data-testid="page">
-            {children}
-          </div>
+      {/* Signed out, every address shows the sign-in page across the whole width and keeps its URL, so
+          signing in lands where the visitor meant to go (#192). While the session loads, the
+          sidebar's column stays reserved so the content does not jump. */}
+      {session.status === "signed-out" ? (
+        <main>
+          <SignIn />
         </main>
-      </div>
+      ) : (
+        <div className={styles.body}>
+          {session.status === "signed-in" ? <Sidebar userId={session.userId} guildId={guildId} /> : null}
+          <main className={styles.content}>
+            {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
+                `page` motion; a search-param change (a tab) does not replay it (#172). */}
+            <div key={pathname} className={styles.page} data-testid="page">
+              {children}
+            </div>
+          </main>
+        </div>
+      )}
       {session.status === "signed-in" ? <BottomNav /> : null}
     </div>
   );

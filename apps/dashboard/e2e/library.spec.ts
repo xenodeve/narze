@@ -2,7 +2,7 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { Channels, DEFAULT_REDIS_URL, PlayerCommandSchema, RedisKeys } from "@narze/shared";
 import { expect, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInThroughPopup, signOut } from "./support";
+import { signInButton, signInThroughPopup, signOut } from "./support";
 
 const G_LIB = "939000000000000001";
 const wen = { id: "490000000000000107", username: "wen107", globalName: "Wen" };
@@ -155,7 +155,7 @@ test("another user signing in on the same tab never sees the last user's likes (
   await signOut(page);
   await setFakeDiscordUser(wen, []);
   const popup = page.waitForEvent("popup");
-  await page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }).click();
+  await signInButton(page).click();
   await (await popup).waitForEvent("close");
   await expect(page.getByTestId("account-name")).toHaveText("Wen");
   await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ค้นหา" }).click();

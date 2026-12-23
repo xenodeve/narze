@@ -1,13 +1,24 @@
 "use client";
 
-import { SignInPrompt } from "@/components/account";
+import type { ReactNode } from "react";
+import { BotStatusCard } from "@/components/bot-status-card";
 import { ServerList } from "@/components/server-list";
 import { useSession } from "@/lib/session";
 
-/** What only a signed-in user sees on the home page. */
-export function SignedInArea() {
+/**
+ * Home, for a signed-in user. Nothing until the session is known: a signed-out visitor would see the
+ * page flash before the sign-in page takes its place (#192).
+ */
+export function SignedInArea({ children }: { children: ReactNode }) {
   const session = useSession();
-  if (session.status === "signed-out")
-    return <SignInPrompt>เข้าสู่ระบบด้วย Discord แล้วจะเห็นเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน</SignInPrompt>;
-  return session.status === "signed-in" ? <ServerList userId={session.userId} /> : null;
+  if (session.status !== "signed-in") return null;
+  return (
+    <>
+      {children}
+      <div>
+        <BotStatusCard />
+        <ServerList userId={session.userId} />
+      </div>
+    </>
+  );
 }
