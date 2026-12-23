@@ -15,7 +15,8 @@ export interface PickSong {
   uri: string;
   artist: string;
   artwork: string | null | undefined;
-  durationMs: number;
+  /** Absent where the source does not say. */
+  durationMs?: number;
 }
 
 /**
@@ -84,7 +85,7 @@ export function PickRow({
         </span>
       </span>
       {locked ? (
-        <span className="len num">{formatTime(song.durationMs)}</span>
+        <span className="len num">{song.durationMs === undefined ? null : formatTime(song.durationMs)}</span>
       ) : (
         <>
           {busy && !note ? (
