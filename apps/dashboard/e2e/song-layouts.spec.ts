@@ -161,6 +161,10 @@ test("the layout is chosen in Settings, survives a reload, and the menu leads to
 test("only the chosen layout's code is loaded", async ({ page }) => {
   await publish(G_ONE, "Lemon");
   await signIn(page);
+  // From the network every time: a cached script would hide what a layout loads.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
   /** Test ids stay in the built code, so they tell which layout a script holds. */
   const loaded = async (layout: string) => {
     await choose(page, layout);
@@ -320,7 +324,7 @@ test("a phone has no layouts: Settings does not offer them, and all rooms leads 
 test("no layout scrolls sideways or has an axe violation at 1024 and 1440 px, light and dark, with many rooms", async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const long = "A server with a rather long name that must be cut";
   for (const id of [G_ONE, G_LOCKED, ...MANY])
     await publish(id, "A song title that is much longer than its card is wide", {
@@ -361,6 +365,15 @@ test("no layout scrolls sideways or has an axe violation at 1024 and 1440 px, li
               }).length,
           );
         if (cut > 0) found.push(`${where}: ${cut} buttons cut off`);
+        // A card clips what a long title pushes out of it.
+        const clipped = await page.getByTestId("room-card").evaluateAll(
+          (cards) =>
+            cards.filter((c) => {
+              const edge = c.getBoundingClientRect().right;
+              return [...c.querySelectorAll("button")].some((b) => b.getBoundingClientRect().right > edge);
+            }).length,
+        );
+        if (clipped > 0) found.push(`${where}: ${clipped} cards cut their buttons off`);
         const axe = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .exclude("canvas")
