@@ -20,9 +20,13 @@
   position: sticky;
   bottom: 0;
   z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   order: 1;
-  margin-top: auto;
-  padding: 8px 0 calc(8px + var(--below, 0px));
+  gap: 10px;
+  /* Across the whole width of that box. */
+  margin: auto calc(var(--px) * -1) 0;
+  padding: 10px var(--px) calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--bg);
 }

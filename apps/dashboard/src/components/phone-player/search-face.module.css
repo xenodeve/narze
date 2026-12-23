@@ -1,77 +1,77 @@
-/*
- * 320x568 leaves it 508px: 52 for the top row, 64 for the song, 65 for the field and 327 for what it finds. The
- * permission reason takes 41 of those.
- */
+/* 320x568 leaves it 511px: 67 for the song, 123 for the field and what is over it, and 321 for what it finds. */
 .face {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  /* The results are always last. */
-  grid-template-rows: auto auto auto auto minmax(0, 1fr);
-  height: 100%;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   padding-bottom: var(--keyboard, 0px);
 }
 
-.face > [data-face-head] {
-  padding: 8px max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
+.now {
+  flex: none;
+  border-bottom: 1px solid var(--line);
 }
 
-.face > [role="status"] {
-  margin: 8px var(--gutter);
+.now > :first-child {
+  padding-top: 8px;
 }
 
 .results {
-  grid-row: 5;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-width: 0;
-  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+  min-height: 0;
+  padding: 16px var(--px) 0;
   overflow: hidden auto;
 }
 
-.results > :last-child {
-  padding-top: 12px;
+.tips {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-/* What became of the last press, in view however far down the list it was. */
-.results > p {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  margin: 0;
-  padding-block: 8px;
-  background: var(--bg);
+.tips > :first-child {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin: -5px 0;
+  padding: 5px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-/* While typing on a phone the results have the room; what is under the field then is the keyboard. */
-.face[data-typing] {
-  --below: 0px;
+.tips > :last-child {
+  margin-block: -4px;
 }
 
-.face[data-typing] > [data-face-head] {
+/* While typing on a phone the results have the room. */
+.face[data-typing] :is(.now, .tips) {
   display: none;
 }
 
 /* Held sideways the search has all the height, and the song is beside it. */
 @media (min-width: 500px) and (max-height: 600px) {
   .face {
+    display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+    grid-template-rows: auto minmax(0, 1fr);
     column-gap: 20px;
   }
 
-  .face > * {
+  .now {
     grid-column: 2;
+    border-bottom: 0;
   }
 
-  .face > :not(.results) {
-    padding-left: 0;
+  .results {
+    grid-area: 1 / 1 / 3 / 2;
+    padding-block-start: 4px;
   }
 
-  .face > [role="status"] {
-    margin-left: 0;
-  }
-
-  .face > .results {
-    grid-area: 1 / 1 / 6 / 2;
-    padding-right: 0;
+  .foot {
+    grid-column: 2;
+    align-self: end;
   }
 }

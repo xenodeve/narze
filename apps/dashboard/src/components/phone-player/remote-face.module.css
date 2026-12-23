@@ -1,111 +1,121 @@
-/*
- * 320x568 leaves it 436px, the shortest upright: 44 for the top row, 70 and 55 for the song and its bar, 186
- * for two rows of keys, 20 of padding, 16 of gaps. The other 45 take a voice drop (20), or go to the keys.
- */
+/* 320x568 leaves it 439px, the shortest upright: 36 of padding, 88 and 46 for the song and its bar, 32 of gaps, and 237 for the keys. */
 .remote {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
-  gap: clamp(8px, 2dvh, 16px);
-  height: 100%;
-  padding: 8px max(var(--gutter), env(safe-area-inset-right)) calc(12px + var(--below))
-    max(var(--gutter), env(safe-area-inset-left));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 20px var(--px) 16px;
 }
 
-.remote > :not([data-face-head]) {
-  justify-self: center;
-  width: 100%;
-  max-width: 480px;
+.remote > * {
+  flex: none;
 }
 
 /* No key is under 88px either way: three of them and two gaps fit in 288px, a 320px screen's. */
 .keys {
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(3, minmax(88px, 1fr));
   grid-template-rows: minmax(88px, 1.4fr) minmax(88px, 1fr);
-  align-self: end;
   gap: 10px;
-  height: 100%;
   min-width: 0;
   max-height: 440px;
-  margin: 0;
+  margin: auto 0 0;
   padding: 0;
   border: 0;
 }
 
-.keys .key {
+.key {
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  width: auto;
-  height: auto;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
   border: 1px solid var(--line);
   border-radius: var(--r-window);
   background: var(--surface);
-  color: var(--ink);
-  font: inherit;
   font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.5;
-  cursor: pointer;
+  font-weight: 550;
+  touch-action: manipulation;
+  transition:
+    transform var(--t1) var(--ease),
+    background-color var(--t1) var(--ease);
 }
 
+/* The shared round button, as a key. */
 .keys .pause {
   grid-column: span 2;
+  width: auto;
+  height: auto;
   border-color: var(--ink);
+  border-radius: var(--r-window);
   background: var(--ink);
   color: var(--bg);
   font-size: 1.0625rem;
 }
 
-.keys .key:active {
-  transform: translateY(1px);
+.key:active {
+  transform: scale(0.96);
 }
 
-.keys .key[aria-disabled="true"] {
+.key[aria-disabled="true"] {
   opacity: 0.4;
 }
 
-.keys .key svg {
-  width: 36px;
-  height: 36px;
+@media (hover: hover) {
+  .key:hover:not(.pause) {
+    background: var(--fill);
+  }
 }
 
 .sign {
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.volume {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  font-weight: 550;
+}
+
+.volume b {
+  color: var(--ink);
   font-size: 2rem;
   font-weight: 600;
   line-height: 1.1;
 }
 
-.volume {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-}
-
-.volume .sign {
-  color: var(--ink);
-}
-
 /* Held sideways the keys are beside the song. */
 @media (min-width: 500px) and (max-height: 600px) {
   .remote {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(284px, 1.2fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 8px 20px;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 20px;
+    padding-block: 12px;
   }
 
-  .remote > [data-face-head] {
-    grid-column: 1 / -1;
+  .remote > :first-child {
+    align-self: end;
   }
 
-  .remote > :not([data-face-head]) {
+  .remote > :nth-child(2) {
+    align-self: start;
+  }
+
+  .remote > :last-child {
+    grid-area: 1 / 2 / 3 / 3;
     align-self: center;
+  }
+
+  .remote > .keys {
+    align-self: stretch;
+    margin: 0;
   }
 }

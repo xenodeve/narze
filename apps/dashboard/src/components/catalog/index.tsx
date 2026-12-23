@@ -240,15 +240,18 @@ export function CatalogSearch({
   onPlay,
   guildId,
   idle,
-  fieldLast,
+  foot,
 }: {
   onPlay: (item: PlayTarget) => void;
   /** Where a song would go, when that is known. */
   guildId?: string;
   /** Shown until something is typed. */
   idle?: ReactNode;
-  /** The field stays at the bottom of the box this scrolls in, near the thumb (#198). It is still first to read. */
-  fieldLast?: boolean;
+  /**
+   * With it, the field stays at the bottom of the box this scrolls in, near the thumb (#198), under what
+   * this gives. The field is still first to read.
+   */
+  foot?: (search: (text: string) => void, typed: boolean) => ReactNode;
 }) {
   const sources = useSources();
   // #157: without Spotify the Spotify tabs say "coming soon" and search opens on YouTube Music.
@@ -291,29 +294,33 @@ export function CatalogSearch({
   const found = result !== null && result !== "failed" && !isEmpty(result) ? result : null;
 
   return (
-    <div className={styles.search} data-field-last={fieldLast || undefined}>
+    <div className={styles.search} data-field-last={foot ? "" : undefined}>
       <div className={styles.field}>
+        {foot?.(setQuery, text !== "")}
         <SearchField
           value={query}
           onChange={setQuery}
           label="ค้นหาเพลง ศิลปิน หรืออัลบั้ม"
-          placeholder="ชื่อเพลง ศิลปิน หรือวางลิงก์"
+          placeholder={foot ? "อยากฟังอะไร" : "ชื่อเพลง ศิลปิน หรือวางลิงก์"}
         >
           {searching && found ? <Thinking label="กำลังค้นหา" /> : null}
           {guildId ? <VoiceControl key={guildId} guildId={guildId} /> : null}
         </SearchField>
       </div>
-      <Tabs
-        label="แหล่งเพลง"
-        value={source}
-        onChange={setPicked}
-        items={SOURCES.map((s) => ({
-          value: s.value,
-          title: s.hint,
-          disabled: soon(s.value),
-          label: soon(s.value) ? `${s.label} · เร็ว ๆ นี้` : s.label,
-        }))}
-      />
+      {/* Under a field at the bottom, a choice of where to look waits for something to look for. */}
+      {foot && !text ? null : (
+        <Tabs
+          label="แหล่งเพลง"
+          value={source}
+          onChange={setPicked}
+          items={SOURCES.map((s) => ({
+            value: s.value,
+            title: s.hint,
+            disabled: soon(s.value),
+            label: soon(s.value) ? `${s.label} · เร็ว ๆ นี้` : s.label,
+          }))}
+        />
+      )}
 
       {isLink(text) && isSoundCloudLink(text) && sources?.soundcloud !== true ? (
         <p role="status" className={styles.note}>

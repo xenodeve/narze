@@ -1,20 +1,40 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { GuildSuggestions } from "@/components/catalog/suggestions";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import { CatalogSearch } from "@/components/catalog";
 import { LockReason } from "@/components/controls/parts";
-import { QuickAdd } from "@/components/now-playing/quick-add";
-import { usePlayback } from "@/lib/use-playback";
-import { FaceHead } from "./face-parts";
+import { OftenList, useOften } from "@/components/often";
+import { Sheet } from "@/components/sheet";
+import { SkeletonRows } from "@/components/skeleton";
+import { addSong } from "@/lib/add-song";
+import { usePassingMessage, usePlayback } from "@/lib/use-playback";
 import type { FaceProps } from "./faces";
 import shared from "./phone-player.module.css";
 import styles from "./search-face.module.css";
 import { SongStrip } from "./song-strip";
 
+// Loaded when the Queue is first opened (#140).
+const QueueAndKeys = dynamic(() => import("./queue-body").then((m) => m.QueueAndKeys), {
+  ssr: false,
+  loading: () => <SkeletonRows rows={4} />,
+});
+
+/** What the server plays most, before anything is typed. */
+const SHOWN = 6;
+/** Words to try, in the one line they have. */
+const TIPS = 4;
+
 /** Search first (#198): the field at the bottom edge, what it finds above it, and the song in one line on top. */
-export default function SearchFace({ guildId, player, state, track, before, after }: FaceProps) {
-  const { permission, voice } = player;
+export default function SearchFace({ guildId, player, state, track }: FaceProps) {
+  const { permission } = player;
+  const { canControl } = permission;
   const playback = usePlayback(guildId, state);
+  const { message, dismiss } = playback;
+  usePassingMessage(message, dismiss);
+  const [queue, setQueue] = useState(false);
+  const often = useOften(guildId, SHOWN);
+  const artists = [...new Set(often?.map((s) => s.artist).filter(Boolean))].slice(0, TIPS);
   const face = useRef<HTMLDivElement>(null);
 
   // A phone's keyboard lies over the bottom of the page without making it shorter: the field moves up by that much.
@@ -37,21 +57,55 @@ export default function SearchFace({ guildId, player, state, track, before, afte
     };
   }, []);
 
+  const songs = <OftenList guildId={guildId} songs={often} limit={SHOWN} />;
+  const openQueue = (
+    <button type="button" className="btn slim" onClick={() => setQueue(true)} aria-haspopup="dialog">
+      คิว <span className="num">{state.queue.length}</span>
+    </button>
+  );
   return (
     <div ref={face} className={styles.face}>
-      <FaceHead state={state} voice={voice} before={before} after={after} />
-      <SongStrip heading="h1" state={state} track={track} permission={permission} playback={playback} />
-      {permission.canControl ? null : (
-        <LockReason className={shared.reason} permission={permission} testId="control-reason" />
-      )}
-      {playback.message ? (
-        <p role="alert" className={shared.message} data-testid="control-message">
-          {playback.message}
-        </p>
-      ) : null}
-      <div className={styles.results} data-own-scroll>
-        <QuickAdd guildId={guildId} fieldLast idle={(play) => <GuildSuggestions guildId={guildId} play={play} />} />
+      <div className={styles.now}>
+        <SongStrip heading state={state} track={track} permission={permission} playback={playback} />
+        {message ? (
+          <p role="alert" className={`${shared.message} ${shared.inset}`} data-testid="control-message">
+            {message}
+          </p>
+        ) : null}
       </div>
+      <div className={styles.results} data-own-scroll>
+        {canControl ? (
+          <CatalogSearch
+            guildId={guildId}
+            onPlay={(song) => void addSong({ id: guildId }, song)}
+            idle={songs}
+            foot={(search, typed) => (
+              <div className={styles.tips}>
+                {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser we support */}
+                <div className="tabs" role="group" aria-label="ลองค้น">
+                  {typed
+                    ? null
+                    : artists.map((name) => (
+                        <button key={name} type="button" onClick={() => search(name)}>
+                          {name}
+                        </button>
+                      ))}
+                </div>
+                {openQueue}
+              </div>
+            )}
+          />
+        ) : (
+          <>
+            <LockReason permission={permission} testId="control-reason" />
+            {songs}
+          </>
+        )}
+      </div>
+      {canControl ? null : <div className={`${shared.foot} ${styles.foot}`}>{openQueue}</div>}
+      <Sheet open={queue} title="คิวและปุ่มควบคุม" onClose={() => setQueue(false)}>
+        <QueueAndKeys guildId={guildId} player={player} state={state} playback={playback} />
+      </Sheet>
     </div>
   );
 }

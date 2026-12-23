@@ -1,5 +1,5 @@
 import type { PlayerState, Track } from "@narze/shared";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import type { PhoneMode } from "@/lib/phone-mode";
 import type { PlayerView } from "@/lib/use-player";
 
@@ -9,11 +9,6 @@ export interface FaceProps {
   player: Extract<PlayerView, { status: "ready" }>;
   state: PlayerState;
   track: Track;
-  /** The Queue lies over all of it. */
-  covered: boolean;
-  /** The two ends of its top row. */
-  before: ReactNode;
-  after: ReactNode;
   /** Opens the search that adds a song. */
   onAdd: () => void;
 }

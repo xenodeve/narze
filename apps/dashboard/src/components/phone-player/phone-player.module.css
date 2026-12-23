@@ -1,20 +1,41 @@
 /*
- * A phone's player (#188): it fills the screen under the top bar, and slides down until its top edge
- * is the playing bar's. --y is how far the finger has dragged it, --show how much of it a drag from
- * the bar has uncovered; both are set only while dragging.
+ * A phone's player (#188). --k is 0 when it fills the screen and 1 when it is folded into the bar above
+ * the bottom menu; it follows the finger, and glides when let go.
  */
+@property --k {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.root {
+  transition: --k var(--t-glide) var(--ease);
+}
+
+.root[data-drag] {
+  user-select: none;
+  -webkit-user-select: none;
+  transition: none;
+}
+
 .sheet {
-  --folded: calc(100% - var(--dock-h));
   /* What shows of the Queue under the song, and what the song itself then keeps clear at the bottom. */
   --peek: calc(72px + env(safe-area-inset-bottom));
-  --below: 0px;
+  --px: max(var(--gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+  --corner: calc(min(1, var(--k) * 12) * var(--r-window));
   position: fixed;
-  inset: var(--nav-h) 0 0;
-  /* Over the bar and the bottom menu, under the top bar and its voice sheet. */
-  z-index: 6;
+  inset: 0;
+  /* Over the top bar, the playing bar and the bottom menu, under a toast. */
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
   overflow: clip;
+  border-radius: var(--corner) var(--corner) 0 0;
   background: var(--bg);
-  transform: translateY(clamp(0px, var(--y, 0px), var(--folded)));
+  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / calc(var(--k) * 0.6));
+  opacity: min(1, (1 - var(--k)) * 4);
+  /* 125px: DOCK in index.tsx. */
+  transform: translateY(calc(var(--k) * (100dvh - 125px)));
   /* Up and down is ours: no scroll, no pull-to-refresh. Sideways and pinching stay the browser's. */
   touch-action: pan-x pinch-zoom;
 }
@@ -30,6 +51,8 @@
  */
 .sheet [data-own-scroll] {
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
   touch-action: pan-y pinch-zoom;
 }
 
@@ -37,150 +60,98 @@
   touch-action: pan-y pinch-zoom;
 }
 
-/* Modes with no edge of the Queue under them (#198): it is on screen already, or a button in the top row opens it. */
-.sheet:is([data-face="split"], [data-face="timeline"], [data-face="search"]) {
-  --peek: 0px;
-  --below: env(safe-area-inset-bottom);
-}
-
-.sheet:focus-visible {
-  outline: none;
-}
-
-.root[data-open="false"] .sheet {
-  opacity: var(--show, 0);
-  transform: translateY(clamp(0px, calc(var(--folded) + var(--y, 0px)), var(--folded)));
-  pointer-events: none;
-}
-
-/* On the move it is a sheet; at rest it is the screen. */
-.root[data-slide] .sheet {
-  border-radius: var(--r-window) var(--r-window) 0 0;
-  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.3);
-}
-
-/* Under a finger it follows at once. */
-.root[data-slide]:not([data-drag]) .sheet {
-  transition:
-    transform var(--t-glide) var(--ease),
-    opacity 80ms linear;
-}
-
-/* The bar comes back only once the player is almost down on it. */
-.root[data-slide][data-open="false"]:not([data-drag]) .sheet {
-  transition:
-    transform var(--t-glide) var(--ease),
-    opacity 120ms linear 260ms;
-}
-
-.root[data-drag] {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-@starting-style {
-  .root[data-slide][data-open="true"] .sheet {
-    opacity: 0;
-    transform: translateY(var(--folded));
-  }
-}
-
-/* The handle says it can be pulled. */
-.sheet::before {
-  content: "";
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  z-index: 2;
-  width: 36px;
-  height: 4px;
-  margin-left: -18px;
-  border-radius: 4px;
-  background: var(--ink-3);
-}
-
-.fold,
-.modeKey,
-.openQueue {
+/* The top bar's place and look, with what the player adds at both ends. */
+.head {
+  display: flex;
   flex: none;
-  height: 44px;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
+  align-items: center;
+  gap: 4px;
+  height: 57px;
+  padding: 0 var(--px);
 }
 
-.fold {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  margin-left: -10px;
-  padding: 0;
-  border: 0;
+.head > :first-child {
+  margin-left: -12px;
 }
 
-/* What changes the mode (#198), at the other end of the top row. */
-.modeKeys {
+.server {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.server > * {
+  flex: 1;
+}
+
+/* The fold button beside it is a chevron already. */
+.server > button > :global(.ico) {
+  display: none;
+}
+
+.modes {
   display: flex;
   flex: none;
   margin-right: -10px;
 }
 
-.modeKey {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  padding: 0;
-  border: 0;
-}
-
-.modeKey[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bg);
-}
-
-/* Where the Queue's edge does this job, it is not there. */
+/* Only where the Queue has no edge to pull, below. */
 .openQueue {
   display: none;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  font-size: 0.875rem;
-  white-space: nowrap;
 }
 
-.sheet[data-face="search"] .openQueue {
-  display: block;
+.face {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
 }
 
-:is(.fold, .modeKey, .openQueue, .plus):active {
-  transform: translateY(1px);
+.face[data-peek] {
+  padding-bottom: var(--peek);
 }
 
-@media (hover: hover) {
-  :is(.fold, .modeKey:not([aria-pressed="true"]), .openQueue, .plus):hover {
-    background: var(--fill);
-  }
+/* The song's own colour, behind it. */
+.glow {
+  position: relative;
+  isolation: isolate;
+  transition: --mood 800ms var(--ease-soft);
+}
+
+.glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--mood) 16%, transparent), transparent);
+  pointer-events: none;
+}
+
+.message {
+  flex: none;
+  color: var(--danger);
+  font-size: 0.8125rem;
+}
+
+.inset {
+  flex: none;
+  padding: 4px var(--px);
 }
 
 /*
- * The Queue (#189): a sheet inside the player. Down, --peek of it shows under the song; up, it covers
- * the player. --q is how far a finger has dragged it, set only while dragging.
+ * The Queue (#189): a sheet inside the player. Down, --peek of it shows under the song; up, it covers all but
+ * the top row. --q is how far a finger has dragged it, set only while dragging.
  */
-.face {
-  height: calc(100% - var(--peek));
-}
-
 .queue {
-  /* All of it stands on --surface, one step above the player. */
-  --bg: var(--surface);
+  --row: var(--surface);
   --down: calc(100% - var(--peek));
   position: absolute;
-  inset: 0;
-  z-index: 3;
+  inset: 57px 0 0;
+  z-index: 5;
   border-top: 1px solid var(--line);
   border-radius: var(--r-window) var(--r-window) 0 0;
-  background: var(--bg);
+  background: var(--surface);
   box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.3);
   transform: translateY(clamp(0px, calc(var(--down) + var(--q, 0px)), var(--down)));
   transition: transform var(--t-glide) var(--ease);
@@ -201,16 +172,12 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
   height: var(--peek);
-  padding: 10px max(var(--gutter), env(safe-area-inset-right)) env(safe-area-inset-bottom)
-    max(var(--gutter), env(safe-area-inset-left));
+  padding-bottom: env(safe-area-inset-bottom);
   border-radius: inherit;
   background: inherit;
 }
 
-/* Search first (#198) has none of it to show. Weak, so the place it has when held sideways (below) still wins. */
-:where(.sheet[data-face="search"]) .queue .edge,
 .queue[data-up="true"] .edge {
   height: 44px;
   padding: 0;
@@ -229,58 +196,31 @@
   pointer-events: none;
 }
 
+.edge > :global(.ib) {
+  margin: 10px var(--px) 0 -6px;
+}
+
 .pull {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 12px;
   align-self: stretch;
+  gap: 12px;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  padding: 10px var(--px) 0;
+}
+
+.pull:not(:last-child) {
+  padding-right: 14px;
 }
 
 .pull:focus-visible {
   outline-offset: -3px;
 }
 
-.next,
-.song,
-.author {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.next {
-  flex: 1;
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.count {
-  flex: none;
+.pull small {
   color: var(--ink-2);
   font-size: 0.8125rem;
-}
-
-.plus {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
 }
 
 .queueBody {
@@ -290,126 +230,58 @@
   padding-top: 44px;
 }
 
-.strip {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 12px;
-  height: 64px;
-  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 8px max(var(--gutter), env(safe-area-inset-left));
-}
-
-.cover {
-  flex: none;
-  width: 48px;
-  height: 48px;
-  overflow: hidden;
-  border-radius: var(--r1);
-  background: color-mix(in srgb, var(--ink) 12%, var(--bg));
-}
-
-.picture {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.words {
-  flex: 1;
-  min-width: 0;
-}
-
-.song,
-.author {
-  margin: 0;
-  line-height: 1.6;
-}
-
-.song {
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.author {
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
 /* The one part that scrolls, and only up and down; whose a drag in here is: startSwipe. */
 .list {
   flex: 1;
   min-height: 0;
-  padding: 16px max(var(--gutter), env(safe-area-inset-right)) 16px max(var(--gutter), env(safe-area-inset-left));
+  padding: 16px var(--px) 24px;
   overflow: hidden auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
   touch-action: pan-y pinch-zoom;
 }
 
-/* The controls' own line. With its tag, to win over the margin it has there. */
-p.reason {
-  margin-bottom: 16px;
+.past {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
 }
 
-/* In the place of the keys (#198). */
-.foot .reason {
+.past summary {
   min-height: 44px;
-  margin: 0;
-}
-
-.message {
-  flex: none;
-  margin: 0;
-  padding: 8px var(--gutter);
-  color: var(--danger);
+  padding: 10px 0;
+  color: var(--ink-2);
   font-size: 0.875rem;
+  cursor: pointer;
 }
 
 .foot {
   display: flex;
   flex: none;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 10px max(var(--gutter), env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom))
-    max(var(--gutter), env(safe-area-inset-left));
+  padding: 10px var(--px) calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
+  background: var(--bg);
 }
 
-.foot > :global(.btn) {
+.foot > :global(.btn),
+.foot > [role="status"] {
   flex: 1;
 }
 
-/* Search first has the same Queue with no edge of its own: out of sight until its button, or a swipe up, brings it. */
-.sheet[data-face="search"] .queue:not([data-up="true"]) {
-  visibility: hidden;
-  transition:
-    transform var(--t-glide) var(--ease),
-    visibility 0s linear var(--t-glide);
-}
-
-.root[data-drag] .sheet[data-face="search"] .queue {
-  visibility: visible;
-  transition: none;
-}
-
-.sheet[data-face="search"] .edge > .plus,
-.sheet[data-face="search"] .pull > span {
-  display: none;
-}
-
 /*
- * A phone held sideways (the same screens as the stage's own layout for it): the song needs all the
- * height, so no edge shows. The Queue button at the top opens it, and up here its edge is beside the song.
+ * A phone held sideways: the song needs all the height, so no edge shows. The Queue button in the top row
+ * opens it, and up here its edge is beside the song.
  */
 @media (min-width: 500px) and (max-height: 600px) {
   .sheet {
-    --peek: 0px;
-    --below: env(safe-area-inset-bottom);
+    --peek: env(safe-area-inset-bottom);
   }
 
   .openQueue {
-    display: block;
+    display: inline-flex;
   }
 
   .queue {
@@ -430,7 +302,7 @@ p.reason {
 
   .queue .edge,
   .queue[data-up="true"] .edge {
-    inset: 0 auto auto max(0px, calc(env(safe-area-inset-left) - 8px));
+    inset: 0 auto auto max(0px, calc(var(--px) - 16px));
     width: 60px;
     height: 56px;
     padding: 0;
@@ -440,8 +312,8 @@ p.reason {
     top: 26px;
   }
 
-  .edge > .plus,
-  .pull > span {
+  .edge > :global(.ib),
+  .pull > * {
     display: none;
   }
 
@@ -449,9 +321,8 @@ p.reason {
     padding-top: 4px;
   }
 
-  .queueBody .strip {
-    height: 60px;
-    padding-left: calc(60px + max(0px, env(safe-area-inset-left) - 8px));
+  .queueBody > :first-child {
+    padding-left: calc(var(--px) + 44px);
   }
 }
 
@@ -463,54 +334,19 @@ p.reason {
   width: 100%;
   min-height: 60px;
   padding: 0 10px;
-  border: 0;
   border-radius: var(--r2);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
 .choice[aria-current="true"] {
   background: var(--fill);
 }
 
-.choice:active {
-  transform: translateY(1px);
-}
-
 .choice:focus-visible {
   outline-offset: -2px;
-}
-
-.choice svg {
-  flex: none;
-}
-
-.choice .words > * {
-  display: block;
-  line-height: 1.6;
-}
-
-.choice b {
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.choice small {
-  color: var(--ink-2);
-  font-size: 0.8125rem;
 }
 
 @media (hover: hover) {
   .choice:hover {
     background: var(--fill);
   }
-}
-
-.failed {
-  margin: 0 0 8px;
-  color: var(--danger);
-  font-size: 0.875rem;
 }
