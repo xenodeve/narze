@@ -81,3 +81,7 @@ alter table public.listening_session_tracks enable row level security;
 revoke all on public.listening_session_tracks from anon, authenticated;
 revoke execute on function public.backfill_session_tracks() from public, anon, authenticated;
 revoke execute on function public.search_sessions(text, text) from public, anon, authenticated;
+-- The Bot and the Backend. Said here because a project may no longer grant new objects by default.
+grant select, insert, update, delete on public.listening_session_tracks to service_role;
+grant execute on function public.backfill_session_tracks() to service_role;
+grant execute on function public.search_sessions(text, text) to service_role;
