@@ -66,6 +66,62 @@ describe("Listening Sessions in Supabase, as the Bot writes them (#108)", () => 
   });
 });
 
+describe("songs of sessions saved before #194", () => {
+  const id = `${G}-legacy`;
+  const rows = async () =>
+    (await db.from("listening_session_tracks").select("*").eq("session_id", id).order("seq")).data;
+
+  test("the backfill gives each its own row, in order, of unknown visibility; running it again adds none", async () => {
+    const song = (title: string, playedAt: number) => ({
+      title,
+      author: "YOASOBI",
+      uri: `https://x.test/${title}`,
+      thumbnail: title === "b" ? "https://x.test/b.jpg" : null,
+      durationMs: 1,
+      playedAt,
+      requester,
+    });
+    const { error: insertError } = await db.from("listening_sessions").insert({
+      id,
+      guild_id: G,
+      guild_name: "Club",
+      start_time: 1_000,
+      is_active: false,
+      tracks: [song("a", 1_000), song("b", 2_000), song("a", 3_000)],
+      track_count: 3,
+    });
+    expect(insertError).toBeNull();
+    for (let run = 0; run < 2; run++) expect((await db.rpc("backfill_session_tracks")).error).toBeNull();
+    const found = await rows();
+    expect(found?.map((r) => [r.seq, r.title, r.played_at, r.channel_visible])).toEqual([
+      [0, "a", 1_000, null],
+      [1, "b", 2_000, null],
+      [2, "a", 3_000, null],
+    ]);
+    expect(found?.[1]).toEqual({
+      session_id: id,
+      seq: 1,
+      guild_id: G,
+      title: "b",
+      author: "YOASOBI",
+      uri: "https://x.test/b",
+      thumbnail: "https://x.test/b.jpg",
+      duration_ms: 1,
+      played_at: 2_000,
+      requester_id: U,
+      requester_name: "Uma",
+      requester_avatar_url: null,
+      channel_visible: null,
+    });
+  });
+
+  test("a deleted session takes its tracks with it", async () => {
+    expect(await rows()).toHaveLength(3);
+    await db.from("listening_sessions").delete().eq("id", id);
+    expect(await rows()).toEqual([]);
+  });
+});
+
 describe("Play History in Supabase (#108, spec #33)", () => {
   test("a play bumps the guild-user, user and guild rows together", async () => {
     const play = {
