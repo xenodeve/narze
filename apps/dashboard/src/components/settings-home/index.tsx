@@ -1,18 +1,23 @@
 "use client";
 
 import { isAtLeast } from "@narze/shared";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Face, SignInPrompt, SignOutButton } from "@/components/account";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
 import { SkeletonRows } from "@/components/skeleton";
 import { useAdminRole } from "@/lib/admin";
+import { saveSongSharing, songSharing } from "@/lib/history";
 import { useSession } from "@/lib/session";
 import { retryGuilds, useGuilds } from "@/lib/use-guilds";
 import styles from "./settings-home.module.css";
 
-/** Settings (#185): the account, each server's own settings, and the admin area for Admins. */
+// The supplied SquishSwitch for on/off settings (DESIGN.md), sized 38×22 to match Strata.
+const SquishSwitch = dynamic(() => import("@/components/vendor/squish-switch/SquishSwitch"), { ssr: false });
+
+/** Settings (#185): the account, my privacy (#195), each server's own settings, and the admin area for Admins. */
 export function SettingsHome() {
   const session = useSession();
   // Listed for Admins only (#110); the Backend refuses everyone else anyway.
@@ -37,6 +42,12 @@ export function SettingsHome() {
           <SignOutButton />
         </div>
       </section>
+      <section aria-labelledby="privacy-title">
+        <h2 id="privacy-title" className={styles.heading}>
+          ความเป็นส่วนตัว
+        </h2>
+        <Sharing key={session.userId} />
+      </section>
       <section aria-labelledby="servers-title">
         <h2 id="servers-title" className={styles.heading}>
           ตั้งค่าเซิร์ฟเวอร์
@@ -54,6 +65,84 @@ export function SettingsHome() {
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** Whether others see which songs I played (#195). It shows what is saved, never a guess. */
+function Sharing() {
+  const [shared, setShared] = useState<boolean | "loading" | "failed">("loading");
+  const [note, setNote] = useState<"saved" | "failed" | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const saving = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` asks again.
+  useEffect(() => {
+    let live = true;
+    void songSharing().then((mine) => live && setShared(mine?.shared ?? "failed"));
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  if (shared === "loading") {
+    return (
+      <div role="status" aria-busy="true" aria-label="กำลังโหลดการตั้งค่าความเป็นส่วนตัว">
+        <SkeletonRows rows={1} />
+      </div>
+    );
+  }
+  if (shared === "failed") {
+    const retry = () => {
+      setShared("loading");
+      setAttempt((n) => n + 1);
+    };
+    return <LoadError onRetry={retry}>โหลดการตั้งค่าความเป็นส่วนตัวไม่ได้</LoadError>;
+  }
+  const change = async (next: boolean) => {
+    // One save at a time, so the last answer is what is stored.
+    if (saving.current) return;
+    saving.current = true;
+    setShared(next);
+    setNote(null);
+    const saved = await saveSongSharing({ shared: next });
+    saving.current = false;
+    setShared(saved?.shared ?? !next);
+    setNote(saved ? "saved" : "failed");
+  };
+  return (
+    <>
+      <div className={styles.sharing}>
+        <label htmlFor="song-sharing" className={styles.text}>
+          <span className={styles.name}>แสดงชื่อฉันกับเพลงที่ฉันเปิด</span>
+          <span className={styles.meta}>
+            เปิด: คนในเซิร์ฟเวอร์เห็นชื่อคุณในเพลงล่าสุดกับประวัติ และเห็นเพลงที่คุณเปิดบ่อย
+            <br />
+            ปิด: เพลงยังขึ้นแต่ไม่มีชื่อ และไม่บอกเพลงที่คุณเปิดบ่อย
+            <br />
+            เพลงที่กำลังเล่น เพลงในคิว และเซสชันที่ฟังด้วยกัน บอกชื่อคนขอเสมอ
+          </span>
+        </label>
+        <SquishSwitch
+          id="song-sharing"
+          checked={shared}
+          onChange={(on: boolean) => void change(on)}
+          ariaLabel="แสดงชื่อฉันกับเพลงที่ฉันเปิด"
+          width={38}
+          height={22}
+          radius={11}
+          trackColor="var(--fill)"
+          trackOnColor="var(--accent)"
+        />
+      </div>
+      {note === "saved" ? (
+        <p role="status" className={styles.meta}>
+          บันทึกแล้ว
+        </p>
+      ) : null}
+      {note === "failed" ? (
+        <p role="alert" className={styles.error}>
+          บันทึกไม่สำเร็จ ลองอีกครั้ง
+        </p>
+      ) : null}
+    </>
   );
 }
 

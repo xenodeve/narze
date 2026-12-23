@@ -29,6 +29,7 @@
 }
 
 .account,
+.sharing,
 .row {
   display: flex;
   align-items: center;
@@ -38,7 +39,8 @@
   border-bottom: 1px solid var(--line);
 }
 
-.account {
+.account,
+.sharing {
   border-top: 1px solid var(--line);
 }
 
@@ -63,6 +65,35 @@
 .meta {
   margin: 0;
   color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.sharing label {
+  cursor: pointer;
+}
+
+.sharing .name {
+  white-space: normal;
+}
+
+.sharing .meta {
+  max-width: 60ch;
+  line-height: 1.7;
+}
+
+/* The 22px switch is pressed anywhere in 54×44px. */
+.sharing :global(.squish-switch)::after {
+  inset: -11px -8px;
+}
+
+/* The supplied switch turns the outline off; this puts the house ring back. */
+.sharing :global(.squish-switch):focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
   font-size: 0.8125rem;
 }
 
