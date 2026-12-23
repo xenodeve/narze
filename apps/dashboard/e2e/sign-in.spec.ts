@@ -55,7 +55,7 @@ test("Discord sign-in in a popup lists only Mutual Guilds, updates live, and Sig
   const owned = page.getByRole("main").locator(`[data-guild-id="${G_OWNED}"]`);
   const member = page.getByRole("main").locator(`[data-guild-id="${G_MEMBER}"]`);
   await expect(owned.getByTestId("guild-player")).toHaveText("ว่าง");
-  await expect(member.getByTestId("guild-player")).toHaveText("ว่าง");
+  await expect(member.getByTestId("guild-player")).toHaveText("ว่าง, ดูได้อย่างเดียว");
 
   // The Bot sets the summary, then announces it (RedisKeys.playerSummary).
   const summary: PlayerSummary = { playing: true, queueLength: 4, voiceChannelId: "55" };
