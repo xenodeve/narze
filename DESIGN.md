@@ -128,14 +128,13 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 | `SquishSwitch` | Guild setting toggles (24/7, autoplay, announce) and song sharing in Settings (#195), sized 38×22 to match Strata. Its words are part of the target. |
 | `SwipeRow` | Queue rows on touch: swipe left to remove. The row's X and handle do the same from a keyboard. |
 | `VoicePill` | Voice Command ("เล่นเพลง …", "ข้าม", "หยุด", "เสียง 40"), as a plain microphone at the end of the field that adds a song. |
-| `SloshGauge` | Expanded-player volume (interactive) and admin CPU / memory meters (read-only). |
+| `SloshGauge` | Admin CPU / memory meters (read-only). |
 | `Strands` | Inside the voice-command sheet while listening: the only canvas on the song page. |
-| `HalftoneReveal` | Artist and album headers (hover to reveal the photo). |
 
 ## 6. Effects budget
 
 - **At most one continuously animating canvas per view.** The song page has none until the voice sheet listens. Leaving the viewport pauses them (all vendored canvases already observe visibility).
-- Canvases mount client-only via `next/dynamic({ ssr: false })`. **WebGL** canvases (Strands, HalftoneReveal) also wait for a WebGL2 probe, and `?fx=0`, `prefers-reduced-motion`, `deviceMemory ≤ 2` and Save-Data render without them. `BotAvatar` and `ThinkingOrb` draw on a 2D canvas, need no probe, and honour reduced motion themselves.
+- Canvases mount client-only via `next/dynamic({ ssr: false })`. **WebGL** canvases (Strands) also wait for a WebGL2 probe, and `?fx=0`, `prefers-reduced-motion`, `deviceMemory ≤ 2` and Save-Data render without them. `BotAvatar` and `ThinkingOrb` draw on a 2D canvas, need no probe, and honour reduced motion themselves.
 - DPR capped at 2 for orbs/avatars and 1.5 for full-bleed canvases.
 - BotAvatar instances: at most 6 animating at once; roster views pass `seed` so blinks never sync, and off-screen ones pause themselves.
 
@@ -302,14 +301,13 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | `SquishSwitch` | สวิตช์ตั้งค่า guild (24/7, autoplay, ประกาศเพลง) และการแชร์เพลงในหน้าตั้งค่า (#195) ปรับขนาดเป็น 38×22 ให้ตรงกับ Strata กดที่ข้อความของสวิตช์ได้ด้วย |
 | `SwipeRow` | แถวคิวบนจอสัมผัส ปัดซ้ายเพื่อลบ ส่วนคีย์บอร์ดใช้ปุ่ม X กับที่จับของแถว |
 | `VoicePill` | สั่งงานด้วยเสียง ("เล่นเพลง …", "ข้าม", "หยุด", "เสียง 40") เป็นไมโครโฟนเปล่าอยู่ท้ายช่องที่ใช้เพิ่มเพลง |
-| `SloshGauge` | ปรับเสียงตอนขยาย player (กดเลื่อนได้) และมาตรวัด CPU / memory ในหน้า admin (ดูอย่างเดียว) |
+| `SloshGauge` | มาตรวัด CPU / memory ในหน้า admin (ดูอย่างเดียว) |
 | `Strands` | อยู่ใน sheet สั่งงานด้วยเสียงตอนกำลังฟัง เป็น canvas ตัวเดียวของหน้าเพลง |
-| `HalftoneReveal` | ส่วนหัวหน้าศิลปินและอัลบั้ม (ชี้เมาส์เพื่อเผยรูปจริง) |
 
 ## 6. งบเอฟเฟกต์
 
 - **หนึ่งหน้าจอมี canvas ที่ขยับต่อเนื่องได้ไม่เกินหนึ่งตัว** หน้าเพลงไม่มีเลยจนกว่า sheet เสียงจะเริ่มฟัง เลื่อนพ้นจอแล้วทุกตัวหยุด (component ที่รับมาทุกตัวคอยดูการมองเห็นของตัวเองอยู่แล้ว)
-- canvas โหลดฝั่ง client เท่านั้นผ่าน `next/dynamic({ ssr: false })` canvas ที่เป็น **WebGL** (Strands, HalftoneReveal) ต้องรอตรวจว่ามี WebGL2 ก่อนด้วย และถ้าเจอ `?fx=0`, `prefers-reduced-motion`, `deviceMemory ≤ 2` หรือ Save-Data จะแสดงหน้าโดยไม่มี canvas พวกนี้ ส่วน `BotAvatar` กับ `ThinkingOrb` วาดบน canvas 2D ไม่ต้องตรวจ WebGL และรองรับการลดการเคลื่อนไหวในตัวเอง
+- canvas โหลดฝั่ง client เท่านั้นผ่าน `next/dynamic({ ssr: false })` canvas ที่เป็น **WebGL** (Strands) ต้องรอตรวจว่ามี WebGL2 ก่อนด้วย และถ้าเจอ `?fx=0`, `prefers-reduced-motion`, `deviceMemory ≤ 2` หรือ Save-Data จะแสดงหน้าโดยไม่มี canvas พวกนี้ ส่วน `BotAvatar` กับ `ThinkingOrb` วาดบน canvas 2D ไม่ต้องตรวจ WebGL และรองรับการลดการเคลื่อนไหวในตัวเอง
 - จำกัด DPR ไว้ที่ 2 สำหรับ orb/avatar และ 1.5 สำหรับ canvas เต็มจอ
 - BotAvatar ขยับพร้อมกันได้ไม่เกิน 6 ตัว หน้ารายชื่อส่ง `seed` ให้กะพริบตาไม่พร้อมกัน ตัวที่พ้นจอหยุดเอง
 
