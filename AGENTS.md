@@ -67,6 +67,8 @@ use the quoted absolute paths `"C:\Users\xenod\.bun\bin\bun.exe"` and `"C:\Progr
 | `bun run e2e` | Playwright end-to-end (in CI normally; run by the T4 gate during no-CI mode, #116) |
 | `git config core.hooksPath .githooks` | enable the pre-push guards — once per clone |
 
+Pictures (#192, optional): the sign-in page and songs without artwork use sixteen pictures kept outside this public repo. Copy `art-01.jpg` … `art-16.jpg` into `apps/dashboard/public/art/` **before** `bun run build`, and build again after changing them. The folder is ignored by git: never commit it, and serve it on a private network only. Without all sixteen the Dashboard builds with its fallbacks (`DESIGN.md` §4).
+
 Infra for local work: **`bun run infra:up`** starts Redis and Supabase local (Auth + REST + Postgres) and applies migrations — `verify` and `e2e` need both. Sign-in uses the fake Discord unless real credentials are in your shell (`supabase/README.md`, ADR-0005). Real audio: `docker compose --profile audio up -d lavalink`.
 
 ## Coding guidelines
