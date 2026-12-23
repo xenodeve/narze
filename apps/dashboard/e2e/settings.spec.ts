@@ -152,10 +152,21 @@ test("now-playing notifications fire on a track change only while opted in and a
   await expect.poll(shown).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { __shown: string[] }).__shown[0])).toContain("Second");
 
+  // On another page it still tells, once (#187).
+  const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
+  await menu.getByRole("link", { name: "ที่ถูกใจ" }).click();
+  await expect(page.getByTestId("playing-bar")).toContainText("Second");
+  await publishTrack("Elsewhere");
+  await expect(page.getByTestId("playing-bar")).toContainText("Elsewhere");
+  await expect.poll(shown).toBe(2);
+  await menu.getByRole("link", { name: "เพลง", exact: true }).click();
+  await expect(page.getByTestId("now-title")).toHaveText("Elsewhere");
+  await expect(bell).toHaveAttribute("aria-pressed", "true");
+
   await bell.click();
   await expect(bell).toHaveAttribute("aria-pressed", "false");
   await publishTrack("Third");
   await expect(page.getByTestId("now-title")).toHaveText("Third");
   await page.waitForTimeout(300);
-  expect(await shown()).toBe(1);
+  expect(await shown()).toBe(2);
 });
