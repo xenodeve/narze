@@ -2,68 +2,61 @@
 
 import type { TopSong } from "@narze/shared";
 import { useEffect, useId, useState } from "react";
+import { PickRow } from "@/components/pick-row";
+import type { PlayTarget } from "@/components/select-server";
 import { topPlayed } from "@/lib/history";
-import styles from "./top-played.module.css";
 
-function List({ title, rows, onPlay }: { title: string; rows: TopSong[]; onPlay: (row: TopSong) => void }) {
-  const id = useId();
-  if (rows.length === 0) return null;
-  return (
-    <section className={styles.list} aria-labelledby={id}>
-      <h2 id={id} className={styles.heading}>
-        {title}
-      </h2>
-      <ol className={styles.rows}>
-        {rows.map((row) => (
-          // One row per title and artist.
-          <li key={`${row.title}\n${row.artist}`} className={styles.row} data-testid="top-played">
-            <span className={styles.text}>
-              <span className={styles.title}>{row.title}</span>
-              <span className={styles.meta}>{row.artist}</span>
-            </span>
-            <span className={`num ${styles.meta}`}>{row.playCount} ครั้ง</span>
-            <button type="button" className={styles.play} onClick={() => onPlay(row)} aria-label={`เล่น ${row.title}`}>
-              ▶
-            </button>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
+/** Shown per list. */
+const SHOWN = 6;
 
 /**
- * Spec #84, on Search before anything is typed (#185): my top-played, and those of `guild`, the
- * Current Guild; each a click away from playing.
+ * The songs played most (spec #84), in `guildId` or by the user themself; nothing while there are none.
+ * Search offers both before anything is typed (#185).
  */
-export function TopPlayedPanel({
-  guild,
+export function TopPlayed({
+  title,
+  guildId,
+  mine = false,
+  max = SHOWN,
   onPlay,
 }: {
-  guild: { id: string; name: string } | null;
-  onPlay: (target: { title: string; query: string }) => void;
+  title: string;
+  /** Where a song would go, and whose songs these are unless they are `mine`. */
+  guildId?: string;
+  mine?: boolean;
+  max?: number;
+  onPlay: (target: PlayTarget) => unknown;
 }) {
-  const [mine, setMine] = useState<TopSong[]>([]);
-  const [server, setServer] = useState<TopSong[]>([]);
-  const guildId = guild?.id;
+  const id = useId();
+  const [rows, setRows] = useState<TopSong[]>([]);
+  const of = mine ? "" : guildId;
   useEffect(() => {
-    void topPlayed({ me: true }).then((rows) => setMine(rows ?? []));
-  }, []);
-  useEffect(() => {
-    setServer([]);
-    if (!guildId) return;
+    setRows([]);
+    if (of === undefined) return;
     let current = true;
-    void topPlayed({ guildId }).then((rows) => current && setServer(rows ?? []));
+    void topPlayed(of ? { guildId: of } : { me: true }, max).then((found) => current && setRows(found ?? []));
     return () => {
       current = false;
     };
-  }, [guildId]);
-  const play = (row: TopSong) => onPlay({ title: row.title, query: row.uri });
-  if (mine.length === 0 && server.length === 0) return null;
+  }, [of, max]);
+  if (rows.length === 0) return null;
   return (
-    <div className={styles.panel}>
-      <List title="เพลงที่คุณเล่นบ่อย" rows={mine} onPlay={play} />
-      <List title={`เพลงฮิตใน ${guild?.name ?? ""}`} rows={server} onPlay={play} />
-    </div>
+    <section aria-labelledby={id}>
+      <h2 id={id} className="lead">
+        {title}
+      </h2>
+      <ol>
+        {rows.map((row) => (
+          <PickRow
+            // One row per title and artist.
+            key={`${row.title}\n${row.artist}`}
+            guildId={guildId}
+            song={{ ...row, artwork: row.thumbnail }}
+            onPlay={onPlay}
+            testId="top-played"
+          />
+        ))}
+      </ol>
+    </section>
   );
 }

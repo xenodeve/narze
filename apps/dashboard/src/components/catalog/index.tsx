@@ -1,21 +1,24 @@
 "use client";
 
+import { PlayIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
 import type { SearchAlbum, SearchArtist, SearchResponse, SearchSource, SearchTrack } from "@narze/shared";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
+import { LockReason } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
-import { LikeButton } from "@/components/like-button";
+import { Icon } from "@/components/icon";
 import { LoadError } from "@/components/load-error";
 import { formatTime } from "@/components/now-playing/seek";
+import { PickRow, type PickSong, useSongPlace } from "@/components/pick-row";
 import { SearchField } from "@/components/search-field";
 import type { PlayTarget } from "@/components/select-server";
 import { Tabs } from "@/components/tabs";
 import { VoiceControl } from "@/components/voice";
-import { isSoundCloudLink, isSpotifyCollectionLink, searchCatalog, sourceBadge, useSources } from "@/lib/catalog";
-import { REASON_TH } from "@/lib/control";
+import { isSoundCloudLink, isSpotifyCollectionLink, searchCatalog, useSources } from "@/lib/catalog";
 import { initial } from "@/lib/format";
 import { useUserId } from "@/lib/session";
 import { usePlayer } from "@/lib/use-player";
+import { useWide } from "@/lib/use-wide";
 import styles from "./catalog.module.css";
 import { Thinking } from "./thinking";
 
@@ -31,6 +34,15 @@ export const SOURCES: Array<{ value: SearchSource; label: string; hint: string }
 const isPlaylistLink = (text: string) => /^https?:\/\/\S+(list=|\/playlist\/|\/album\/)/i.test(text.trim());
 const isLink = (text: string) => /^https?:\/\//i.test(text.trim());
 
+/** What a search found, as a row takes it. */
+export const pickOf = (t: SearchTrack): PickSong => ({
+  title: t.title,
+  uri: t.uri,
+  artist: t.artist,
+  artwork: t.thumbnail,
+  durationMs: t.duration,
+});
+
 /** Where an artist card goes: Spotify artists have a page, YouTube channels theirs. */
 const artistHref = (a: SearchArtist) => (a.youtubeUrl ? `/channel/${a.id}` : `/artist/${a.id}`);
 
@@ -41,7 +53,7 @@ function Art({
   name,
   size,
 }: {
-  className: string | undefined;
+  className?: string;
   image?: string | null;
   name: string;
   size: number;
@@ -56,151 +68,101 @@ function Art({
   );
 }
 
-function PlusIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
-      <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-/** Whose song it is and where it comes from, under its title. */
-function TrackSub({ track, time = false }: { track: SearchTrack; time?: boolean }) {
-  return (
-    <span className={styles.sub}>
-      <span className={styles.artist}>{track.artist}</span>
-      {time ? <span className={`num ${styles.length}`}>{formatTime(track.duration)}</span> : null}
-      <span className={`mono ${styles.badge}`}>{sourceBadge(track)}</span>
-      {track.isVideo ? <span className={`mono ${styles.badge}`}>VIDEO</span> : null}
-    </span>
-  );
-}
-
-/** The round "+" at the end of a song's row: adds it to the end of the Queue. */
-export function AddButton({ title, onClick }: { title: string; onClick: () => void }) {
-  return (
-    <button type="button" className={styles.add} onClick={onClick} aria-label={`เพิ่ม ${title} ต่อคิว`} title="เพิ่มต่อคิว">
-      <PlusIcon />
-    </button>
-  );
-}
-
-/** A song in a list: like it, play it next, or add it to the end of the Queue (#190). */
-export function SongRow({ track, onPlay }: { track: SearchTrack; onPlay: (item: PlayTarget) => void }) {
-  const item = { title: track.title, query: track.uri };
-  return (
-    <li className={styles.row} data-testid="song-row">
-      <Cover artwork={track.thumbnail} uri={track.uri} />
-      <span className={styles.text}>
-        <span className={styles.title}>{track.title}</span>
-        <TrackSub track={track} />
-      </span>
-      <span className={`num ${styles.time}`}>{formatTime(track.duration)}</span>
-      <LikeButton track={track} />
-      <button
-        type="button"
-        className={styles.next}
-        onClick={() => onPlay({ ...item, how: "next" })}
-        aria-label={`เล่นถัดไป: ${track.title}`}
-      >
-        เล่นถัดไป
-      </button>
-      <AddButton title={track.title} onClick={() => onPlay(item)} />
-    </li>
-  );
-}
-
-/** Said before "เล่นเลย" is pressed (#191): the song it would cut, or why it cannot. Mounted per Guild. */
-function CutNote({ guildId }: { guildId: string }) {
-  const view = usePlayer(guildId, useUserId());
-  if (view.status !== "ready") return CUT_UNKNOWN;
-  if (!view.permission.canControl) return REASON_TH[view.permission.reason];
-  // Paused counts: it is cut all the same.
-  const current = view.state?.current;
-  return current ? `เล่นเลย จะตัดเพลง “${current.title}” ที่เล่นอยู่` : "ตอนนี้ไม่มีเพลงเล่นอยู่";
-}
-const CUT_UNKNOWN = "เล่นเลย จะตัดเพลงที่เล่นอยู่ ถ้ามี";
-
 /**
- * The best match as a large card (#190): its cover, and what people came to do as real buttons. An
- * artist has a page instead; an album has one too, and goes in the Queue whole. Only a song plays
- * now (#191): the Bot can undo that for one song, not for an album.
+ * The best match as a card (#190), with what people came to do as real buttons. An artist has a page
+ * instead; an album has one too, and goes in the Queue whole. Only a song plays now (#191): the Bot can
+ * undo that for one song, not for an album.
  */
-function TopResult({
+function TopHit({
   result,
   guildId,
   onPlay,
 }: {
   result: TopResultData;
-  guildId?: string;
+  guildId: string;
   onPlay: (item: PlayTarget) => void;
 }) {
-  const noteId = useId();
-  const playsNow = result.type === "track";
-  // Spec #90: the top result says how well it matched.
-  const percent = Math.min(100, Math.round(result.score * 100));
+  const id = useId();
   const { name, query, page } = cardOf(result);
+  const song = result.type === "track" ? result.data : null;
+  const place = useSongPlace(guildId, { title: name, uri: query ?? "", artist: song?.artist ?? "" });
+  const playsNow = song !== null && !place.playing;
   return (
-    <section className={styles.top} data-testid="top-result" aria-labelledby={`${noteId}-title`}>
-      {result.type === "track" ? (
-        <Cover className={styles.cover} size={208} artwork={result.data.thumbnail} uri={result.data.uri} />
+    <section className={styles.tophit} data-testid="top-result" aria-label="ผลที่ตรงที่สุด">
+      {song ? (
+        <Cover size={208} artwork={song.thumbnail} uri={song.uri} />
       ) : (
         <Art
           size={208}
-          className={`${styles.cover} ${result.type === "artist" ? styles.round : ""}`}
-          image={result.data.imageUrl}
+          className={result.type === "artist" ? styles.round : styles.square}
+          image={result.type === "track" ? null : result.data.imageUrl}
           name={name}
         />
       )}
-      <div className={styles.about}>
-        <p className={styles.kicker}>
-          ผลลัพธ์ที่ตรงที่สุด · <span className="num">ตรง {percent}%</span>
-        </p>
-        <h2 id={`${noteId}-title`} className={styles.topName}>
-          {page ? <Link href={page.href}>{name}</Link> : name}
-        </h2>
-        {result.type === "track" ? <TrackSub track={result.data} time /> : null}
-        {result.type === "album" ? (
-          <span className={styles.sub}>
+      <div className={styles.info}>
+        <h2 className="song">{page ? <Link href={page.href}>{name}</Link> : name}</h2>
+        {song ? (
+          <p className="sub">
+            {song.artist} <span className="num">{formatTime(song.duration)}</span>
+          </p>
+        ) : result.type === "album" ? (
+          <p className="sub">
             {result.data.artistName}
-            {result.data.releaseDate ? ` · ${result.data.releaseDate.slice(0, 4)}` : ""}
-          </span>
+            {result.data.releaseDate ? ` ${result.data.releaseDate.slice(0, 4)}` : ""}
+          </p>
         ) : null}
-      </div>
-      <div className={styles.actions}>
-        {query && playsNow ? (
-          <button
-            type="button"
-            className={`${styles.action} ${styles.main}`}
-            onClick={() => onPlay({ title: name, query, how: "now" })}
-            aria-describedby={noteId}
-          >
-            <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-              <path d="M4 2.5v11l9-5.5z" fill="currentColor" />
-            </svg>
-            เล่นเลย
-          </button>
+        <p className="by">
+          {result.type === "artist"
+            ? "ศิลปิน"
+            : result.type === "album"
+              ? "อัลบั้ม"
+              : place.playing
+                ? "กำลังเล่นอยู่ตอนนี้"
+                : place.place > 0
+                  ? `อยู่ในคิว ลำดับที่ ${place.place}`
+                  : place.ready
+                    ? "ยังไม่อยู่ในคิว"
+                    : null}
+        </p>
+        {page || !place.locked ? (
+          <div className={styles.acts}>
+            {query && !place.locked ? (
+              <>
+                {playsNow ? (
+                  <button
+                    type="button"
+                    className="btn ink"
+                    onClick={() => onPlay({ title: name, query, how: "now" })}
+                    aria-describedby={place.busy ? id : undefined}
+                  >
+                    <Icon icon={PlayIcon} fill />
+                    เล่นเลย
+                  </button>
+                ) : null}
+                {place.busy || !song ? (
+                  <button type="button" className="btn" onClick={() => onPlay({ title: name, query })}>
+                    <Icon icon={PlusSignIcon} />
+                    เพิ่มต่อคิว
+                  </button>
+                ) : null}
+                {place.busy ? (
+                  <button type="button" className="text" onClick={() => onPlay({ title: name, query, how: "next" })}>
+                    เล่นถัดไป
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+            {page ? (
+              <Link className="btn" href={page.href}>
+                {page.label}
+              </Link>
+            ) : null}
+          </div>
         ) : null}
-        {query ? (
-          <>
-            <button type="button" className={styles.action} onClick={() => onPlay({ title: name, query })}>
-              <PlusIcon />
-              เพิ่มต่อคิว
-            </button>
-            <button type="button" className={styles.action} onClick={() => onPlay({ title: name, query, how: "next" })}>
-              เล่นถัดไป
-            </button>
-          </>
-        ) : null}
-        {page ? (
-          <Link className={styles.action} href={page.href}>
-            {page.label}
-          </Link>
-        ) : null}
-        {result.type === "track" ? <LikeButton track={result.data} /> : null}
-        {playsNow ? (
-          <p id={noteId} className={styles.cut}>
-            {guildId ? <CutNote key={guildId} guildId={guildId} /> : CUT_UNKNOWN}
+        {/* Said before it is pressed (#191). Paused counts: it is cut all the same. */}
+        {playsNow && place.busy && !place.locked ? (
+          <p id={id} className="by">
+            {place.current ? `เล่นเลย จะตัดเพลง “${place.current.title}” ที่เล่นอยู่` : "เล่นเลย จะตัดเพลงที่เล่นอยู่ ถ้ามี"}
           </p>
         ) : null}
       </div>
@@ -233,14 +195,15 @@ function cardOf(result: TopResultData): {
 }
 
 /**
- * Catalog search (#105, spec #57, #85, #90): a source tab, a debounced query (250 ms), the best
- * match as a card (#190), then the other songs, artists and albums. A pasted link plays as one item.
+ * Catalog search (#105, spec #57, #85, #90): a source tab, a debounced query (250 ms), then the songs,
+ * artists and albums it finds. A pasted link plays as one item.
  */
 export function CatalogSearch({
   onPlay,
   guildId,
   idle,
   fieldLast,
+  top = false,
 }: {
   onPlay: (item: PlayTarget) => void;
   /** Where a song would go, when that is known. */
@@ -249,13 +212,17 @@ export function CatalogSearch({
   idle?: ReactNode;
   /** The field stays at the bottom of the box this scrolls in, near the thumb (#198). It is still first to read. */
   fieldLast?: boolean;
+  /** It is what the page is for: the best match is a card (#190), and a user who may only watch is told why. */
+  top?: boolean;
 }) {
+  const wide = useWide();
+  const player = usePlayer(guildId ?? "", useUserId());
+  const permission = player.status === "ready" ? player.permission : null;
   const sources = useSources();
-  // #157: without Spotify the Spotify tabs say "coming soon" and search opens on YouTube Music.
+  // #157: without Spotify its two sources are left out, and search opens on YouTube Music.
   const spotifyOff = sources?.spotify === false;
   const [picked, setPicked] = useState<SearchSource | null>(null);
   const source: SearchSource = picked ?? (spotifyOff ? "youtubemusic" : "spotify-api");
-  const soon = (s: SearchSource) => spotifyOff && (s === "spotify" || s === "spotify-api");
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResponse | null | "failed">(null);
   const [searching, setSearching] = useState(false);
@@ -291,13 +258,14 @@ export function CatalogSearch({
   const found = result !== null && result !== "failed" && !isEmpty(result) ? result : null;
 
   return (
-    <div className={styles.search} data-field-last={fieldLast || undefined}>
+    <div className={styles.search} data-top={top || undefined} data-field-last={fieldLast || undefined}>
       <div className={styles.field}>
         <SearchField
           value={query}
           onChange={setQuery}
           label="ค้นหาเพลง ศิลปิน หรืออัลบั้ม"
-          placeholder="ชื่อเพลง ศิลปิน หรือวางลิงก์"
+          placeholder="ค้นหาเพลงหรือวางลิงก์"
+          autoFocus={top && wide}
         >
           {searching && found ? <Thinking label="กำลังค้นหา" /> : null}
           {guildId ? <VoiceControl key={guildId} guildId={guildId} /> : null}
@@ -307,39 +275,39 @@ export function CatalogSearch({
         label="แหล่งเพลง"
         value={source}
         onChange={setPicked}
-        items={SOURCES.map((s) => ({
+        items={SOURCES.filter((s) => !spotifyOff || !s.value.startsWith("spotify")).map((s) => ({
           value: s.value,
           title: s.hint,
-          disabled: soon(s.value),
-          label: soon(s.value) ? `${s.label} · เร็ว ๆ นี้` : s.label,
+          label: s.label,
         }))}
       />
+      {top && permission?.canControl === false ? <LockReason permission={permission} /> : null}
 
       {isLink(text) && isSoundCloudLink(text) && sources?.soundcloud !== true ? (
-        <p role="status" className={styles.note}>
+        <p role="status" className="empty">
           SoundCloud รองรับเร็ว ๆ นี้
         </p>
       ) : isLink(text) && spotifyOff && isSpotifyCollectionLink(text) ? (
-        <p role="status" className={styles.note}>
+        <p role="status" className="empty">
           Spotify รองรับเร็ว ๆ นี้ ตอนนี้วางลิงก์เพลงเดี่ยวของ Spotify ได้
         </p>
       ) : isLink(text) ? (
-        <button type="button" className={styles.primary} onClick={() => onPlay({ title: text, query: text })}>
+        <button type="button" className="btn ink" onClick={() => onPlay({ title: text, query: text })}>
           {isPlaylistLink(text) ? "เล่น Playlist นี้" : "เล่นลิงก์นี้"}
         </button>
       ) : found ? (
-        <Results result={found} guildId={guildId} onPlay={onPlay} />
+        <Results result={found} guildId={guildId ?? ""} top={top} onPlay={onPlay} />
       ) : searching ? (
         <div className={styles.wait}>
           <Thinking label="กำลังค้นหา" size={64} />
-          <p className={styles.note} aria-hidden="true">
+          <p className="by" aria-hidden="true">
             กำลังค้นหา
           </p>
         </div>
       ) : result === "failed" ? (
         <LoadError onRetry={() => setAttempt((n) => n + 1)}>ค้นหาไม่สำเร็จ</LoadError>
       ) : result ? (
-        <p role="status" className={styles.none}>
+        <p role="status" className="empty">
           ไม่พบ “{result.query}” ลองคำอื่น หรือเปลี่ยนแหล่งเพลงด้านบน
         </p>
       ) : null}
@@ -354,35 +322,37 @@ const isEmpty = (r: SearchResponse) => r.tracks.length === 0 && r.artists.length
 function Results({
   result,
   guildId,
+  top,
   onPlay,
 }: {
   result: SearchResponse;
-  guildId?: string;
+  guildId: string;
+  top: boolean;
   onPlay: (item: PlayTarget) => void;
 }) {
   // The card is that song: it is not listed a second time below it.
-  const best = result.topResult?.type === "track" ? result.topResult.data : null;
+  const best = top && result.topResult?.type === "track" ? result.topResult.data : null;
   // Its own: the phone's player may have a search over the one on the page (#198).
   const id = useId();
   const songs = result.tracks.filter((t) => t.id !== best?.id || t.uri !== best.uri);
   return (
     <>
-      {result.topResult ? <TopResult result={result.topResult} guildId={guildId} onPlay={onPlay} /> : null}
+      {top && result.topResult ? <TopHit result={result.topResult} guildId={guildId} onPlay={onPlay} /> : null}
       {songs.length > 0 ? (
         <section aria-labelledby={`${id}-songs`}>
-          <h2 id={`${id}-songs`} className={styles.heading}>
+          <h2 id={`${id}-songs`} className="lead">
             {best ? "เพลงอื่นที่เจอ" : "เพลง"}
           </h2>
-          <ol className={styles.list}>
+          <ol>
             {songs.map((t) => (
-              <SongRow key={`${t.id}-${t.uri}`} track={t} onPlay={onPlay} />
+              <PickRow key={`${t.id}-${t.uri}`} guildId={guildId} song={pickOf(t)} onPlay={onPlay} />
             ))}
           </ol>
         </section>
       ) : null}
       {result.artists.length > 0 ? (
         <section aria-labelledby={`${id}-artists`}>
-          <h2 id={`${id}-artists`} className={styles.heading}>
+          <h2 id={`${id}-artists`} className="lead">
             ศิลปิน
           </h2>
           <ul className={styles.cards}>
@@ -396,7 +366,7 @@ function Results({
       ) : null}
       {result.albums.length > 0 ? (
         <section aria-labelledby={`${id}-albums`}>
-          <h2 id={`${id}-albums`} className={styles.heading}>
+          <h2 id={`${id}-albums`} className="lead">
             อัลบั้ม
           </h2>
           <ul className={styles.cards}>
@@ -422,14 +392,16 @@ export function CardLink({
   href: string;
   image?: string | null;
   name: string;
-  sub?: string;
+  sub?: ReactNode;
   round?: boolean;
 }) {
   return (
     <Link href={href} className={styles.card}>
       <Art className={round ? styles.round : styles.square} image={image} name={name} size={120} />
-      <span className={styles.cardName}>{name}</span>
-      {sub ? <span className={styles.sub}>{sub}</span> : null}
+      <span className="tx">
+        <b>{name}</b>
+        {sub ? <small>{sub}</small> : null}
+      </span>
     </Link>
   );
 }

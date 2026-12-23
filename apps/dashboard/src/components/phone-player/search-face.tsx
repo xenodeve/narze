@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { GuildSuggestions } from "@/components/catalog/suggestions";
+import { Suggestions } from "@/components/catalog/suggestions";
 import { LockReason } from "@/components/controls/parts";
 import { QuickAdd } from "@/components/now-playing/quick-add";
 import { usePlayback } from "@/lib/use-playback";
@@ -50,7 +50,7 @@ export default function SearchFace({ guildId, player, state, track, before, afte
         </p>
       ) : null}
       <div className={styles.results} data-own-scroll>
-        <QuickAdd guildId={guildId} fieldLast idle={(play) => <GuildSuggestions guildId={guildId} play={play} />} />
+        <QuickAdd guildId={guildId} fieldLast idle={(play) => <Suggestions guildId={guildId} play={play} />} />
       </div>
     </div>
   );

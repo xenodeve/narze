@@ -2,29 +2,15 @@
 
 import { ChartPanel } from "@/components/charts";
 import type { PlayTarget } from "@/components/select-server";
-import { TopPlayedPanel } from "@/components/top-played";
-import { useUserId } from "@/lib/session";
-import { useGuilds } from "@/lib/use-guilds";
-import styles from "./browse.module.css";
+import { TopPlayed } from "@/components/top-played";
 
-interface SuggestionsProps {
-  guild: { id: string; name: string } | null;
-  play: (target: PlayTarget) => void;
-}
-
-/** What Search offers before anything is typed (#185). */
-export function Suggestions({ guild, play }: SuggestionsProps) {
+/** What Search offers before anything is typed (#185): this server's songs first, then the user's own, then the charts. */
+export function Suggestions({ guildId, play }: { guildId?: string; play: (target: PlayTarget) => void }) {
   return (
-    <div className={styles.suggestions}>
-      <TopPlayedPanel guild={guild} onPlay={play} />
-      <ChartPanel onPlay={play} />
+    <div>
+      <TopPlayed title="ห้องนี้เล่นบ่อย" guildId={guildId} onPlay={play} />
+      <TopPlayed title="เพลงที่คุณเล่นบ่อย" mine guildId={guildId} onPlay={play} />
+      <ChartPanel guildId={guildId} onPlay={play} />
     </div>
   );
-}
-
-/** The same for one server, known by its id: in the phone's player (#198). */
-export function GuildSuggestions({ guildId, play }: { guildId: string; play: SuggestionsProps["play"] }) {
-  const view = useGuilds(useUserId());
-  const guild = view.status === "ready" ? view.guilds.find((g) => g.id === guildId) : null;
-  return <Suggestions guild={guild ?? null} play={play} />;
 }

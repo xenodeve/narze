@@ -1,6 +1,6 @@
 "use client";
 
-import { GuildSuggestions } from "@/components/catalog/suggestions";
+import { Suggestions } from "@/components/catalog/suggestions";
 import { Controls } from "@/components/controls";
 import { SidePanel } from "@/components/now-playing/side-panel";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
@@ -27,7 +27,7 @@ export default function SplitFace({ guildId, player, state, track, before, after
           guildId={guildId}
           player={player}
           queueOnly={false}
-          idle={(play) => <GuildSuggestions guildId={guildId} play={play} />}
+          idle={(play) => <Suggestions guildId={guildId} play={play} />}
         />
       </div>
     </div>

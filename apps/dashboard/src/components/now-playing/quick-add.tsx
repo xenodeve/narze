@@ -23,10 +23,13 @@ export function QuickAdd({
   guildId,
   idle,
   fieldLast,
+  top,
 }: {
   guildId: string;
   idle?: (play: (item: PlayTarget) => void) => ReactNode;
   fieldLast?: boolean;
+  /** Shows the best match as a card: where there is the room. */
+  top?: boolean;
 }) {
   const place = useId();
   useEffect(() => sayAt(place), [place]);
@@ -45,7 +48,7 @@ export function QuickAdd({
           ) : null}
         </p>
       ) : null}
-      <CatalogSearch guildId={guildId} onPlay={add} idle={idle?.(add)} fieldLast={fieldLast} />
+      <CatalogSearch guildId={guildId} onPlay={add} idle={idle?.(add)} fieldLast={fieldLast} top={top} />
     </>
   );
 }
