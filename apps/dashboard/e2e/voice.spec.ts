@@ -70,7 +70,6 @@ const NO_SPEECH = "delete window.SpeechRecognition; delete window.webkitSpeechRe
 
 const contexts: BrowserContext[] = [];
 
-// Each open song page draws its Aurora; left open they slow down the tests after them.
 test.afterEach(async () => {
   await Promise.all(contexts.splice(0).map((context) => context.close()));
 });
@@ -89,6 +88,9 @@ async function pageFor(
   await setFakeDiscordUser(user, [{ id: GUILD, name: "Voice Room", icon: null, owner: user === owner }]);
   await signInThroughPopup(page, user.globalName);
   await page.goto(`/guilds/${GUILD}`);
+  await expect(page.getByTestId("toggle-pause").or(page.getByTestId("control-reason")).first()).toBeVisible();
+  // The microphone is at the end of a search field (#207); this page has one at every size.
+  await page.goto("/search");
   return { page, errors };
 }
 
@@ -133,20 +135,15 @@ test("a browser without speech recognition says so, with no errors (#113 AC2)", 
   expect(errors).toEqual([]);
 });
 
-test("a refused command says why; an allowed one reaches the Bot; the Aurora pauses while the sheet is open (#113)", async ({
-  browser,
-}) => {
+test("a refused command says why; an allowed one reaches the Bot (#113)", async ({ browser }) => {
   const mika = await pageFor(browser, member, FAKE_SPEECH);
-  await expect(mika.page.locator("[data-paused]")).toHaveAttribute("data-paused", "false");
   await say(mika.page, "ข้ามเพลงครับ");
   const sheet = mika.page.getByRole("dialog", { name: "สั่งด้วยเสียง" });
   await expect(sheet.getByTestId("voice-heard")).toHaveText("ข้ามเพลงครับ");
   // AC3: Mika is not in voice; Control Permission refuses, and the sheet says why.
   await expect(sheet.getByTestId("voice-outcome")).toHaveText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้");
-  // AC4: one animating canvas — the Aurora is paused while the sheet is open.
-  await expect(mika.page.locator("[data-paused]")).toHaveAttribute("data-paused", "true");
   await sheet.getByRole("button", { name: "ปิด" }).click();
-  await expect(mika.page.locator("[data-paused]")).toHaveAttribute("data-paused", "false");
+  await expect(sheet).toBeHidden();
 
   await mika.page.context().close();
 

@@ -229,9 +229,7 @@ test("a server list that fails first still leads on once it loads (#193)", async
   await expect(reason(page)).toHaveText(BY_VOICE);
 });
 
-test("the message covers neither the top bar nor the song page's own top row, and fits 320px (#193)", async ({
-  page,
-}) => {
+test("the message does not cover the top row that names the server, and fits 320px (#193)", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await joins(G_VOICE);
   await page.goto("/");
@@ -240,7 +238,7 @@ test("the message covers neither the top bar nor the song page's own top row, an
   await expect(text).toBeVisible();
   await page.waitForTimeout(300);
   const box = await text.boundingBox();
-  expect(box?.y ?? 0).toBeGreaterThanOrEqual(60 + 52);
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual(57);
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(320);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

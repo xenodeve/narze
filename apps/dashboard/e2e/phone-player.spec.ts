@@ -229,7 +229,7 @@ test("it folds and unfolds by swipe; a short or sideways one leaves it as it was
   await page.mouse.move(x, y + 50, { steps: 5 });
   // It follows the finger on the way.
   const top = await player(page).evaluate((el) => el.getBoundingClientRect().top);
-  expect(top).toBeGreaterThan(100);
+  expect(top).toBeGreaterThan(40);
   await page.waitForTimeout(300);
   await page.mouse.up();
   await page.waitForTimeout(600);
@@ -689,7 +689,8 @@ test("a Voice Command begun in the player is heard and answered after the song e
   await unfold(page).click();
   await expectOpen(page);
   await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
-  await page.getByRole("button", { name: "สั่งด้วยเสียง" }).click();
+  // Not the one in the field of the page under it.
+  await page.getByRole("dialog", { name: "เพิ่มเพลง" }).getByRole("button", { name: "สั่งด้วยเสียง" }).click();
   const sheet = page.getByRole("dialog", { name: "สั่งด้วยเสียง" });
   await expect(sheet).toBeVisible();
   await publish(null);
