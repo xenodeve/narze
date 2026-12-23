@@ -43,9 +43,10 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 
 ## 4. Layout
 
-- **App shell:** 60px sticky glass top bar (brand, voice-command pill, account) + 240px sticky left menu + content. The account pill opens Settings.
-- **Main pages (#185):** four, always one tap or click away: Home (`/`, labelled เพลง in the left menu, หน้าแรก on a phone), Search (`/search`), Liked (`/library`: liked songs, then playlists), History (`/sessions`). Settings (`/settings`) holds the account and sign-out, each server's settings, and the Admin entry for Admins.
-  - **Left menu** (> 900px): icon and label rows, then the servers (`BranchedMenu`), Settings at the foot, a 1px line on its right. Only the servers scroll; on a screen too short for that (≤ 520px high) the whole menu does. The เพลง row goes to the last opened server's player.
+- **App shell:** 60px sticky glass top bar (brand, current server, voice-command pill, account) + 240px sticky left menu + content. The account pill opens Settings.
+- **Current server (#186):** its icon and name in a pill in the top bar, on every page, because every page acts on it. A press opens the server picker, which changes it without leaving the page; a server's own page follows to the new server. The name ends in an ellipsis and gives way first; at ≤ 520px it takes the brand's place. With no current server the pill is absent, and the first song added asks for one, once.
+- **Main pages (#185):** four, always one tap or click away: Home (`/`, หน้าแรก on a phone; on a wide screen the left menu has เพลง in its place, and `/` leads on to the current server), Search (`/search`), Liked (`/library`: liked songs, then playlists), History (`/sessions`). Settings (`/settings`) holds the account and sign-out, each server's settings, and the Admin entry for Admins.
+  - **Left menu** (> 900px): icon and label rows, then the servers (`BranchedMenu`), Settings at the foot, a 1px line on its right. Only the servers scroll; on a screen too short for that (≤ 520px high) the whole menu does. The เพลง row goes to the current server's player, and the server list marks that server on every page.
   - **Bottom menu** (≤ 900px): the four pages, on solid `--bg` so its small labels stay readable over artwork, fixed to the bottom edge with a 1px line on top. Settings is reached from the account pill. Anything else that docks there, and the end of every page, clears it with `--dock-h`.
   - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
   - Every menu target is at least 44px.
@@ -75,7 +76,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 | Component | Where it lives in Narze |
 |---|---|
 | `BotAvatar` (`bot-avatars`) | Bot identity (never a server's): now-playing corner, empty/error/offline screens, login, admin node roster. State map: playing → `working`; paused/idle/24-7 hold → `default`; offline/disconnected → `sleeping`. Each guild can dress its avatar (type, hat, glasses, headphones, bow tie, accessory colour) in Guild Settings. |
-| `GuildIcon` (app) | A server's identity in every list of servers (sidebar, home list, server picker, sessions, admin): the guild's Discord icon as a rounded square, radius ¼ of its size; its first letter when it has no icon or the CDN fails (#170). |
+| `GuildIcon` (app) | A server's identity in every list of servers (sidebar, top bar, home list, server picker, sessions, admin): the guild's Discord icon as a rounded square, radius ¼ of its size; its first letter when it has no icon or the CDN fails (#170). |
 | `ThinkingOrb` (`thinking-orbs`) | Replaces every spinner for an in-flight AI-ish/remote step: `searching` (search), `connecting` (joining voice / resolving a URL), `weaving` (importing a playlist), `listening` (voice command capture), `composing` (building autoplay suggestions). 20px inline, 64px in sheets. |
 | `LatticeLoader` | Timed operations with an outcome: playlist import, queue restore, reconnect — shows elapsed time then done/error mark. |
 | `BranchedMenu` | The servers in the left menu (#185); the main pages around it are plain rows. |
@@ -171,9 +172,10 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 
 ## 4. เลย์เอาต์
 
-- **โครงแอป:** แถบบนแบบ glass สูง 60px ติดขอบบน (ชื่อแบรนด์, pill สั่งงานด้วยเสียง, บัญชี) + เมนูซ้ายกว้าง 240px ติดขอบ + พื้นที่เนื้อหา กด pill บัญชีแล้วไปหน้าตั้งค่า
-- **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` เมนูซ้ายเขียนว่า เพลง บนมือถือเขียนว่า หน้าแรก), ค้นหา (`/search`), ที่ถูกใจ (`/library` มีเพลงที่ถูกใจก่อน แล้วตามด้วย playlist), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) รวมบัญชีกับปุ่มออกจากระบบ, ตั้งค่าของแต่ละเซิร์ฟเวอร์ และทางเข้าแอดมินสำหรับ Admin
-  - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อ ตามด้วยรายการเซิร์ฟเวอร์ (`BranchedMenu`) ตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา เลื่อนเฉพาะรายการเซิร์ฟเวอร์ ถ้าจอเตี้ยเกินไป (สูงไม่เกิน 520px) จะเลื่อนทั้งเมนู แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ที่เปิดล่าสุด
+- **โครงแอป:** แถบบนแบบ glass สูง 60px ติดขอบบน (ชื่อแบรนด์, เซิร์ฟเวอร์ปัจจุบัน, pill สั่งงานด้วยเสียง, บัญชี) + เมนูซ้ายกว้าง 240px ติดขอบ + พื้นที่เนื้อหา กด pill บัญชีแล้วไปหน้าตั้งค่า
+- **เซิร์ฟเวอร์ปัจจุบัน (#186):** ไอคอนกับชื่ออยู่ใน pill บนแถบบนของทุกหน้า เพราะทุกหน้าสั่งงานเซิร์ฟเวอร์นี้ กดแล้วเปิดหน้าต่างเลือกเซิร์ฟเวอร์ เปลี่ยนได้โดยไม่ต้องออกจากหน้าเดิม ยกเว้นหน้าของเซิร์ฟเวอร์เองที่จะย้ายไปเซิร์ฟเวอร์ใหม่ด้วย ชื่อยาวตัดด้วยจุดไข่ปลาและยอมหดก่อนส่วนอื่น ที่ความกว้างไม่เกิน 520px จะแสดงแทนชื่อแบรนด์ ถ้ายังไม่มีเซิร์ฟเวอร์ปัจจุบันจะไม่มี pill นี้ และจะถามให้เลือกครั้งเดียวตอนเพิ่มเพลงแรก
+- **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` บนมือถือเขียนว่า หน้าแรก ส่วนจอกว้าง เมนูซ้ายมี เพลง แทน และ `/` จะพาไปเซิร์ฟเวอร์ปัจจุบัน), ค้นหา (`/search`), ที่ถูกใจ (`/library` มีเพลงที่ถูกใจก่อน แล้วตามด้วย playlist), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) รวมบัญชีกับปุ่มออกจากระบบ, ตั้งค่าของแต่ละเซิร์ฟเวอร์ และทางเข้าแอดมินสำหรับ Admin
+  - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อ ตามด้วยรายการเซิร์ฟเวอร์ (`BranchedMenu`) ตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา เลื่อนเฉพาะรายการเซิร์ฟเวอร์ ถ้าจอเตี้ยเกินไป (สูงไม่เกิน 520px) จะเลื่อนทั้งเมนู แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ปัจจุบัน และรายการเซิร์ฟเวอร์ทำเครื่องหมายที่เซิร์ฟเวอร์นั้นในทุกหน้า
   - **เมนูล่าง** (≤ 900px): สี่หน้าหลัก พื้นทึบสี `--bg` ให้อ่านชื่อเล็ก ๆ ได้แม้มีภาพเลื่อนอยู่ข้างใต้ ติดขอบล่าง มีเส้น 1px ด้านบน ไปหน้าตั้งค่าได้จาก pill บัญชี อะไรที่เกาะขอบล่างเพิ่ม และท้ายของทุกหน้า ต้องเว้นที่ให้เมนูนี้ด้วย `--dock-h`
   - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
   - ทุกปุ่มในเมนูสูงอย่างน้อย 44px
@@ -203,7 +205,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | Component | ใช้ตรงไหนใน Narze |
 |---|---|
 | `BotAvatar` (`bot-avatars`) | ตัวตนของบอท (ไม่ใช่ของเซิร์ฟเวอร์) ทั้งมุมของ Now Playing, หน้าว่าง/หน้าพัง/หน้าออฟไลน์, หน้า login และรายชื่อ node ในหน้า admin สถานะ: กำลังเล่น → `working`; หยุด/ว่าง/ค้างห้องแบบ 24/7 → `default`; ออฟไลน์/หลุด → `sleeping` แต่ละ guild แต่งตัว avatar ได้เอง (รูปทรง, หมวก, แว่น, หูฟัง, โบว์, สีเครื่องประดับ) ในหน้า Guild Settings |
-| `GuildIcon` (ของแอป) | ตัวตนของเซิร์ฟเวอร์ในทุกรายการเซิร์ฟเวอร์ (sidebar, รายการหน้าแรก, หน้าต่างเลือกเซิร์ฟเวอร์, เซสชัน, admin) ใช้รูป Discord ของ guild เป็นสี่เหลี่ยมมุมโค้ง รัศมี ¼ ของขนาด ถ้าไม่มีรูปหรือ CDN โหลดไม่ขึ้นใช้ตัวอักษรแรกแทน (#170) |
+| `GuildIcon` (ของแอป) | ตัวตนของเซิร์ฟเวอร์ในทุกรายการเซิร์ฟเวอร์ (sidebar, แถบบน, รายการหน้าแรก, หน้าต่างเลือกเซิร์ฟเวอร์, เซสชัน, admin) ใช้รูป Discord ของ guild เป็นสี่เหลี่ยมมุมโค้ง รัศมี ¼ ของขนาด ถ้าไม่มีรูปหรือ CDN โหลดไม่ขึ้นใช้ตัวอักษรแรกแทน (#170) |
 | `ThinkingOrb` (`thinking-orbs`) | ใช้แทน spinner ทุกตัวตอนรอขั้นตอนที่ไปคุยกับข้างนอก `searching` (ค้นหา), `connecting` (เข้าห้องเสียง / แปลง URL), `weaving` (นำเข้า playlist), `listening` (กำลังฟังคำสั่งเสียง), `composing` (สร้างเพลงแนะนำ autoplay) ขนาด 20px ในบรรทัด และ 64px ใน sheet |
 | `LatticeLoader` | งานที่จับเวลาและมีผลลัพธ์ เช่น นำเข้า playlist, กู้คิว, ต่อใหม่ แสดงเวลาที่ผ่านไปแล้วจบด้วยเครื่องหมายสำเร็จหรือพลาด |
 | `BranchedMenu` | รายการเซิร์ฟเวอร์ในเมนูซ้าย (#185) ส่วนหน้าหลักรอบ ๆ เป็นแถวธรรมดา |

@@ -139,7 +139,7 @@ function answer(query: AdminQuery): unknown {
 
 /** Each route with the content that proves it rendered (not a loading placeholder or a refusal). */
 const ROUTES: Array<[string, (page: Page) => ReturnType<Page["locator"]>]> = [
-  ["/", (p) => p.getByRole("heading", { level: 1 }).first()],
+  ["/", (p) => p.getByRole("heading", { name: "เพลงของห้อง คุมได้จากทุกแท็บ", level: 1 })],
   ["/search", (p) => p.getByRole("tablist", { name: "ประเทศ" })],
   // The Liked page: its songs, and the playlists below them (#185).
   ["/library", (p) => p.getByRole("main").filter({ hasText: "Gurenge" }).filter({ hasText: "A11y list" })],
@@ -318,6 +318,8 @@ test("no route scrolls sideways at 320, 390, 1024 or 1440 px, light or dark (#11
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const [route, content] of allRoutes()) {
+      // Opened narrow: on a wide screen Home leads on to the current server (#186), unmeasured.
+      await page.setViewportSize({ width: 390, height: 900 });
       await open(page, route, content);
       for (const width of [320, 390, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });

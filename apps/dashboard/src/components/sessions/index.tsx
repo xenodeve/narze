@@ -149,7 +149,7 @@ function SessionList() {
   );
 }
 
-/** Spec #88: one session — who listened and every track, each playable again in a server I choose. */
+/** Spec #88: one session — who listened and every track, each playable again in the Current Guild. */
 export function SessionPage({ id }: { id: string }) {
   return <SignedIn signedOut={SIGNED_OUT}>{(play) => <SessionDetail id={id} play={play} />}</SignedIn>;
 }

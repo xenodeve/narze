@@ -90,4 +90,6 @@
 .unsupported {
   color: var(--ink-2);
   font-size: 0.8125rem;
+  /* It may take three lines beside the server's name on a phone, inside the 60px bar. */
+  line-height: 1.35;
 }

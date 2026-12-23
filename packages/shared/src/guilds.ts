@@ -85,7 +85,7 @@ export function controlPermission(input: ControlPermissionInput): ControlPermiss
     : { canControl: false, reason: "other-voice", badge: "view-only" };
 }
 
-/** Spec #91: may the signed-in user start playback in a Mutual Guild, and why (Select Server modal). */
+/** Spec #91: may the signed-in user start playback in a Mutual Guild, and why (server picker). */
 export const PlayPermissionSchema = z.object({
   guildId: z.string(),
   name: z.string(),

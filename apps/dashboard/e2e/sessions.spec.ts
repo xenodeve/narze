@@ -156,7 +156,13 @@ test("a session shows up live, and its detail replays a track into a server (#10
     guildId: G,
     command: { action: "play", query: "https://www.youtube.com/watch?v=idol" },
   });
-  await page.keyboard.press("Escape");
+  // Asked once: the next song from History goes to the same server by itself (#186).
+  await expect(page.getByText("เพิ่ม Idol ใน Session Club แล้ว")).toBeVisible();
+  const before = received.length;
+  await page.getByRole("button", { name: "เล่น Idol" }).click();
+  await expect.poll(() => received.length).toBe(before + 1);
+  expect(received.at(-1)).toMatchObject({ guildId: G, command: { action: "play" } });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // The Bot leaves voice: the session ends live on the open list.
   await page.goto("/sessions");
@@ -168,7 +174,7 @@ test("a session shows up live, and its detail replays a track into a server (#10
   await expect(page.getByTestId("session-card").getByText("Live")).toHaveCount(0, { timeout: 2000 });
 });
 
-test("before typing, Search offers my top-played and the last server's; a click plays it (#108, AC4, #185)", async ({
+test("before typing, Search offers my top-played and the current server's; a click plays it (#108, AC4, #185)", async ({
   page,
 }) => {
   const play = (title: string) => ({
@@ -204,10 +210,6 @@ test("before typing, Search offers my top-played and the last server's; a click 
   await expect(server.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);
   const before = received.length;
   await mine.getByRole("button", { name: "เล่น Yoru" }).click();
-  await page
-    .getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })
-    .getByRole("button", { name: /Session Club/ })
-    .click();
   await expect.poll(() => received.length).toBeGreaterThan(before);
   expect(received.at(-1)).toMatchObject({
     guildId: G,

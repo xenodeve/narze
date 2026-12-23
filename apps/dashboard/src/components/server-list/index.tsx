@@ -4,7 +4,7 @@ import type { GuildSummary, PermissionBadge } from "@narze/shared";
 import Link from "next/link";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
-import { useLastGuild } from "@/lib/last-guild";
+import { useCurrentGuild } from "@/lib/current-guild";
 import { retryGuilds, useGuilds } from "@/lib/use-guilds";
 import styles from "./server-list.module.css";
 
@@ -50,9 +50,10 @@ function GuildRow({ guild }: { guild: GuildSummary }) {
   );
 }
 
-/** The way back to the server opened last (#176), when it is still one of the user's. */
+/** The way back to the Current Guild (#176, #186). */
 function LastServer({ userId }: { userId: string }) {
-  const last = useLastGuild(userId);
+  const current = useCurrentGuild(userId);
+  const last = current.status === "ready" ? current.guild : null;
   if (!last) return null;
   return (
     <Link className={styles.last} href={`/guilds/${last.id}`} data-testid="last-server">

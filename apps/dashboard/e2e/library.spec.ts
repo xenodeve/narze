@@ -75,7 +75,6 @@ test("import a playlist, rename it (another tab follows), play it all, then dele
     .click();
   await expect.poll(() => received.length).toBeGreaterThan(0);
   expect(received.at(-1)).toMatchObject({ guildId: G_LIB, command: { action: "play", query: PLAYLIST_URL } });
-  await page.keyboard.press("Escape");
 
   // This playlist, by its id: an earlier run that failed may have left one with the same name.
   const href = new URL(page.url()).pathname;
@@ -88,6 +87,8 @@ test("import a playlist, rename it (another tab follows), play it all, then dele
 test("liking a track in search puts it in Liked; unliking takes it out (#107, AC4)", async ({ page }) => {
   await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Wen");
+  await page.goto(`/guilds/${G_LIB}`);
+  await expect(page.getByTestId("current-guild")).toContainText("Library Club");
   await page.goto("/search");
   await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
@@ -109,15 +110,12 @@ test("liking a track in search puts it in Liked; unliking takes it out (#107, AC
   await expect(playlists.getByRole("button", { name: "สร้าง Playlist" })).toBeVisible();
   await expect(page.getByRole("link", { name: "ไปที่ Playlist" })).toHaveAttribute("href", "#playlists");
 
-  // A liked song plays from here.
+  // A liked song plays from here, in the Current Guild, with nothing to choose (#186).
   const before = received.length;
   await page.getByRole("button", { name: "เล่น Lemon" }).click();
-  await page
-    .getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })
-    .getByRole("button", { name: /Library Club/ })
-    .click();
-  await expect.poll(() => received.length).toBeGreaterThan(before);
-  await page.keyboard.press("Escape");
+  await expect(page.getByText("เพิ่ม Lemon ใน Library Club แล้ว")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(received.slice(before)).toEqual([expect.objectContaining({ guildId: G_LIB })]);
   await page.getByRole("button", { name: "ถูกใจ Lemon" }).click();
   await expect(page.getByTestId("library-track")).toHaveCount(0);
 });

@@ -52,7 +52,7 @@ export class MeController {
     );
   }
 
-  /** Spec #91: for the Select Server modal, whether each Mutual Guild lets the user play, and why. */
+  /** Spec #91: for the server picker, whether each Mutual Guild lets the user play, and why. */
   @Get("play-permissions")
   async playPermissions(@Headers("authorization") authorization: string | undefined): Promise<PlayPermission[]> {
     const { discordId } = await this.auth.require(authorization);

@@ -56,7 +56,6 @@ test("Search shows the chart until something is typed; a song plays; a chart tha
     .click();
   await expect.poll(() => received.length).toBeGreaterThan(0);
   expect(received.at(-1)).toMatchObject({ guildId: G, command: { action: "play", query: "Lemon Kenshi Yonezu" } });
-  await page.keyboard.press("Escape");
 
   const asked: string[] = [];
   page.on("request", (r) => r.url().includes("/api/charts/us") && asked.push(r.url()));

@@ -8,7 +8,7 @@ import styles from "./side-panel.module.css";
 
 /**
  * The guild page's right column (DESIGN.md §5): Queue and Search tabs. Search here is the
- * quick-add of spec #85 — a pick goes straight into this server, so no server picker.
+ * quick-add of spec #85 — a pick goes straight into this server.
  */
 export function SidePanel({ guildId, queue }: { guildId: string; queue: ReactNode }) {
   const [tab, setTab] = useState<"queue" | "search">("queue");

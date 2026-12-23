@@ -55,6 +55,8 @@ Glossary for the whole repo (single-context). When a term appears in **bold**, u
 
 **Mutual Guild** — a **Guild** both the signed-in user and the **Bot** are in: the user's guild snapshot (taken from Discord at sign-in, `public.user_guilds`) intersected with the Bot's guild set in Redis. The Dashboard lists only these.
 
+**Current Guild** — the one **Mutual Guild** a Dashboard tab acts on (#186): every page shows its name, and a song added from Search, Liked or History goes there. Opening a Guild's page sets it; so does the server list or the top bar. Each tab keeps its own across reloads (`sessionStorage`), and a new tab starts from the browser's last one (`narze.lastGuild`). A remembered Guild that is no longer a Mutual Guild counts as none; then the first song added asks for one, once, showing per Guild whether the user may play and why not.
+
 **Permission Badge** — the one-word summary of **Control Permission** on a server-list row: `owner` · `in-voice` (in the Bot's voice channel) · `can-play` (no Player yet, member in voice) · `view-only`. Computed by `controlPermission()` in `packages/shared`.
 
 **Presence** — whether a user has at least one Dashboard tab open. Each signed-in socket counts one tab (Redis `presence:tabs`); the user turns active on the first and inactive when the last closes (`users.active`). Reset on Backend start.
@@ -75,7 +77,7 @@ Glossary for the whole repo (single-context). When a term appears in **bold**, u
 
 ## Cross-cutting
 
-**Catalog** — the Dashboard's browse side (#105): search in four source modes (Spotify Web API by default, Spotify through Lavalink, YouTube, YouTube Music), a top result, and artist, album and YouTube channel pages. A play from the Catalog goes through the **Select Server** step, which shows per **Guild** whether the user may play and why not; the guild page's Search tab adds straight into that Guild. The Backend asks Lavalink's REST API for tracks (ADR-0009).
+**Catalog** — the Dashboard's browse side (#105): search in four source modes (Spotify Web API by default, Spotify through Lavalink, YouTube, YouTube Music), a top result, and artist, album and YouTube channel pages. A play from the Catalog goes to the **Current Guild**. The Backend asks Lavalink's REST API for tracks (ADR-0009).
 
 **Chart** — a ranked list of songs on the Search page, before anything is typed (#109, #185): Apple Music "Top Songs" for Thailand and the United States (ADR-0010), refreshed every 3 days. Rank movement is measured against the previous update. When the source is down the last copy is shown marked as such; with none, the Dashboard says the chart cannot load. A chart song plays like a typed `title artist`.
 
@@ -153,6 +155,8 @@ Dashboard ──REST/Socket.io──▶ Backend ──Redis pub/sub──▶ Bot
 
 **Mutual Guild** — **Guild** ที่ทั้งผู้ใช้ที่ login อยู่และ **Bot** อยู่ด้วยกัน คือ snapshot รายชื่อ guild ของผู้ใช้ (ดึงจาก Discord ตอน login เก็บใน `public.user_guilds`) ตัดกับชุด guild ของ Bot ใน Redis Dashboard แสดงเฉพาะ guild กลุ่มนี้
 
+**Current Guild** — **Mutual Guild** หนึ่งเดียวที่แท็บของ Dashboard สั่งงานอยู่ (#186) ทุกหน้าแสดงชื่อ และเพลงที่เพิ่มจากหน้าค้นหา ที่ถูกใจ หรือประวัติจะไปที่นั่น ตั้งค่าได้ด้วยการเปิดหน้าของ Guild, เลือกจากรายการเซิร์ฟเวอร์ หรือเลือกจากแถบบน แต่ละแท็บจำของตัวเองแม้โหลดหน้าใหม่ (`sessionStorage`) แท็บใหม่เริ่มจาก Guild ล่าสุดของเบราว์เซอร์ (`narze.lastGuild`) ถ้า Guild ที่จำไว้ไม่ใช่ Mutual Guild แล้ว ถือว่าไม่มี และจะถามให้เลือกครั้งเดียวตอนเพิ่มเพลงแรก โดยบอกว่าเล่นใน Guild ไหนได้บ้าง และถ้าไม่ได้เป็นเพราะอะไร
+
 **Permission Badge** — คำเดียวที่สรุป **Control Permission** บนแถวของรายการเซิร์ฟเวอร์: `owner` · `in-voice` (อยู่ห้องเสียงเดียวกับ Bot) · `can-play` (ยังไม่มี Player และผู้ใช้อยู่ในห้องเสียง) · `view-only` คำนวณโดย `controlPermission()` ใน `packages/shared`
 
 **Presence** — ผู้ใช้เปิดแท็บ Dashboard อยู่อย่างน้อยหนึ่งแท็บหรือไม่ ทุก socket ที่ login แล้วนับเป็นหนึ่งแท็บ (Redis `presence:tabs`) ผู้ใช้เป็น active ตอนแท็บแรกเปิด และกลับเป็นไม่ active ตอนแท็บสุดท้ายปิด (`users.active`) ล้างค่าทุกครั้งที่ Backend เริ่มทำงาน
@@ -173,7 +177,7 @@ Dashboard ──REST/Socket.io──▶ Backend ──Redis pub/sub──▶ Bot
 
 ## ใช้ข้ามส่วน
 
-**Catalog** — ฝั่งเลือกดูเพลงของ Dashboard (#105): ค้นหาได้สี่แหล่ง (ค่าเริ่มต้นคือ Spotify Web API, Spotify ผ่าน Lavalink, YouTube, YouTube Music) มี top result และมีหน้าศิลปิน หน้าอัลบั้ม และหน้าช่อง YouTube การกดเล่นจาก Catalog ต้องผ่านขั้นตอน **Select Server** ซึ่งบอกว่าผู้ใช้เล่นใน **Guild** ไหนได้บ้าง และถ้าไม่ได้เป็นเพราะอะไร ส่วนแท็บ Search ในหน้า guild เพิ่มเพลงเข้า Guild นั้นได้ทันที Backend ขอรายการเพลงจาก REST API ของ Lavalink (ADR-0009)
+**Catalog** — ฝั่งเลือกดูเพลงของ Dashboard (#105): ค้นหาได้สี่แหล่ง (ค่าเริ่มต้นคือ Spotify Web API, Spotify ผ่าน Lavalink, YouTube, YouTube Music) มี top result และมีหน้าศิลปิน หน้าอัลบั้ม และหน้าช่อง YouTube การกดเล่นจาก Catalog จะเพิ่มเพลงเข้า **Current Guild** Backend ขอรายการเพลงจาก REST API ของ Lavalink (ADR-0009)
 
 **Chart** — รายการเพลงจัดอันดับในหน้าค้นหา ตอนยังไม่ได้พิมพ์อะไร (#109, #185) ใช้ "Top Songs" ของ Apple Music สำหรับไทยและสหรัฐฯ (ADR-0010) รีเฟรชทุก 3 วัน การขยับอันดับวัดเทียบกับรอบอัปเดตก่อนหน้า ถ้าแหล่งข้อมูลล่มจะแสดง copy ล่าสุดพร้อมบอกว่าเป็นของเก่า ถ้าไม่มีเลย Dashboard จะบอกว่าชาร์ตโหลดไม่ได้ กดเพลงในชาร์ตแล้วเล่นเหมือนพิมพ์ `title artist` เอง
 

@@ -89,7 +89,8 @@ test("the stage drops dead controls when idle, says why shuffle is off, and spea
   await expect(page.getByText("ไม่ทราบชื่อศิลปิน")).toBeVisible();
   await expect(page.getByRole("button", { name: "สลับคิว" })).toHaveAttribute("title", /อย่างน้อย 2 เพลง/);
 
-  // Home offers the way back to the last server.
+  // Home, a phone's page (#186), offers the way back to the current server.
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("link", { name: /กลับไปที่ Busy Room/ }).click();
   await expect(page).toHaveURL(`/guilds/${G_PLAY}`);

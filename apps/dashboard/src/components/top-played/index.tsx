@@ -33,7 +33,7 @@ function List({ title, rows, onPlay }: { title: string; rows: TopPlayed[]; onPla
 
 /**
  * Spec #84, on Search before anything is typed (#185): my top-played, and those of `guild`, the
- * server opened last; each a click away from playing.
+ * Current Guild; each a click away from playing.
  */
 export function TopPlayedPanel({
   guild,

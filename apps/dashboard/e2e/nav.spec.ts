@@ -90,7 +90,11 @@ test("moving between pages keeps the document and the shell; only the content ch
   expect(await kept()).toEqual({ document: true, sidebar: true });
   expect(guildFetches).toBe(0);
 
-  // The brand and the home server list are links too, not document loads.
+  // The brand and the home server list are links too, not document loads. On a desktop home leads on
+  // to the current server (#186); below that width it is a page.
+  await page.getByRole("link", { name: "NARZE · V7" }).click();
+  await expect(page).toHaveURL(`/guilds/${G_ICON}`);
+  await page.setViewportSize({ width: 800, height: 800 });
   await page.getByRole("link", { name: "NARZE · V7" }).click();
   await expect(page).toHaveURL("/");
   await page.getByRole("link", { name: "Picture Club", exact: true }).click();
@@ -98,7 +102,7 @@ test("moving between pages keeps the document and the shell; only the content ch
   expect((await kept()).document).toBe(true);
 });
 
-test("the server list's mark follows the URL, Back included, and clears on a page under no server (#168 review, #185)", async ({
+test("the server list marks the current server on every page, and follows the URL, Back included (#168 review, #186)", async ({
   page,
 }) => {
   await stubDiscordCdn(page);
@@ -111,12 +115,16 @@ test("the server list's mark follows the URL, Back included, and clears on a pag
 
   await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ค้นหา" }).click();
   await expect(page).toHaveURL("/search");
-  await expect(servers.getByRole("button", { name: /Picture Club/ })).toBeVisible();
-  await expect(servers.locator("[aria-current]")).toHaveCount(0);
+  await expect(zen).toHaveAttribute("aria-current", "true");
+  await servers.getByRole("button", { name: /Picture Club/ }).click();
+  await expect(page).toHaveURL(`/guilds/${G_ICON}`);
+  await expect(zen).not.toHaveAttribute("aria-current");
+  await page.goBack();
   await page.goBack();
   await expect(page).toHaveURL(`/guilds/${G_PLAIN}`);
   // The shell stayed mounted, and still shows where you are.
   await expect(zen).toHaveAttribute("aria-current", "true");
+  await expect(servers.locator("[aria-current]")).toHaveCount(1);
 });
 
 /** The marked links of a menu, as `name:aria-current`. */
@@ -177,7 +185,7 @@ test("on a desktop each main page is one click in the left menu, and the current
   }
 });
 
-test("the song page in the left menu is the last server opened, when it is still one of the user's (#185)", async ({
+test("the song page in the left menu is the current server's, when it is still one of the user's (#185, #186)", async ({
   page,
 }) => {
   await stubDiscordCdn(page);
@@ -192,9 +200,15 @@ test("the song page in the left menu is the last server opened, when it is still
   await song.click();
   await expect(page).toHaveURL(`/guilds/${G_PLAIN}`);
   // The stored server may be one the user has left, or was never in.
-  await page.evaluate(() => localStorage.setItem("narze.lastGuild", "945000000000000999"));
+  await page.evaluate(() => {
+    sessionStorage.setItem("narze.currentGuild", "945000000000000999");
+    localStorage.setItem("narze.lastGuild", "945000000000000999");
+  });
   await page.goto("/search");
-  await expect(page.getByRole("button", { name: /Zen room/ })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" }).getByRole("button", { name: /Zen room/ }),
+  ).toBeVisible();
+  await expect(page.getByTestId("current-guild")).toHaveCount(0);
   await expect(song).toHaveAttribute("href", "/");
 });
 
@@ -272,7 +286,10 @@ for (const width of [320, 390, 1024, 1440]) {
       { id: G_BROKEN, name: "A server with a name far too long for any menu to hold", icon: null, owner: false },
     ]);
     await signInThroughPopup(page, "Nina");
-    await page.goto(`/guilds/${G_PLAIN}`);
+    // The longest name, in the top bar too (#186).
+    await page.goto(`/guilds/${G_BROKEN}`);
+    const guild = page.getByTestId("current-guild");
+    await expect(guild).toBeVisible();
     const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
     await expect(menu.getByRole("link", { name: "ค้นหา" })).toBeVisible();
     if (width > 900) await expect(menu.getByRole("button", { name: /Zen room/ })).toBeVisible();
@@ -280,8 +297,9 @@ for (const width of [320, 390, 1024, 1440]) {
       ...(await menu.getByRole("link").all()),
       ...(await menu.getByRole("button").all()),
       page.getByRole("banner").getByRole("link", { name: /^ตั้งค่าและบัญชี/ }),
+      guild,
     ];
-    expect(targets.length).toBe(width > 900 ? 10 : 5);
+    expect(targets.length).toBe(width > 900 ? 11 : 6);
     for (const target of targets) {
       const box = await target.boundingBox();
       const what = `${await target.textContent()} ${JSON.stringify(box)}`;

@@ -32,7 +32,9 @@ test.afterAll(async () => {
   await redis.quit();
 });
 
-test("search, open an artist, and play a track into the chosen server (#105)", async ({ page }) => {
+test("search, open an artist, and play a track; the server is asked for once, then remembered (#105, #186)", async ({
+  page,
+}) => {
   await setFakeDiscordUser(hana, [
     { id: G_PLAY, name: "Play Club", icon: null, owner: false },
     { id: G_FAR, name: "Far Club", icon: null, owner: false },
@@ -55,9 +57,10 @@ test("search, open an artist, and play a track into the chosen server (#105)", a
   await expect(dialog.getByRole("button", { name: /Far Club/ })).toBeDisabled();
   await expect(dialog.getByText("เข้าห้องเสียงก่อนถึงจะเริ่มเล่นได้")).toBeVisible();
   await dialog.getByRole("button", { name: /Play Club/ }).click();
-  await expect(dialog.getByText("เพิ่ม Idol ใน Play Club แล้ว")).toBeVisible();
-  // The way to where it played (#176).
-  await dialog.getByRole("link", { name: "ไปที่เซิร์ฟเวอร์ →" }).click();
+  await expect(page.getByText("เพิ่ม Idol ใน Play Club แล้ว")).toBeVisible();
+  await expect(dialog).toBeHidden();
+  // The way to where it played.
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพลง" }).click();
   await expect(page).toHaveURL(`/guilds/${G_PLAY}`);
   expect(received).toContainEqual(
     expect.objectContaining({
@@ -90,7 +93,7 @@ test("the guild page's Search tab adds straight into that server, no server pick
   // The Search tab's results only.
   await page.getByRole("tabpanel").getByRole("button", { name: "เล่น Idol" }).first().click();
   await expect(page.getByText("เพิ่ม Idol แล้ว")).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(received).toContainEqual(
     expect.objectContaining({
       guildId: G_PLAY,

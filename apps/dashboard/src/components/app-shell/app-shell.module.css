@@ -27,6 +27,13 @@
   letter-spacing: 0.1em;
 }
 
+/* On a phone the server's name takes the brand's place; the bottom menu leads home. */
+@media (max-width: 520px) {
+  .bar[data-guild] .brand {
+    display: none;
+  }
+}
+
 .body {
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);

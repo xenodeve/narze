@@ -1,0 +1,41 @@
+/* The Current Guild in the top bar (#186): it gives way before anything else in the bar does. */
+.guild {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 260px;
+  min-height: 44px;
+  margin-right: auto;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--t1) var(--ease);
+}
+
+@media (hover: hover) {
+  .guild:hover {
+    background: var(--fill);
+  }
+}
+
+.guild:active {
+  transform: translateY(1px);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more {
+  flex: none;
+  color: var(--ink-2);
+}

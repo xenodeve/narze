@@ -1,22 +1,26 @@
 "use client";
 
 import type { SearchTrack } from "@narze/shared";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { SignInPrompt } from "@/components/account";
 import { ChartPanel } from "@/components/charts";
 import { LoadError } from "@/components/load-error";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
+import { Toast, type ToastMessage, toastOf } from "@/components/toast";
 import { TopPlayedPanel } from "@/components/top-played";
 import { type AlbumPage, type ArtistPage, type ChannelPage, catalogPage } from "@/lib/catalog";
-import { useLastGuild } from "@/lib/last-guild";
+import { playInGuild } from "@/lib/control";
+import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { useSession } from "@/lib/session";
+import { retryGuilds } from "@/lib/use-guilds";
 import styles from "./browse.module.css";
 import { CardLink, CatalogSearch, SongRow } from "./index";
 import { Thinking } from "./thinking";
 
 /**
  * Browse and Library pages need a signed-in user: the catalog, the Library and the play permissions
- * are per user. Children get `play`, which opens Select Server.
+ * are per user. Children get `play`, which adds to the Current Guild (#186). Without one it asks
+ * for a server once, then adds.
  */
 export function SignedIn({
   children,
@@ -26,13 +30,52 @@ export function SignedIn({
   signedOut?: string;
 }) {
   const session = useSession();
-  const [target, setTarget] = useState<PlayTarget | null>(null);
+  const userId = session.status === "signed-in" ? session.userId : "";
+  const current = useCurrentGuild(userId);
+  const guild = current.status === "ready" ? current.guild : null;
+  /** What waits for a server: for the list to load, or for the user to pick one. */
+  const [waiting, setWaiting] = useState<PlayTarget | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
+  const stopWaiting = useCallback(() => setWaiting(null), []);
+  const adding = useRef(new Set<string>());
+  const add = useCallback(async (to: { id: string; name: string }, target: PlayTarget) => {
+    // A second press while the first is on its way is not a second song.
+    if (adding.current.has(target.query)) return;
+    adding.current.add(target.query);
+    setToast(toastOf(`กำลังเพิ่ม ${target.title} ใน ${to.name}`));
+    const result = await playInGuild(to.id, target.query).finally(() => adding.current.delete(target.query));
+    setToast(
+      toastOf(
+        result.ok ? `เพิ่ม ${target.title} ใน ${to.name} แล้ว` : `เพิ่มใน ${to.name} ไม่ได้: ${result.text ?? "ลองอีกครั้ง"}`,
+      ),
+    );
+  }, []);
+  // Pressed before the servers were known: it goes on by itself once they are.
+  useEffect(() => {
+    if (!waiting || !guild) return;
+    setWaiting(null);
+    void add(guild, waiting);
+  }, [waiting, guild, add]);
   if (session.status === "loading") return null;
   if (session.status === "signed-out") return <SignInPrompt>{signedOut}</SignInPrompt>;
   return (
     <>
-      {children(setTarget)}
-      <SelectServer target={target} onClose={() => setTarget(null)} />
+      {children((target) => (guild ? void add(guild, target) : setWaiting(target)))}
+      <SelectServer
+        open={waiting !== null && !guild && current.status !== "loading"}
+        adding={waiting?.title ?? ""}
+        onPick={(picked) => {
+          const target = waiting;
+          setWaiting(null);
+          setCurrentGuild(picked.id);
+          // The list that failed is needed to know this server again on the next press.
+          if (current.status === "failed") retryGuilds(userId);
+          if (target) void add(picked, target);
+        }}
+        onClose={stopWaiting}
+      />
+      <Toast message={toast} onDone={clearToast} />
     </>
   );
 }
@@ -53,7 +96,8 @@ export function SearchPage() {
 /** What Search offers before anything is typed (#185). */
 function Suggestions({ play }: { play: (target: PlayTarget) => void }) {
   const session = useSession();
-  const guild = useLastGuild(session.status === "signed-in" ? session.userId : "");
+  const current = useCurrentGuild(session.status === "signed-in" ? session.userId : "");
+  const guild = current.status === "ready" ? current.guild : null;
   return (
     <div className={styles.suggestions}>
       <TopPlayedPanel guild={guild} onPlay={play} />
