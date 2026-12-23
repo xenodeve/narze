@@ -59,7 +59,7 @@ export function LibraryPage() {
           <header className="titlerow">
             <h1 className="ptitle">เพลงที่ถูกใจ</h1>
             {/* The liked songs can be hundreds of rows; the playlists stay one press away. */}
-            <a className={`text ${styles.jump}`} href="#playlists">
+            <a className="text" href="#playlists">
               ไปที่ Playlist
             </a>
           </header>

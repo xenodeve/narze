@@ -2,6 +2,7 @@
 
 import { type AdminRole, DiscordIdSchema, type WhitelistEntry } from "@narze/shared";
 import { useCallback, useEffect, useState } from "react";
+import { TextField } from "@/components/text-field";
 import { getWhitelist, removeWhitelist, setWhitelist } from "@/lib/admin";
 import styles from "./admin.module.css";
 import { AdminArea } from "./index";
@@ -39,7 +40,7 @@ function Whitelist() {
   };
   return (
     <>
-      <h1 className={styles.title}>สิทธิ์แอดมิน</h1>
+      <h1 className="ptitle">สิทธิ์แอดมิน</h1>
       <form
         className={styles.toolbar}
         onSubmit={(e) => {
@@ -47,28 +48,21 @@ function Whitelist() {
           void add();
         }}
       >
-        <label className={styles.field}>
-          Discord ID
-          <input
-            className={styles.search}
-            inputMode="numeric"
-            value={discordId}
-            onChange={(e) => setDiscordId(e.target.value)}
-            pattern="\d{17,20}"
-          />
-        </label>
+        <TextField
+          label="Discord ID"
+          inputMode="numeric"
+          value={discordId}
+          onChange={(e) => setDiscordId(e.target.value)}
+          pattern="\d{17,20}"
+        />
         <label className={styles.field}>
           บทบาท
-          <select className={styles.search} value={role} onChange={(e) => setRole(e.target.value as AdminRole)}>
+          <select value={role} onChange={(e) => setRole(e.target.value as AdminRole)}>
             <option value="admin">admin</option>
             <option value="developer">developer</option>
           </select>
         </label>
-        <button
-          type="submit"
-          className={styles.primary}
-          disabled={!DiscordIdSchema.safeParse(discordId.trim()).success}
-        >
+        <button type="submit" className="btn ink" disabled={!DiscordIdSchema.safeParse(discordId.trim()).success}>
           เพิ่ม
         </button>
       </form>
@@ -77,17 +71,17 @@ function Whitelist() {
           {message}
         </p>
       ) : null}
-      <ul className={styles.rows}>
+      <ul>
         {(entries ?? []).map((e) => (
-          <li key={e.discordId} className={styles.row} data-testid="whitelist-row">
+          <li key={e.discordId} className={`row ${styles.wrap}`} data-testid="whitelist-row">
             <span className="mono num">{e.discordId}</span>
             <span className={`mono ${styles.badge}`}>{e.role}</span>
             {e.fixed ? (
-              <span className={styles.hint}>ตั้งจาก environment</span>
+              <span className="by">ตั้งจาก environment</span>
             ) : (
               <button
                 type="button"
-                className={styles.ghost}
+                className="btn slim"
                 onClick={() => void remove(e.discordId)}
                 aria-label={`ลบ ${e.discordId}`}
               >
