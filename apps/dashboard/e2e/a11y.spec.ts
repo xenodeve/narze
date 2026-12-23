@@ -347,6 +347,19 @@ test("axe finds no violations in a phone's player and its Queue (#188)", async (
   }
 });
 
+for (const mode of ["remote", "split", "timeline", "search"]) {
+  test(`axe finds no violations in the phone player's ${mode} mode (#198)`, async ({ page }) => {
+    await signedIn(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate((value) => localStorage.setItem("narze.phoneMode", value), mode);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, `/guilds/${G}`, (p) => p.locator(`[data-testid="phone-player"][data-face="${mode}"]`));
+      expect(await axeOn(page, `phone player, ${mode} (${scheme})`)).toEqual([]);
+    }
+  });
+}
+
 test("no route scrolls sideways at 320, 390, 1024 or 1440 px, light or dark (#114)", async ({ page }) => {
   test.setTimeout(480_000);
   await signedIn(page);

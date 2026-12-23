@@ -34,7 +34,11 @@ const track = (title: string) => ({
 });
 
 /** The Bot's side of the contract: the key, then the event. Paused, so the seek bar stands still. */
-async function publish(title: string | null, queue: string[] = ["Idol", "Yoru"]): Promise<void> {
+async function publish(
+  title: string | null,
+  queue: string[] = ["Idol", "Yoru"],
+  change: Partial<PlayerState> = {},
+): Promise<PlayerState> {
   revision += 1;
   const state: PlayerState = {
     guildId: GUILD,
@@ -50,6 +54,7 @@ async function publish(title: string | null, queue: string[] = ["Idol", "Yoru"])
     epoch: EPOCH,
     lastSeekAt: null,
     voiceChannelId: VOICE,
+    ...change,
   };
   await redis.set(RedisKeys.playerState(GUILD), JSON.stringify(state));
   await redis.publish(
@@ -63,6 +68,7 @@ async function publish(title: string | null, queue: string[] = ["Idol", "Yoru"])
       data: state,
     }),
   );
+  return state;
 }
 
 test.beforeAll(async () => {
@@ -535,6 +541,341 @@ test("the player leaves with the song, and the next one does not open it by itse
   await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
 });
 
+/** The modes of #198, by the names the picker gives them; `sheet` is the default. */
+const MODES = {
+  sheet: "แผ่นเลื่อน",
+  remote: "รีโมต",
+  split: "จอแบ่งครึ่ง",
+  timeline: "เส้นเวลา",
+  search: "ค้นหานำ",
+} as const;
+type Mode = keyof typeof MODES;
+const OTHERS = ["remote", "split", "timeline", "search"] as const;
+
+const modes = (page: Page) => player(page).getByRole("button", { name: "เลือกโหมด" });
+
+async function choose(page: Page, mode: Mode): Promise<void> {
+  await modes(page).click();
+  const picker = page.getByRole("dialog", { name: "เลือกโหมด" });
+  await picker.getByRole("button", { name: MODES[mode] }).click();
+  await expect(player(page)).toHaveAttribute("data-face", mode);
+  await expect(picker).toHaveCount(0);
+}
+
+/** On screen whole, and nothing lies over its middle. */
+async function expectReachable(control: Locator, at: string): Promise<void> {
+  await expect(control, at).toBeInViewport({ ratio: 1 });
+  const { x, y } = await middle(control);
+  expect(
+    await control.evaluate((el, [px, py]) => el.contains(document.elementFromPoint(px, py)), [x, y] as const),
+    at,
+  ).toBe(true);
+}
+
+for (const mode of OTHERS) {
+  test(`${mode} mode: chosen, kept over a reload, left again; pause and skip on screen at every size (#198)`, async ({
+    page,
+  }) => {
+    await publish("A very long song title that needs more than one line on any phone there is, and then some more");
+    await choose(page, mode);
+    // The button that asked left with the old mode: the new one's has the focus.
+    await expect(modes(page)).toBeFocused();
+    await page.reload();
+    await expect(player(page)).toHaveAttribute("data-face", mode);
+
+    const pause = player(page).getByTestId("toggle-pause");
+    const skip = player(page).getByRole("button", { name: "ข้าม", exact: true });
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [667, 375],
+      [568, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const at = `${mode} ${width}x${height}`;
+      await expect(player(page), at).toHaveAttribute("data-face", mode);
+      for (const control of [pause, skip, modes(page), fold(page)]) {
+        await expectReachable(control, `${at} ${control}`);
+        const box = await control.boundingBox();
+        expect(Math.min(box?.width ?? 0, box?.height ?? 0), `${at} ${control}`).toBeGreaterThanOrEqual(44);
+      }
+      const cut = await player(page)
+        .locator("button, input")
+        .evaluateAll(
+          (all) =>
+            all.filter((el) => el.checkVisibility() && el.getBoundingClientRect().right > window.innerWidth).length,
+        );
+      expect(cut, at).toBe(0);
+    }
+
+    // The same live state and the same commands.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(pause).toHaveAccessibleName("เล่นต่อ");
+    await pause.click();
+    await skip.click();
+    await expect.poll(() => received.map((c) => c.command.action)).toEqual(["resume", "skip"]);
+    await publish("Gurenge", ["Idol"], { paused: false });
+    await expect(player(page).getByRole("heading", { level: 1 })).toHaveText("Gurenge");
+    await expect(pause).toHaveAccessibleName("พัก");
+
+    await choose(page, "sheet");
+    await page.reload();
+    await expect(player(page)).toHaveAttribute("data-face", "sheet");
+  });
+
+  test(`${mode} mode: folds and unfolds by button, swipe, Escape and Back, and stays chosen (#198)`, async ({
+    page,
+  }) => {
+    await choose(page, mode);
+    await onSearch(page);
+    await unfold(page).click();
+    await expectOpen(page);
+    await expect(player(page)).toHaveAttribute("data-face", mode);
+    await page.goBack();
+    await expectFolded(page);
+    await expect(page).toHaveURL("/search");
+    await drag(page, unfold(page), 0, -300);
+    await expectOpen(page);
+    // The picker closes alone, then the player.
+    await modes(page).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "เลือกโหมด" })).toHaveCount(0);
+    await expectOpen(page);
+    await page.keyboard.press("Escape");
+    await expectFolded(page);
+    await unfold(page).click();
+    await expectOpen(page);
+    // Nothing under it takes focus.
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => Boolean(document.activeElement?.closest("main, nav, [inert]")))).toBe(false);
+    }
+    // Down from a button: it folds, and the button does nothing.
+    await page.waitForTimeout(500);
+    await drag(page, modes(page), 0, 300);
+    await expectFolded(page);
+    await expect(page.getByRole("dialog", { name: "เลือกโหมด" })).toHaveCount(0);
+    expect(received).toEqual([]);
+  });
+
+  test(`${mode} mode without Control Permission says why, on screen at every size (#198)`, async ({ browser }) => {
+    const nan = { id: "499800000000000002", username: "nan", globalName: "Nan" };
+    await setFakeDiscordUser(nan, [{ id: GUILD, name: "Pocket Room", icon: null, owner: false }]);
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await signInThroughPopup(page, "Nan");
+    await page.goto(`/guilds/${GUILD}`);
+    await choose(page, mode);
+    const reason = player(page).getByTestId("control-reason");
+    await expect(reason).toContainText("เข้าห้องเสียงก่อน");
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [667, 375],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expectReachable(reason, `${mode} ${width}x${height}`);
+    }
+    // The split screen has the stage's own controls, turned off; the others have the reason in their place.
+    const pause = player(page).getByTestId("toggle-pause");
+    if (mode === "split") await expect(pause).toBeDisabled();
+    else await expect(pause).toHaveCount(0);
+    await expect(player(page).getByTestId("seek")).toHaveCount(0);
+    await context.close();
+  });
+}
+
+test("the remote's keys are at least 88px, its volume adds up, and the Queue pulls up over it (#198)", async ({
+  page,
+}) => {
+  // Its own button in the top row turns it on and off.
+  const toggle = player(page).getByRole("button", { name: "โหมดรีโมต" });
+  await toggle.click();
+  await expect(player(page)).toHaveAttribute("data-face", "remote");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toBeFocused();
+  const key = (name: string) => player(page).getByRole("button", { name, exact: true });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [667, 375],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const name of ["เล่นต่อ", "ข้าม", "เบาลง", "ดังขึ้น"]) {
+      const at = `${name} ${width}x${height}`;
+      await expectReachable(key(name), at);
+      const box = await key(name).boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0), at).toBeGreaterThanOrEqual(88);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await key("ดังขึ้น").click();
+  await key("ดังขึ้น").click();
+  await expect(player(page).getByText("60", { exact: true })).toBeVisible();
+  await expect.poll(() => received.map((c) => c.command)).toEqual([{ action: "volume", volume: 60 }]);
+
+  // A swipe that begins on a key does not press it.
+  await drag(page, key("ข้าม"), 0, -250);
+  await expectQueue(page, true);
+  await page.keyboard.press("Escape");
+  await expectQueue(page, false);
+  expect(received).toHaveLength(1);
+  await toggle.click();
+  await expect(player(page)).toHaveAttribute("data-face", "sheet");
+});
+
+test("the split screen has the Queue and a search under the controls, and no swipe up (#198)", async ({ page }) => {
+  await choose(page, "split");
+  await expect(player(page).getByTestId("queue-row")).toHaveCount(2);
+  await expect(page.getByTestId("phone-queue")).toHaveCount(0);
+  await drag(page, page.getByTestId("now-title"), 0, -250);
+  // In the lower half a drag is the list's, up or down.
+  const title = player(page).getByTestId("queue-row").first().locator("[class*=trackTitle]");
+  await drag(page, title, 0, 250);
+  await page.waitForTimeout(600);
+  await expectOpen(page);
+  expect(received).toEqual([]);
+
+  await player(page).getByRole("button", { name: "ลบ Idol ออกจากคิว" }).click();
+  await expect
+    .poll(() => received.map((c) => c.command))
+    .toEqual([{ action: "remove", index: 0, uri: track("Idol").uri }]);
+  await player(page).getByRole("tab", { name: "ค้นหา", exact: true }).click();
+  await expect(player(page).getByRole("searchbox")).toBeVisible();
+  await expect(player(page).getByTestId("toggle-pause")).toBeInViewport({ ratio: 1 });
+});
+
+test("the timeline has the songs before, now, and when each song in the Queue starts (#198)", async ({ page }) => {
+  const past = (title: string, minutesAgo: number) => ({
+    ...track(title),
+    id: title,
+    thumbnail: null,
+    playedAt: Date.now() - minutesAgo * 60_000,
+    requester: title === "Pretender" ? null : { id: pim.id, name: "Pim", avatarUrl: null },
+  });
+  // Newest first; the one playing now is saved already.
+  await page.route(`**/api/guilds/${GUILD}/songs?**`, (route) =>
+    route.fulfill({ json: { songs: [past("Lemon", 1), past("Pretender", 5), past("Racing", 9)], next: null } }),
+  );
+  await publish("Lemon", ["Idol", "Yoru"]);
+  await choose(page, "timeline");
+  const next = page.getByTestId("timeline-next");
+  await expect(page.getByTestId("timeline-past")).toHaveText([/Racing.*ขอโดย Pim/, /Pretender.*Narze Test/]);
+  await expect(next).toHaveText([/พักอยู่.*Idol/, /พักอยู่.*Yoru/]);
+
+  // 3 minutes of this song are left; the next one has 4.
+  const { syncedAt } = await publish("Lemon", ["Idol", "Yoru"], { paused: false });
+  const clock = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit" });
+  // The page moves the time to its own clock, which may take it over a minute's edge.
+  const about = (minutes: number) =>
+    new RegExp(`^(${clock.format(syncedAt + minutes * 60_000)}|${clock.format(syncedAt + minutes * 60_000 + 2_000)})`);
+  await expect(next.nth(0)).toHaveText(about(3));
+  await expect(next.nth(1)).toHaveText(about(7));
+  await expect(player(page).getByText("คิวหมด")).toBeVisible();
+  await publish("Lemon", ["Idol", "Yoru"], { paused: false, loop: "track" });
+  await expect(next.nth(0)).toHaveText(/^–/);
+
+  // The first has nowhere to go up to, but keeps the focus.
+  const first = player(page).getByRole("button", { name: "เลื่อน Idol ขึ้น" });
+  await expect(first).toHaveAttribute("aria-disabled", "true");
+  await first.click({ force: true });
+  await player(page).getByRole("button", { name: "เลื่อน Yoru ขึ้น" }).click();
+  const remove = player(page).getByRole("button", { name: "ลบ Idol ออกจากคิว" });
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => received.map((c) => c.command))
+    .toEqual([
+      { action: "move", from: 1, to: 0, uri: track("Yoru").uri },
+      { action: "remove", index: 0, uri: track("Idol").uri },
+    ]);
+  // Its row goes, and the focus stays among the rows.
+  await publish("Lemon", ["Yoru"]);
+  await expect(next).toHaveCount(1);
+  await expect(player(page).getByRole("button", { name: "ลบ Yoru ออกจากคิว" })).toBeFocused();
+});
+
+test("a long timeline starts at now, scrolls under its keys, and has a way back (#198)", async ({ page }) => {
+  await publish("Lemon", ["Idol", ...Array.from({ length: 30 }, (_, i) => `Song ${i}`), "Last one"]);
+  await choose(page, "timeline");
+  const now = player(page).getByRole("heading", { level: 1, name: "Lemon" });
+  await expect(now).toBeInViewport();
+  await expect(page.getByTestId("timeline-next").first()).toBeInViewport();
+  const back = player(page).getByRole("button", { name: "กลับไปที่ตอนนี้" });
+  await expect(back).toHaveCount(0);
+  await player(page).getByText("Last one").scrollIntoViewIfNeeded();
+  await expect(player(page).getByTestId("toggle-pause")).toBeInViewport({ ratio: 1 });
+  await back.click();
+  await expect(now).toBeInViewport();
+  await expect(back).toHaveCount(0);
+});
+
+test("search first keeps its field at the bottom, plays what it finds, and opens the Queue (#198)", async ({
+  page,
+}) => {
+  await choose(page, "search");
+  const field = player(page).getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [667, 375],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expectReachable(field, `${width}x${height}`);
+    const box = await field.boundingBox();
+    expect(height - (box?.y ?? 0) - (box?.height ?? 0), `${width}x${height}`).toBeLessThanOrEqual(16);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await player(page).getByRole("tab", { name: "YouTube Music" }).click();
+  await field.fill("lemon");
+  await player(page).getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
+  await expect.poll(() => received.map((c) => c.command.action)).toEqual(["play"]);
+  await expect(player(page).getByText(/^เพิ่ม Lemon.* แล้ว$/)).toBeInViewport();
+  await expect(field).toBeInViewport({ ratio: 1 });
+
+  const opener = player(page).getByRole("button", { name: /^คิว/ });
+  await opener.click();
+  await expectQueue(page, true);
+  await expect(pushDown(page)).toBeFocused();
+  await pushDown(page).click();
+  await expectQueue(page, false);
+  await expect(opener).toBeFocused();
+  // A swipe up on the song brings it too.
+  await drag(page, player(page).getByRole("heading", { level: 1 }), 0, -100);
+  await expectQueue(page, true);
+});
+
+test("only the chosen mode's code is loaded, and one that cannot load leaves the player as it was (#198)", async ({
+  page,
+}) => {
+  await choose(page, "remote");
+  const scripts: Array<Promise<string>> = [];
+  page.on("response", (res) => {
+    if (res.url().endsWith(".js")) scripts.push(res.text().catch(() => ""));
+  });
+  /** Words that only one mode's code has. */
+  const loaded = async (word: string) => (await Promise.all(scripts)).some((text) => text.includes(word));
+  await page.reload();
+  await expect(player(page)).toHaveAttribute("data-face", "remote");
+  await page.waitForLoadState("networkidle");
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(await loaded("timeline-next")).toBe(false);
+  expect(await loaded("data-typing")).toBe(false);
+
+  await page.route("**/_next/static/**/*.js*", (route) => route.abort());
+  await modes(page).click();
+  const picker = page.getByRole("dialog", { name: "เลือกโหมด" });
+  await picker.getByRole("button", { name: MODES.timeline }).click();
+  await expect(picker.getByRole("alert")).toHaveText("เปิดโหมดนี้ไม่ได้ ลองอีกครั้ง");
+  await expect(player(page)).toHaveAttribute("data-face", "remote");
+  await page.unroute("**/_next/static/**/*.js*");
+  await picker.getByRole("button", { name: MODES.timeline }).click();
+  await expect(player(page)).toHaveAttribute("data-face", "timeline");
+  expect(await loaded("timeline-next")).toBe(true);
+  expect(await loaded("data-typing")).toBe(false);
+});
+
 test.describe("with real touches", () => {
   test.use({ hasTouch: true, isMobile: true });
 
@@ -595,5 +936,28 @@ test.describe("with real touches", () => {
     await swipe(pushDown(page), 300);
     await expectQueue(page, false);
     expect(received).toHaveLength(1);
+  });
+
+  test("a finger scrolls the timeline, also over its volume, and folds it from the keys (#198)", async ({ page }) => {
+    await publish("Lemon", ["Idol", ...Array.from({ length: 30 }, (_, i) => `Song ${i}`)]);
+    await choose(page, "timeline");
+    const swipe = await finger(page);
+    const line = player(page).locator("[data-own-scroll]");
+    const scrolled = () => line.evaluate((el) => el.scrollTop);
+    await swipe(player(page).getByRole("slider", { name: "ความดัง" }), -150);
+    await expect.poll(scrolled).toBeGreaterThan(50);
+    await expect(player(page).getByRole("slider", { name: "ความดัง" })).toHaveValue("40");
+    await swipe(page.getByTestId("timeline-next").first(), 300);
+    await expect.poll(scrolled).toBeLessThan(20);
+    // At the top of the line a pull is still the line's, not the player's.
+    await swipe(page.getByTestId("timeline-next").first(), 200);
+    await page.waitForTimeout(600);
+    await expectOpen(page);
+    await swipe(player(page).getByTestId("toggle-pause"), 20);
+    await page.waitForTimeout(600);
+    await expectOpen(page);
+    await swipe(modes(page), 250);
+    await expectFolded(page);
+    expect(received).toEqual([]);
   });
 });
