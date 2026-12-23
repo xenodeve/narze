@@ -8,9 +8,9 @@ import { PlainCover, useCover } from "@/components/cover";
 import { LikeButton, libraryTrack } from "@/components/like-button";
 import { MoodAurora } from "@/components/mood-aurora";
 import type { Picture } from "@/lib/art";
-import { explain, sendCommand } from "@/lib/control";
 import { moodFromArtwork, moodFromText } from "@/lib/mood";
 import { useNotifyChoice } from "@/lib/notifications";
+import { usePlayback } from "@/lib/use-playback";
 import type { Permission, VoiceStatus } from "@/lib/use-player";
 import { useVoiceSheetOpen } from "@/lib/voice";
 import styles from "./now-playing.module.css";
@@ -91,6 +91,7 @@ export function Stage({
   permission,
   voice,
   phone = false,
+  covered = false,
   canAdd = !phone,
   before,
   after,
@@ -102,19 +103,20 @@ export function Stage({
   voice: VoiceStatus;
   /** Fills the phone's player; songs are added from its Queue and from Search. */
   phone?: boolean;
+  /** Something lies over all of it. */
+  covered?: boolean;
   /** Whether a playing song has the field that adds another under it; without a song it is always there. */
   canAdd?: boolean;
   before: (mood: string) => ReactNode;
   after: ReactNode;
 }) {
   const notify = useNotifyChoice(guildId);
-  const [seekError, setSeekError] = useState<string | null>(null);
-  /** A refused seek says why; the bar itself never moved, since it follows the server's state. */
-  const seek = async (positionMs: number) => {
-    setSeekError(null);
-    setSeekError(explain(await sendCommand(guildId, { action: "seek", positionMs })));
-  };
+  const playback = usePlayback(guildId, state);
+  const { run, dismiss } = playback;
   const track = state?.current ?? null;
+  // What went wrong with one song is not said under the next.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `track?.uri` exists only to run this again
+  useEffect(() => dismiss(), [track?.uri, dismiss]);
   const [picture, failPicture] = useCover(track?.artworkUrl, track?.uri ?? "");
   const mood = useMood(track, track ? picture?.src : undefined);
   const voiceOpen = useVoiceSheetOpen();
@@ -142,7 +144,7 @@ export function Stage({
       aria-labelledby="now-title"
     >
       {/* The voice sheet's Strands is the one animating canvas while it is open (#113). */}
-      <MoodAurora mood={mood} paused={!track || state?.paused === true || voiceOpen} />
+      <MoodAurora mood={mood} paused={!track || state?.paused === true || voiceOpen || covered} />
       <div className={styles.content}>
         <div className={styles.head}>
           {before(mood)}
@@ -181,14 +183,9 @@ export function Stage({
               <Progress
                 key={`progress:${track.uri}`}
                 state={state}
-                onSeek={permission.canControl ? (ms) => void seek(ms) : undefined}
+                onSeek={permission.canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
               />
-              {seekError ? (
-                <p role="alert" className={styles.seekError}>
-                  {seekError}
-                </p>
-              ) : null}
-              <Controls guildId={guildId} state={state} permission={permission} canAdd={canAdd} />
+              <Controls guildId={guildId} state={state} permission={permission} playback={playback} canAdd={canAdd} />
             </div>
           </>
         ) : (
@@ -208,7 +205,7 @@ export function Stage({
               ยังไม่มีเพลงเล่นอยู่
             </h1>
             <p className={styles.author}>ใช้ /play ใน Discord หรือเพิ่มเพลงจากตรงนี้ แล้วเพลงจะขึ้นทันที</p>
-            <Controls guildId={guildId} state={null} permission={permission} canAdd />
+            <Controls guildId={guildId} state={null} permission={permission} playback={playback} canAdd />
             <div className={styles.bell}>{bell}</div>
           </div>
         )}

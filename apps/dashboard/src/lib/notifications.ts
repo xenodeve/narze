@@ -22,6 +22,34 @@ function optedIn(guildId: string): boolean {
   return choice;
 }
 
+/**
+ * Set once this browser allowed notifications and still would not show one, as phone browsers do. Kept with
+ * its version, so a newer one is asked again.
+ */
+const REFUSED = "narze:notify-refused";
+let refused: boolean | undefined;
+
+function hasRefused(): boolean {
+  if (refused === undefined) {
+    try {
+      refused = window.localStorage.getItem(REFUSED) === navigator.userAgent;
+    } catch {
+      refused = false;
+    }
+  }
+  return refused;
+}
+
+function refuse(): void {
+  refused = true;
+  for (const listener of listeners) listener();
+  try {
+    window.localStorage.setItem(REFUSED, navigator.userAgent);
+  } catch {
+    // Without storage it is found out again in the next tab.
+  }
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -30,17 +58,18 @@ function subscribe(listener: () => void): () => void {
 const useOptedIn = (guildId: string) =>
   useSyncExternalStore(
     subscribe,
-    () => optedIn(guildId),
+    () => optedIn(guildId) && !hasRefused(),
     () => false,
   );
 
 /** The opt-in to now-playing notifications (PRODUCT.md #4, #106), per Guild. */
 export function useNotifyChoice(guildId: string) {
   // Read in an effect: the server render has no Notification, so reading it while rendering would differ.
-  const [blocked, setBlocked] = useState(false);
+  const [denied, setDenied] = useState(false);
   useEffect(() => {
-    setBlocked(typeof Notification !== "undefined" && Notification.permission === "denied");
+    setDenied(typeof Notification !== "undefined" && Notification.permission === "denied");
   }, []);
+  const refused = useSyncExternalStore(subscribe, hasRefused, () => false);
 
   const toggle = async (on: boolean) => {
     if (on && typeof Notification !== "undefined" && Notification.permission === "default") {
@@ -54,7 +83,7 @@ export function useNotifyChoice(guildId: string) {
       // Without storage the choice lasts for this tab only.
     }
   };
-  return { optedIn: useOptedIn(guildId), toggle, blocked };
+  return { optedIn: useOptedIn(guildId), toggle, blocked: denied || refused };
 }
 
 /**
@@ -71,6 +100,10 @@ export function useTrackNotifications(guildId: string, track: Track | null): voi
     seen.current = uri;
     if (!changed || !wanted || !track) return;
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    new Notification("กำลังเล่น", { body: `${track.title} — ${track.author}`, tag: `narze-${guildId}` });
+    try {
+      new Notification("กำลังเล่น", { body: `${track.title} — ${track.author}`, tag: `narze-${guildId}` });
+    } catch {
+      refuse();
+    }
   }, [track, wanted, guildId]);
 }

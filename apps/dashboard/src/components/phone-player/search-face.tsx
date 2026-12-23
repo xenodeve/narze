@@ -2,12 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { GuildSuggestions } from "@/components/catalog/suggestions";
+import { LockReason } from "@/components/controls/parts";
 import { QuickAdd } from "@/components/now-playing/quick-add";
 import { usePlayback } from "@/lib/use-playback";
 import { FaceHead } from "./face-parts";
 import type { FaceProps } from "./faces";
 import shared from "./phone-player.module.css";
-import { Reason } from "./reason";
 import styles from "./search-face.module.css";
 import { SongStrip } from "./song-strip";
 
@@ -41,7 +41,9 @@ export default function SearchFace({ guildId, player, state, track, before, afte
     <div ref={face} className={styles.face}>
       <FaceHead state={state} voice={voice} before={before} after={after} />
       <SongStrip heading="h1" state={state} track={track} permission={permission} playback={playback} />
-      {permission.canControl ? null : <Reason permission={permission} testId="control-reason" />}
+      {permission.canControl ? null : (
+        <LockReason className={shared.reason} permission={permission} testId="control-reason" />
+      )}
       {playback.message ? (
         <p role="alert" className={shared.message} data-testid="control-message">
           {playback.message}

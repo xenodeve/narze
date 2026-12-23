@@ -3,10 +3,9 @@
 import type { PlayerState, Track } from "@narze/shared";
 import Link from "next/link";
 import { useRef } from "react";
-import { LockIcon, PauseButton, SkipButton, Volume } from "@/components/controls/parts";
+import { LockReason, PauseButton, SkipButton, Volume } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
 import { Progress } from "@/components/now-playing/progress";
-import { REASON_TH } from "@/lib/control";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
@@ -72,10 +71,7 @@ export function PlayingBar({
           ) : permission.canControl ? (
             <p className={styles.author}>{track.author || "ไม่ทราบชื่อศิลปิน"}</p>
           ) : (
-            <p role="status" className={styles.lock} data-testid="control-reason">
-              <LockIcon />
-              <span>{REASON_TH[permission.reason] ?? permission.reason}</span>
-            </p>
+            <LockReason small permission={permission} testId="control-reason" />
           )}
         </div>
       </div>

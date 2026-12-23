@@ -364,21 +364,13 @@
   touch-action: pan-y pinch-zoom;
 }
 
-.lock {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
-  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
-  font-size: 0.875rem;
-}
-
-.lock svg {
-  flex: none;
+/* The controls' own line. With its tag, to win over the margin it has there. */
+p.reason {
+  margin-bottom: 16px;
 }
 
 /* In the place of the keys (#198). */
-.foot .lock {
+.foot .reason {
   min-height: 44px;
   margin: 0;
 }

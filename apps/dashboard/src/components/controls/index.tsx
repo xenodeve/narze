@@ -1,27 +1,31 @@
 "use client";
 
 import type { PlayerAction, PlayerState } from "@narze/shared";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
-import { type ControlAck, REASON_TH } from "@/lib/control";
+import type { ControlAck } from "@/lib/control";
 import { useFocusHandover } from "@/lib/use-focus-handover";
-import { usePlayback } from "@/lib/use-playback";
+import type { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import { usePresence } from "@/lib/use-presence";
 import styles from "./controls.module.css";
-import { LockIcon, LoopButton, PauseButton, RestartButton, ShuffleButton, SkipButton, Volume } from "./parts";
-import { VoicePicker } from "./voice-picker";
+import { LockReason, LoopButton, PauseButton, RestartButton, ShuffleButton, SkipButton, Volume } from "./parts";
+
+// Only for an owner who chooses the voice channel (#187).
+const VoicePicker = dynamic(() => import("./voice-picker").then((m) => m.VoicePicker), { ssr: false });
 
 interface ControlsProps {
   guildId: string;
   state: PlayerState | null;
   permission: Permission;
+  playback: ReturnType<typeof usePlayback>;
   /** With the field that adds a song. */
   canAdd: boolean;
 }
 
 /** Playback controls (#101). Optimistic where the result is predictable; reverts when the server refuses. */
-export function Controls({ guildId, state, permission, canAdd }: ControlsProps) {
-  const { paused, message, run, togglePause } = usePlayback(guildId, state);
+export function Controls({ guildId, state, permission, playback, canAdd }: ControlsProps) {
+  const { paused, message, run, togglePause } = playback;
   const disabled = !permission.canControl;
   const playing = Boolean(state?.current);
   const root = useRef<HTMLDivElement>(null);
@@ -29,12 +33,7 @@ export function Controls({ guildId, state, permission, canAdd }: ControlsProps) 
 
   return (
     <div ref={root} className={styles.controls} data-testid="controls" data-can-control={permission.canControl}>
-      {disabled ? (
-        <p className={styles.lock} role="status" data-testid="control-reason">
-          <LockIcon />
-          {REASON_TH[permission.reason] ?? permission.reason}
-        </p>
-      ) : null}
+      {disabled ? <LockReason permission={permission} testId="control-reason" /> : null}
       {/* Nothing playing: no dead transport (#176), only adding a song (and picking the channel). */}
       {playing ? (
         <fieldset className={styles.transport}>

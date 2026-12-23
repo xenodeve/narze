@@ -4,13 +4,12 @@ import { PlusSignIcon, VolumeHighIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerState, Track } from "@narze/shared";
 import { useState } from "react";
-import { LoopButton, ShuffleButton, Volume } from "@/components/controls/parts";
+import { LockReason, LoopButton, ShuffleButton, Volume } from "@/components/controls/parts";
 import { QueuePanel } from "@/components/queue-panel";
 import { usePlayback } from "@/lib/use-playback";
 import type { PlayerView } from "@/lib/use-player";
 import { BottomSheet } from "./bottom-sheet";
 import styles from "./phone-player.module.css";
-import { Reason } from "./reason";
 import { SongStrip } from "./song-strip";
 
 /**
@@ -40,14 +39,8 @@ export function QueueBody({
     <div className={styles.queueBody} inert={!up}>
       <SongStrip state={state} track={track} permission={permission} playback={playback} />
       <div className={styles.list} data-queue-list>
-        {permission.canControl ? null : <Reason permission={permission} />}
-        <QueuePanel
-          guildId={guildId}
-          queue={state.queue}
-          revision={state.revision}
-          permission={permission}
-          jumping={player.jumping}
-        />
+        {permission.canControl ? null : <LockReason className={styles.reason} permission={permission} />}
+        <QueuePanel guildId={guildId} player={player} />
       </div>
       {message ? (
         <p role="alert" className={styles.message}>

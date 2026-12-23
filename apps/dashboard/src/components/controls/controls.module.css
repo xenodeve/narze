@@ -193,11 +193,34 @@
 /* A refusal says why, next to an amber lock (v5's cue), in Thai. */
 .lock {
   margin: 0;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
   color: color-mix(in srgb, var(--warn) 80%, var(--ink));
   font-size: 0.875rem;
+}
+
+.lockIcon {
+  flex: none;
+}
+
+.lock[data-small] {
+  align-items: start;
+  gap: 6px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.lock[data-small] .lockIcon {
+  margin-top: 2px;
+}
+
+/* Two lines are what the playing bar's height has room for. */
+.lock[data-small] span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .message {
