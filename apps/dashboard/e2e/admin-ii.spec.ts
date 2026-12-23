@@ -221,7 +221,6 @@ test.beforeAll(async () => {
     start_time: 1_700_000_000_000,
     end_time: 1_700_000_600_000,
     is_active: false,
-    tracks: [],
     participants: [{ ...lumi, joinedAt: 1_700_000_000_000 }],
     participant_ids: [lumi.id],
     track_count: 0,

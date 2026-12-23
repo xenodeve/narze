@@ -104,11 +104,26 @@ test("a session shows up live, and its detail replays a track into a server (#10
     channel_id: "940000000000000093",
     start_time: session().startTime,
     is_active: true,
-    tracks: session().tracks,
     participants: session().participants,
     participant_ids: [nok.id],
     track_count: 1,
   });
+  await admin.from("listening_session_tracks").insert(
+    session().tracks.map((t, seq) => ({
+      session_id: SESSION_ID,
+      seq,
+      guild_id: G,
+      title: t.title,
+      author: t.author,
+      uri: t.uri,
+      thumbnail: t.thumbnail,
+      duration_ms: t.durationMs,
+      played_at: t.playedAt,
+      requester_id: t.requester.id,
+      requester_name: t.requester.name,
+      requester_avatar_url: t.requester.avatarUrl,
+    })),
+  );
   await publish(GuildEventTypes.sessionUpdate, session());
   const card = page.getByTestId("session-card");
   await expect(card).toHaveCount(1, { timeout: 2000 });

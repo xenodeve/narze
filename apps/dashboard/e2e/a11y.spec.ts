@@ -183,20 +183,23 @@ test.beforeAll(async () => {
     start_time: 1_700_000_000_000,
     end_time: 1_700_000_600_000,
     is_active: false,
-    tracks: [
-      {
-        title: lemon.title,
-        author: lemon.author,
-        uri: lemon.uri,
-        thumbnail: null,
-        durationMs: 200_000,
-        playedAt: lemon.playedAt,
-        requester: lemon.requester,
-      },
-    ],
     participants: [{ ...lemon.requester, joinedAt: 1_700_000_000_000 }],
     participant_ids: [dev.id],
     track_count: 1,
+  });
+  await db.from("listening_session_tracks").insert({
+    session_id: SESSION,
+    seq: 0,
+    guild_id: G,
+    title: lemon.title,
+    author: lemon.author,
+    uri: lemon.uri,
+    thumbnail: null,
+    duration_ms: 200_000,
+    played_at: lemon.playedAt,
+    requester_id: lemon.requester.id,
+    requester_name: lemon.requester.name,
+    requester_avatar_url: lemon.requester.avatarUrl,
   });
   await db.rpc("record_play", {
     p_guild: G,
