@@ -69,7 +69,8 @@
 }
 
 .stage[data-phone] .content {
-  padding: 8px max(var(--gutter), env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
+  /* --below: what of the screen's safe area is left under it (phone-player). */
+  padding: 8px max(var(--gutter), env(safe-area-inset-right)) calc(12px + var(--below))
     max(var(--gutter), env(safe-area-inset-left));
 }
 
@@ -399,6 +400,62 @@
   min-height: 44px;
   color: var(--ink-2);
   font-size: 0.8125rem;
+}
+
+.queueToggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.queueToggle:active {
+  transform: translateY(1px);
+}
+
+@media (hover: hover) {
+  .queueToggle:hover {
+    background: var(--fill);
+  }
+}
+
+@media (max-width: 900px) {
+  .queueToggle {
+    display: none;
+  }
+}
+
+/* Beside the Queue on a small desktop the button is its icon; the word stays its name. */
+@container stage (max-width: 480px) {
+  .queueToggle {
+    width: 44px;
+    padding: 0;
+  }
+
+  .queueToggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@container stage (max-width: 340px) {
+  .avatar {
+    display: none;
+  }
 }
 
 /*

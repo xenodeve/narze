@@ -5,6 +5,9 @@
  */
 .sheet {
   --folded: calc(100% - var(--dock-h));
+  /* What shows of the Queue under the song, and what the song itself then keeps clear at the bottom. */
+  --peek: calc(72px + env(safe-area-inset-bottom));
+  --below: 0px;
   position: fixed;
   inset: var(--nav-h) 0 0;
   /* Over the bar and the bottom menu, under the top bar and its voice sheet. */
@@ -78,8 +81,7 @@
 }
 
 .fold,
-.openQueue,
-.close {
+.openQueue {
   flex: none;
   height: 44px;
   border-radius: var(--r-pill);
@@ -98,29 +100,356 @@
   border: 0;
 }
 
-.openQueue,
-.close {
-  padding: 0 16px;
+/* The Queue's edge does this job. As wide as the fold button takes, so the words between stay in the middle. */
+.openQueue {
+  visibility: hidden;
+  width: 34px;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--line);
   font-size: 0.875rem;
+  white-space: nowrap;
 }
 
-:is(.fold, .openQueue, .close):active {
+:is(.fold, .openQueue, .plus, .add):active {
   transform: translateY(1px);
 }
 
 @media (hover: hover) {
-  :is(.fold, .openQueue, .close):hover {
+  :is(.fold, .openQueue, .plus):hover {
     background: var(--fill);
   }
 }
 
-/* The Queue, over the player and as tall. Its motion is the shared dialog rule (base.css). */
+/*
+ * The Queue (#189): a sheet inside the player. Down, --peek of it shows under the song; up, it covers
+ * the player. --q is how far a finger has dragged it, set only while dragging.
+ */
+.face {
+  height: calc(100% - var(--peek));
+}
+
 .queue {
+  /* All of it stands on --surface, one step above the player. */
+  --bg: var(--surface);
+  --down: calc(100% - var(--peek));
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-top: 1px solid var(--line);
+  border-radius: var(--r-window) var(--r-window) 0 0;
+  background: var(--bg);
+  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.3);
+  transform: translateY(clamp(0px, calc(var(--down) + var(--q, 0px)), var(--down)));
+  transition: transform var(--t-glide) var(--ease);
+}
+
+.queue[data-up="true"] {
+  transform: translateY(clamp(0px, var(--q, 0px), var(--down)));
+}
+
+.root[data-drag] .queue {
+  transition: none;
+}
+
+/* Over the top of what is in the sheet, so nothing in there moves when the edge gets slimmer. */
+.edge {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--peek);
+  padding: 10px max(var(--gutter), env(safe-area-inset-right)) env(safe-area-inset-bottom)
+    max(var(--gutter), env(safe-area-inset-left));
+  border-radius: inherit;
+  background: inherit;
+}
+
+.queue[data-up="true"] .edge {
+  height: 44px;
+  padding: 0;
+}
+
+.edge::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 4px;
+  background: var(--ink-3);
+  pointer-events: none;
+}
+
+.pull {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pull:focus-visible {
+  outline-offset: -3px;
+}
+
+.next,
+.song,
+.author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next {
+  flex: 1;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.count {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.plus {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.queueBody {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-top: 44px;
+}
+
+.strip {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 8px max(var(--gutter), env(safe-area-inset-left));
+}
+
+.cover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--r1);
+  background: color-mix(in srgb, var(--ink) 12%, var(--bg));
+  color: var(--ink-2);
+}
+
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.song,
+.author {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.song {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.author {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+/* How far the song is, as a line under it. */
+.strip .hair {
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  margin: 0;
+}
+
+.strip .hair > div {
+  height: 2px;
+  border-radius: 0;
+}
+
+.strip .hair > p {
+  display: none;
+}
+
+/* The one part that scrolls, and only up and down; whose a drag in here is: startSwipe. */
+.list {
+  flex: 1;
+  min-height: 0;
+  padding: 16px max(var(--gutter), env(safe-area-inset-right)) 16px max(var(--gutter), env(safe-area-inset-left));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+}
+
+.lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
+  font-size: 0.875rem;
+}
+
+.lock svg {
+  flex: none;
+}
+
+.message {
+  flex: none;
+  margin: 0;
+  padding: 8px var(--gutter);
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px max(var(--gutter), env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom))
+    max(var(--gutter), env(safe-area-inset-left));
+  border-top: 1px solid var(--line);
+}
+
+:is(.strip, .foot, .dialogHead) .key {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+:is(.strip, .foot, .dialogHead) .key:not([aria-pressed="true"]) {
+  background: transparent;
+  color: var(--ink);
+}
+
+.add {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+/*
+ * A phone held sideways (the same screens as the stage's own layout for it): the song needs all the
+ * height, so no edge shows. The Queue button at the top opens it, and up here its edge is beside the song.
+ */
+@media (min-width: 500px) and (max-height: 600px) {
+  .sheet {
+    --peek: 0px;
+    --below: env(safe-area-inset-bottom);
+  }
+
+  .openQueue {
+    visibility: visible;
+    width: auto;
+    padding: 0 16px;
+  }
+
+  .queue {
+    visibility: hidden;
+    transition:
+      transform var(--t-glide) var(--ease),
+      visibility 0s linear var(--t-glide);
+  }
+
+  .queue[data-up="true"],
+  .root[data-drag] .queue {
+    visibility: visible;
+  }
+
+  .queue[data-up="true"] {
+    transition: transform var(--t-glide) var(--ease);
+  }
+
+  .queue .edge,
+  .queue[data-up="true"] .edge {
+    inset: 0 auto auto max(0px, calc(env(safe-area-inset-left) - 8px));
+    width: 60px;
+    height: 56px;
+    padding: 0;
+  }
+
+  .edge::before {
+    top: 26px;
+  }
+
+  .edge > .plus,
+  .pull > span {
+    display: none;
+  }
+
+  .queueBody {
+    padding-top: 4px;
+  }
+
+  .strip {
+    height: 60px;
+    padding-left: calc(60px + max(0px, env(safe-area-inset-left) - 8px));
+  }
+}
+
+/* A question from the bottom edge. Its motion is the shared dialog rule (base.css). */
+.dialog {
   width: 100%;
   max-width: 100%;
-  height: calc(100dvh - var(--nav-h));
-  max-height: none;
+  max-height: calc(100dvh - var(--nav-h));
   margin: auto 0 0;
   padding: 8px max(var(--gutter), env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom))
     max(var(--gutter), env(safe-area-inset-left));
@@ -132,7 +461,33 @@
   color: var(--ink);
 }
 
-.close {
-  display: block;
-  margin: 0 0 8px auto;
+.dialog[data-tall] {
+  height: calc(100dvh - var(--nav-h));
+}
+
+.dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.dialogHead .key {
+  margin-right: -10px;
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.dialog .slider {
+  width: 100%;
+  min-width: 0;
+}
+
+.dialog .slider input {
+  min-width: 0;
+  height: 44px;
 }
