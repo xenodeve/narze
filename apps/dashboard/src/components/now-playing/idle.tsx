@@ -12,7 +12,7 @@ export function Idle({
   outfit?: AvatarOutfit;
   locked: boolean;
   /** As in `Meta`: a page with a title of its own passes a lower one. */
-  heading?: "h1" | "h3";
+  heading?: "h1" | "h2" | "h3";
   children?: ReactNode;
 }) {
   return (
