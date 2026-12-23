@@ -14,6 +14,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Lets the safe-area insets be non-zero, so the bottom menu clears a phone's own navigation bar (#185).
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f5f5f7" },
     { media: "(prefers-color-scheme: dark)", color: "#0b0b0d" },

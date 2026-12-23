@@ -34,15 +34,41 @@ import styles from "./library.module.css";
 // The supplied LatticeLoader (DESIGN.md): a timed operation with an outcome — here, the import.
 const LatticeLoader = dynamic(() => import("@/components/vendor/lattice-loader/LatticeLoader"), { ssr: false });
 
-const SIGNED_OUT = "เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเห็นคลังเพลงของคุณ";
+const SIGNED_OUT = "เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเห็นเพลงที่ถูกใจและ Playlist ของคุณ";
 type Play = (target: { title: string; query: string }) => void;
 
-/** The Library grid (#107, spec #89): the user's playlists, Liked, and import. */
+/** The Liked page (#185): the songs the user liked, then their playlists (#107, spec #89). */
 export function LibraryPage() {
-  return <SignedIn signedOut={SIGNED_OUT}>{() => <LibraryGrid />}</SignedIn>;
+  return (
+    <SignedIn signedOut={SIGNED_OUT}>
+      {(play) => (
+        <div className={styles.page}>
+          <header className={styles.head}>
+            <h1 className={styles.title}>ที่ถูกใจ</h1>
+            {/* The liked songs can be hundreds of rows; the playlists stay one press away. */}
+            <a className={styles.jump} href="#playlists">
+              ไปที่ Playlist
+            </a>
+          </header>
+          <LikedSongs play={play} />
+          <Playlists />
+        </div>
+      )}
+    </SignedIn>
+  );
 }
 
-function LibraryGrid() {
+/** Every track the user liked, newest first (AC4). */
+function LikedSongs({ play }: { play: Play }) {
+  const likes = useLikes();
+  if (likes === null) return <Thinking label="กำลังโหลดเพลงที่ถูกใจ" />;
+  if (likes.length === 0) {
+    return <p className={styles.meta}>ยังไม่มีเพลงที่ถูกใจ กดหัวใจที่เพลงไหนก็ได้เพื่อเก็บไว้ที่นี่</p>;
+  }
+  return <TrackRows tracks={likes} onPlay={(t) => play({ title: t.title, query: t.uri })} />;
+}
+
+function Playlists() {
   const [playlists, setPlaylists] = useState<PlaylistSummary[] | null | "failed">(null);
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -59,9 +85,11 @@ function LibraryGrid() {
     ),
   );
   return (
-    <div className={styles.page}>
+    <section id="playlists" className={styles.playlists} aria-labelledby="playlists-title">
       <header className={styles.head}>
-        <h1 className={styles.title}>คลังเพลง</h1>
+        <h2 id="playlists-title" className={styles.subtitle}>
+          Playlist
+        </h2>
         <div className={styles.row}>
           <button type="button" className={styles.ghost} onClick={() => setCreating(true)}>
             สร้าง Playlist
@@ -72,7 +100,7 @@ function LibraryGrid() {
         </div>
       </header>
       {playlists === null ? (
-        <Thinking label="กำลังโหลดคลังเพลง" />
+        <Thinking label="กำลังโหลด Playlist" />
       ) : playlists === "failed" ? (
         <LoadError
           onRetry={() => {
@@ -80,18 +108,12 @@ function LibraryGrid() {
             load();
           }}
         >
-          โหลดคลังเพลงไม่ได้
+          โหลด Playlist ไม่ได้
         </LoadError>
+      ) : playlists.length === 0 ? (
+        <p className={styles.meta}>ยังไม่มี Playlist สร้างเองหรือนำเข้าจากลิงก์ก็ได้</p>
       ) : (
         <ul className={styles.grid}>
-          <li>
-            <Link href="/library/liked" className={styles.card}>
-              <span className={`${styles.cover} ${styles.liked}`} aria-hidden="true">
-                ♥
-              </span>
-              <span className={styles.name}>เพลงที่ถูกใจ</span>
-            </Link>
-          </li>
           {playlists.map((p) => (
             <li key={p.id}>
               <Link href={`/library/${p.id}`} className={styles.card}>
@@ -126,7 +148,7 @@ function LibraryGrid() {
           load();
         }}
       />
-    </div>
+    </section>
   );
 }
 
@@ -538,26 +560,5 @@ function ConfirmDelete({ open, onClose, onConfirm }: { open: boolean; onClose: (
         </button>
       </div>
     </dialog>
-  );
-}
-
-/** The Liked playlist: every track the user liked, newest first (AC4). */
-export function LikedPage() {
-  return <SignedIn signedOut={SIGNED_OUT}>{(play) => <LikedBody play={play} />}</SignedIn>;
-}
-
-function LikedBody({ play }: { play: Play }) {
-  const likes = useLikes();
-  return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>เพลงที่ถูกใจ</h1>
-      {likes === null ? (
-        <Thinking label="กำลังโหลดเพลงที่ถูกใจ" />
-      ) : likes.length === 0 ? (
-        <p className={styles.meta}>ยังไม่มีเพลงที่ถูกใจ กดหัวใจที่เพลงไหนก็ได้เพื่อเก็บไว้ที่นี่</p>
-      ) : (
-        <TrackRows tracks={likes} onPlay={(t) => play({ title: t.title, query: t.uri })} />
-      )}
-    </div>
   );
 }

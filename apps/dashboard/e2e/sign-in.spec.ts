@@ -11,7 +11,7 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { AUTH_STORAGE_KEY } from "../src/lib/supabase";
-import { signInThroughPopup } from "./support";
+import { signInThroughPopup, signOut } from "./support";
 
 const BACKEND = "http://localhost:4100";
 const G_OWNED = "930000000000000001";
@@ -76,8 +76,11 @@ test("Discord sign-in in a popup lists only Mutual Guilds, updates live, and Sig
   expect(
     (await request.get(`${BACKEND}/api/me/guilds`, { headers: { authorization: `Bearer ${token}` } })).status(),
   ).toBe(200);
-  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await signOut(page);
   await expect(page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
+  // Home, where the rows were.
+  await page.getByRole("link", { name: "NARZE · V7" }).click();
+  await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
   await expect(rows).toHaveCount(0);
   expect(
     (await request.get(`${BACKEND}/api/me/guilds`, { headers: { authorization: `Bearer ${token}` } })).status(),
@@ -92,7 +95,8 @@ test("with popups blocked, sign-in falls back to a full-page redirect and lands 
   await page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }).click();
   await page.waitForURL("http://localhost:3100/");
   await expect(page.getByTestId("account-name")).toHaveText("Carol");
-  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await signOut(page);
+  await expect(page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
 });
 
 test("a forged OAuth state is refused by Supabase Auth", async ({ request }) => {

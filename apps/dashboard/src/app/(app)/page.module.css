@@ -5,19 +5,6 @@
   padding-top: clamp(8px, 2vw, 24px);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  align-items: start;
-  gap: clamp(24px, 4vw, 56px);
-}
-
-@media (max-width: 900px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .head {
   display: grid;
   gap: 16px;

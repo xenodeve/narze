@@ -32,7 +32,7 @@ test("home sits in the shell; each page enters with DESIGN.md's page motion (#17
   // Signed in, home has the sidebar like every other page.
   const sidebar = page.getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" });
   await expect(sidebar.getByRole("button", { name: /First Floor/ })).toBeVisible();
-  await sidebar.getByRole("button", { name: "ค้นหา" }).click();
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ค้นหา" }).click();
   await expect(page).toHaveURL("/search");
   await expect(page.getByTestId("page")).toHaveCSS("animation-name", /page/);
 });

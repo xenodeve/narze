@@ -42,7 +42,10 @@ test.afterAll(async () => {
 test("an admin sees stats and the live log (#110, AC5)", async ({ page }) => {
   await setFakeDiscordUser(dev, []);
   await signInThroughPopup(page, "Devi");
-  await page.goto("/admin");
+  // Settings lists the admin area for Admins (#185).
+  await page.goto("/settings");
+  await page.getByRole("main").getByRole("link", { name: "แอดมิน" }).click();
+  await expect(page).toHaveURL("/admin");
   await expect(page.getByRole("heading", { name: "ภาพรวมบอท", level: 1 })).toBeVisible();
   const cards = page.getByTestId("admin-card");
   await expect(cards.filter({ hasText: "เซิร์ฟเวอร์" })).toContainText("7");
@@ -67,6 +70,10 @@ test("a listener is refused: sent home, and the Backend says no (#110, AC5)", as
   await signInThroughPopup(page, "Fanny");
   await page.goto("/admin");
   await expect(page).toHaveURL("/");
+  const role = page.waitForResponse("**/api/admin/me");
+  await page.goto("/settings");
+  expect((await role).status()).toBe(403);
+  await expect(page.getByRole("button", { name: "ออกจากระบบ" })).toBeVisible();
   await expect(page.getByRole("link", { name: "แอดมิน" })).toHaveCount(0);
 });
 
@@ -97,7 +104,8 @@ test("an Admin who is not a Developer is sent away from the whitelist page (#133
     await setFakeDiscordUser(fan, []);
     await signInThroughPopup(page, "Fanny");
     // The admin area is theirs; the Developer-only page is not.
-    await page.goto("/admin");
+    await page.goto("/settings");
+    await page.getByRole("main").getByRole("link", { name: "แอดมิน" }).click();
     await expect(page.getByRole("heading", { name: "ภาพรวมบอท", level: 1 })).toBeVisible();
     await page.goto("/admin/settings");
     await expect(page).toHaveURL("/");

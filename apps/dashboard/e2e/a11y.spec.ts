@@ -21,8 +21,8 @@ import { signInThroughPopup } from "./support";
 
 /**
  * #114 hardening: every route has no axe violation (WCAG 2.x A/AA) and no route scrolls sideways at
- * 390 / 1024 / 1440 px in light and dark — with real content on screen: a Player with a queue, an
- * idle guild with a chart, a Listening Session, Play History, a playlist, a like, and the admin pages
+ * 320 / 390 / 1024 / 1440 px in light and dark — with real content on screen: a Player with a queue, an
+ * idle guild, the chart, a Listening Session, Play History, a playlist, a like, and the admin pages
  * answered by a fake Bot. Signed in as the Developer from NARZE_DEVELOPER_IDS.
  */
 const dev = { id: "490000000000000410", username: "devdash110", globalName: "Devi" };
@@ -140,15 +140,17 @@ function answer(query: AdminQuery): unknown {
 /** Each route with the content that proves it rendered (not a loading placeholder or a refusal). */
 const ROUTES: Array<[string, (page: Page) => ReturnType<Page["locator"]>]> = [
   ["/", (p) => p.getByRole("heading", { level: 1 }).first()],
-  ["/search", (p) => p.getByRole("searchbox").first()],
-  ["/library", (p) => p.getByText("A11y list")],
-  ["/library/liked", (p) => p.getByText("Gurenge", { exact: true })],
+  ["/search", (p) => p.getByRole("tablist", { name: "ประเทศ" })],
+  // The Liked page: its songs, and the playlists below them (#185).
+  ["/library", (p) => p.getByRole("main").filter({ hasText: "Gurenge" }).filter({ hasText: "A11y list" })],
+  // With the admin entry, which arrives last.
+  ["/settings", (p) => p.getByRole("link", { name: "แอดมิน" })],
   ["/sessions", (p) => p.getByTestId("session-card").first()],
   [`/sessions/${SESSION}`, (p) => p.getByTestId("session-track").first()],
   ["/artist/a1", (p) => p.getByRole("heading", { name: "YOASOBI" })],
   ["/album/al2", (p) => p.getByRole("heading", { name: "THE BOOK" })],
   [`/guilds/${G}`, (p) => p.getByTestId("queue-row").first()],
-  [`/guilds/${G_IDLE}`, (p) => p.getByRole("tablist", { name: "ประเทศ" })],
+  [`/guilds/${G_IDLE}`, (p) => p.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })],
   [`/guilds/${G}/settings`, (p) => p.getByRole("heading", { name: "ตั้งค่าเซิร์ฟเวอร์" })],
   ["/admin", (p) => p.getByRole("heading", { name: "ภาพรวมบอท" })],
   ["/admin/logs", (p) => p.getByRole("heading", { name: "Log สดของบอท" })],
@@ -309,20 +311,30 @@ test("axe finds no violations on the signed-out landing page (#114 AC2)", async 
   }
 });
 
-test("no route scrolls sideways at 390, 1024 or 1440 px, light or dark (#114)", async ({ page }) => {
+test("no route scrolls sideways at 320, 390, 1024 or 1440 px, light or dark (#114)", async ({ page }) => {
   test.setTimeout(480_000);
   await signedIn(page);
   const wide: string[] = [];
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    for (const width of [390, 1024, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      for (const [route, content] of allRoutes()) {
-        await open(page, route, content);
+    for (const [route, content] of allRoutes()) {
+      await open(page, route, content);
+      for (const width of [320, 390, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
         const over = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         if (over > 0) wide.push(`${route} @${width} ${scheme}: +${over}px`);
+        // A fixed bar does not widen the document, so its links are measured themselves.
+        const cut = await page
+          .getByRole("navigation", { name: "เมนูหลัก" })
+          .getByRole("link")
+          .evaluateAll(
+            (links) =>
+              links.filter((a) => a.getBoundingClientRect().left < 0 || a.getBoundingClientRect().right > innerWidth)
+                .length,
+          );
+        if (cut > 0) wide.push(`${route} @${width} ${scheme}: ${cut} menu links cut off`);
       }
     }
   }

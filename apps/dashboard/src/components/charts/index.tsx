@@ -3,7 +3,6 @@
 import { CHART_SHOWN, type Chart, type ChartEntry, type ChartRegion, ChartSchema } from "@narze/shared";
 import { useEffect, useId, useState } from "react";
 import { answer, apiGet, parsed } from "@/lib/api";
-import { playInGuild } from "@/lib/control";
 import pill from "@/styles/pill-tabs.module.css";
 import styles from "./charts.module.css";
 
@@ -42,17 +41,15 @@ function Movement({ entry }: { entry: ChartEntry }) {
   );
 }
 
-/** Spec #53, #72, #117: the chart on the idle guild page; a song is a click away from playing here. */
-export function ChartPanel({ guildId }: { guildId: string }) {
+/** Spec #53, #72, #117: the chart on Search before anything is typed (#185); a song is a click away from playing. */
+export function ChartPanel({ onPlay }: { onPlay: (target: { title: string; query: string }) => void }) {
   const id = useId();
   const [region, setRegion] = useState<ChartRegion>("th");
   // Each region's chart is kept for the visit: switching tabs back shows it at once.
   const [charts, setCharts] = useState<Partial<Record<ChartRegion, Chart | "unavailable">>>({});
   const chart = charts[region] ?? null;
-  const [message, setMessage] = useState<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a region change fetches; storing an answer in `charts` must not (#161, a refetch loop on 503)
   useEffect(() => {
-    setMessage(null);
     // A chart is kept for the visit; "unavailable" is not, so coming back to the tab tries again.
     if (charts[region] && charts[region] !== "unavailable") return;
     let current = true;
@@ -61,12 +58,9 @@ export function ChartPanel({ guildId }: { guildId: string }) {
       current = false;
     };
   }, [region]);
-  const play = async (entry: ChartEntry) => {
-    setMessage(null);
-    // The exact Spotify track when we know it; otherwise the words, like a typed play.
-    const result = await playInGuild(guildId, entry.spotifyUrl ?? `${entry.title} ${entry.artist}`);
-    setMessage(result.ok ? `เพิ่ม ${entry.title} แล้ว` : result.text);
-  };
+  // The exact Spotify track when we know it; otherwise the words, like a typed play.
+  const play = (entry: ChartEntry) =>
+    onPlay({ title: entry.title, query: entry.spotifyUrl ?? `${entry.title} ${entry.artist}` });
   return (
     <section className={styles.panel} aria-labelledby={id}>
       <div className={styles.head}>
@@ -112,7 +106,7 @@ export function ChartPanel({ guildId }: { guildId: string }) {
                 <button
                   type="button"
                   className={styles.play}
-                  onClick={() => void play(entry)}
+                  onClick={() => play(entry)}
                   aria-label={`เล่น ${entry.title} จากชาร์ต`}
                 >
                   ▶
@@ -126,11 +120,6 @@ export function ChartPanel({ guildId }: { guildId: string }) {
           </p>
         </>
       )}
-      {message ? (
-        <p role="status" aria-live="polite" className={styles.meta}>
-          {message}
-        </p>
-      ) : null}
     </section>
   );
 }

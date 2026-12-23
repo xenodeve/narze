@@ -3,9 +3,12 @@
 import type { SearchTrack } from "@narze/shared";
 import { type ReactNode, useEffect, useState } from "react";
 import { SignInPrompt } from "@/components/account";
+import { ChartPanel } from "@/components/charts";
 import { LoadError } from "@/components/load-error";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
+import { TopPlayedPanel } from "@/components/top-played";
 import { type AlbumPage, type ArtistPage, type ChannelPage, catalogPage } from "@/lib/catalog";
+import { useLastGuild } from "@/lib/last-guild";
 import { useSession } from "@/lib/session";
 import styles from "./browse.module.css";
 import { CardLink, CatalogSearch, SongRow } from "./index";
@@ -40,10 +43,22 @@ export function SearchPage() {
       {(play) => (
         <div className={styles.page}>
           <h1 className={styles.title}>ค้นหา</h1>
-          <CatalogSearch onPlay={play} />
+          <CatalogSearch onPlay={play} idle={<Suggestions play={play} />} />
         </div>
       )}
     </SignedIn>
+  );
+}
+
+/** What Search offers before anything is typed (#185). */
+function Suggestions({ play }: { play: (target: PlayTarget) => void }) {
+  const session = useSession();
+  const guild = useLastGuild(session.status === "signed-in" ? session.userId : "");
+  return (
+    <div className={styles.suggestions}>
+      <TopPlayedPanel guild={guild} onPlay={play} />
+      <ChartPanel onPlay={play} />
+    </div>
   );
 }
 

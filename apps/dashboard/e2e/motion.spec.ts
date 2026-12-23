@@ -165,6 +165,13 @@ test("an idle stage enters with the phase motion; a library toast floats and lea
   await page.getByRole("button", { name: "บันทึกชื่อ" }).click();
   await page.waitForTimeout(1500);
   await expect(toast).toBeVisible();
+  // On a phone it floats above the bottom menu, not over it (#185).
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [note, menu] = [
+    await toast.boundingBox(),
+    await page.getByRole("navigation", { name: "เมนูหลัก" }).boundingBox(),
+  ];
+  expect((note?.y ?? 0) + (note?.height ?? 0)).toBeLessThanOrEqual(menu?.y ?? 0);
   // And leaves by itself.
   await expect(toast).toBeHidden({ timeout: 5000 });
   await page.getByRole("button", { name: "ลบ Playlist" }).click();

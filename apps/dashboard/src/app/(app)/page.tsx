@@ -9,7 +9,7 @@ export default function Home() {
         <h1 className={styles.title}>เพลงของห้อง คุมได้จากทุกแท็บ</h1>
         <p className={styles.lede}>เล่น ค้นหา และจัดคิวเพลงใน Discord จากเบราว์เซอร์ ทุกการเปลี่ยนแปลงซิงก์ถึงทุกคนในไม่กี่อึดใจ</p>
       </header>
-      <div className={styles.grid}>
+      <div>
         <BotStatusCard />
         <SignedInArea />
       </div>

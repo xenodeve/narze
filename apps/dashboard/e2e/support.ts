@@ -12,6 +12,15 @@ export async function signInThroughPopup(page: Page, name: string): Promise<void
   await expect(page.getByTestId("account-name")).toHaveText(name);
 }
 
+/** Signs out from Settings (#185), by clicks alone: the tab never reloads. */
+export async function signOut(page: Page): Promise<void> {
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: /^ตั้งค่าและบัญชี/ })
+    .click();
+  await page.getByRole("main").getByRole("button", { name: "ออกจากระบบ" }).click();
+}
+
 /** A 1×1 PNG for Discord's CDN, so tests that show guild icons never reach the network. */
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",

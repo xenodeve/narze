@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { BUN } from "./bun-bin";
 
 const BOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../bot");
@@ -36,38 +36,78 @@ test.describe("Bot status on the landing page", () => {
     bot = undefined;
   });
 
-  test("stopping the Bot flips the page and the avatar to offline within 5 s, and starting it flips back", async ({
+  test("home says so within 5 s of the Bot stopping, and says nothing while it is healthy (#98, #185)", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     const status = page.getByRole("status", { name: "สถานะบอท" });
     // The avatar's own canvas carries role="img" and a per-state label ("<shape> bot, <state>").
     const avatar = page.locator('canvas[role="img"]');
-    await expect(status).toContainText("ออฟไลน์");
-
-    bot = startBot();
-    await expect(status).toContainText("ออนไลน์", { timeout: 10_000 });
-    await expect(avatar).toHaveAttribute("aria-label", /, idle$/);
-    await expect(page.getByText("0 เซิร์ฟเวอร์")).toBeVisible();
-
-    await stopBot(bot);
-    // #98's criterion, measured from the moment the Bot process is gone.
-    await expect(status).toContainText("ออฟไลน์", { timeout: 5_000 });
+    await expect(status).toContainText("บอทออฟไลน์");
     await expect(avatar).toHaveAttribute("aria-label", /, sleeping$/);
 
     bot = startBot();
-    await expect(status).toContainText("ออนไลน์", { timeout: 10_000 });
+    // Still there for assistive technology to announce the next change, with nothing in it.
+    await expect(status).toBeEmpty({ timeout: 10_000 });
+    await expect(status).toHaveCount(1);
+    await expect(avatar).toHaveCount(0);
+    // No gap is left where it was: what follows starts at the page's own edge.
+    const left = async (l: Locator) => (await l.boundingBox())?.x;
+    const main = page.getByRole("main");
+    expect(await left(main.getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }))).toBe(
+      await left(main.getByRole("heading", { level: 1 })),
+    );
+
+    await stopBot(bot);
+    // #98's criterion, measured from the moment the Bot process is gone.
+    await expect(status).toContainText("บอทออฟไลน์", { timeout: 5_000 });
+
+    bot = startBot();
+    await expect(status).toBeEmpty({ timeout: 10_000 });
   });
 
-  test("renders without horizontal overflow at 390 px in both themes", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const scheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto("/");
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow, `horizontal overflow in ${scheme}`).toBe(0);
+  test("when the Backend cannot be reached at all, home says so after a moment, not at once (#185)", async ({
+    page,
+  }) => {
+    await page.route("**/socket.io/**", (route) => route.abort());
+    await page.routeWebSocket(/socket\.io/, (ws) => ws.close());
+    await page.goto("/");
+    const status = page.getByRole("status", { name: "สถานะบอท" });
+    await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
+    await expect(status).toBeEmpty();
+    await expect(status).toContainText("ยังเชื่อมต่อ Narze ไม่ได้", { timeout: 8_000 });
+  });
+
+  test("coming back to home on the same connection still knows the Bot is offline (#185)", async ({ page }) => {
+    await page.goto("/settings");
+    const home = page.getByRole("link", { name: "NARZE · V7" });
+    const status = page.getByRole("status", { name: "สถานะบอท" });
+    await home.click();
+    await expect(status).toContainText("บอทออฟไลน์");
+    // The Backend sends the status once per connection; this visit gets no message of its own.
+    await page.goBack();
+    await expect(page).toHaveURL("/settings");
+    await home.click();
+    await expect(page).toHaveURL("/");
+    await expect(status).toContainText("บอทออฟไลน์");
+  });
+
+  test("renders without horizontal overflow at 320 and 390 px in both themes", async ({ page }) => {
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto("/");
+        const button = page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" });
+        await expect(button).toBeVisible();
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow, `horizontal overflow at ${width}px in ${scheme}`).toBe(0);
+        const box = await button.boundingBox();
+        expect((box?.x ?? 0) + (box?.width ?? 0), `the sign-in button at ${width}px`).toBeLessThanOrEqual(width);
+      }
     }
   });
 });

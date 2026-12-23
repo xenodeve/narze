@@ -48,6 +48,12 @@
   font-size: 0.8125rem;
 }
 
+/* A line of several facts may break between them; `.num` alone would keep it on one line (320px). */
+.rowLink .meta,
+.detailHead .meta {
+  white-space: normal;
+}
+
 /* Field (DESIGN.md): 48px pill input on surface. */
 .search {
   height: 48px;

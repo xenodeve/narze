@@ -2,7 +2,8 @@
 .sheet {
   position: fixed;
   top: calc(var(--nav-h) + 8px);
-  right: var(--gutter);
+  /* The right end of the top bar, where its pill is. */
+  right: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)), env(safe-area-inset-right));
   z-index: 20;
   display: grid;
   gap: 10px;

@@ -2,7 +2,7 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { Channels, DEFAULT_REDIS_URL, PlayerCommandSchema, RedisKeys } from "@narze/shared";
 import { expect, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { signInThroughPopup, signOut } from "./support";
 
 const G_LIB = "939000000000000001";
 const wen = { id: "490000000000000107", username: "wen107", globalName: "Wen" };
@@ -95,8 +95,29 @@ test("liking a track in search puts it in Liked; unliking takes it out (#107, AC
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "true");
 
+  // The Liked page's old address leads to it (#185).
+  const old = await page.request.get("/library/liked", { maxRedirects: 0 });
+  expect([old.status(), old.headers().location]).toEqual([307, "/library"]);
   await page.goto("/library/liked");
+  await expect(page).toHaveURL("/library");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ที่ถูกใจ");
   await expect(page.getByTestId("library-track")).toHaveText([/Lemon/]);
+  // Liked songs first, then the playlists, which have a link to them above a long list.
+  const songs = await page.getByTestId("library-track").boundingBox();
+  const playlists = page.getByRole("region", { name: "Playlist" });
+  expect((await playlists.boundingBox())?.y ?? 0).toBeGreaterThan(songs?.y ?? 0);
+  await expect(playlists.getByRole("button", { name: "สร้าง Playlist" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "ไปที่ Playlist" })).toHaveAttribute("href", "#playlists");
+
+  // A liked song plays from here.
+  const before = received.length;
+  await page.getByRole("button", { name: "เล่น Lemon" }).click();
+  await page
+    .getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })
+    .getByRole("button", { name: /Library Club/ })
+    .click();
+  await expect.poll(() => received.length).toBeGreaterThan(before);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "ถูกใจ Lemon" }).click();
   await expect(page.getByTestId("library-track")).toHaveCount(0);
 });
@@ -131,12 +152,13 @@ test("another user signing in on the same tab never sees the last user's likes (
   await expect(heart).toHaveAttribute("aria-pressed", "true");
 
   // Same tab, no reload: sign out, then Wen (who has not liked Lemon) signs in.
-  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await signOut(page);
   await setFakeDiscordUser(wen, []);
   const popup = page.waitForEvent("popup");
   await page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }).click();
   await (await popup).waitForEvent("close");
   await expect(page.getByTestId("account-name")).toHaveText("Wen");
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ค้นหา" }).click();
   await expect(await search()).toHaveAttribute("aria-pressed", "false");
 });
 

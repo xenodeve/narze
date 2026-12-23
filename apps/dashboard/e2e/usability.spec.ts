@@ -66,6 +66,8 @@ test("signed out, every prompt to sign in has the button (#176)", async ({ page 
   await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
+  await page.goto("/settings");
+  await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
 });
 
 test("the stage drops dead controls when idle, says why shuffle is off, and speaks Thai for a missing artist (#176)", async ({
