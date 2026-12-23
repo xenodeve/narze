@@ -64,7 +64,7 @@ test("home is not in the page a visitor first receives, so it never flashes befo
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "NARZE · V7" })).toBeVisible();
+  await expect(page.getByRole("main")).toBeAttached();
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
   await context.close();
 });

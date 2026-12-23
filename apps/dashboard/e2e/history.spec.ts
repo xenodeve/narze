@@ -13,7 +13,7 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { currentGuild, signInThroughPopup } from "./support";
 
 const G_A = "957000000000000001";
 const G_B = "957000000000000002";
@@ -157,9 +157,9 @@ const titles = (page: Page) =>
 /** Makes Alpha Hall the Current Guild, then opens History. */
 async function openHistory(page: Page): Promise<void> {
   await page.goto(`/guilds/${G_A}`);
-  await expect(page.getByTestId("current-guild")).toContainText("Alpha Hall");
+  await expect(currentGuild(page)).toContainText("Alpha Hall");
   await page.goto("/sessions");
-  await expect(page.getByRole("heading", { name: "ประวัติ", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "เล่นไปแล้ว", level: 1 })).toBeVisible();
 }
 
 test.describe("in Bangkok", () => {
@@ -184,7 +184,7 @@ test.describe("in Bangkok", () => {
     await openHistory(page);
     await expect(days(page).first()).toHaveText("วันนี้");
     await expect(rows(page).first()).toContainText("00:00");
-    await expect(rows(page).first()).toContainText("Narze Test · ขอโดย Fah");
+    await expect(rows(page).first()).toContainText("ขอโดย Fah");
 
     // Another song starts, and is saved, while the user is on the way down.
     await rows(page).nth(15).scrollIntoViewIfNeeded();
@@ -232,9 +232,14 @@ test("on a desktop the now card follows the live song and nothing upcoming is li
   await expect(page.getByTestId("playing-bar")).toContainText("Yoru");
   await expect.poll(() => titles(page)).toEqual(["Yoru", "Lemon", "Idol"]);
   for (const target of [rows(page).first().getByRole("button"), page.getByRole("tab", { name: "ห้องนี้" })]) {
-    const box = await target.boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-    expect(box?.width).toBeGreaterThanOrEqual(44);
+    // A pill is 36px tall and takes presses a little beyond its edge.
+    const reach = await target.evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      const at = (dx: number, dy: number) =>
+        el.contains(document.elementFromPoint(left + width / 2 + dx, top + height / 2 + dy));
+      return at(0, -21) && at(0, 21) && at(-21, 0) && at(21, 0);
+    });
+    expect(reach).toBe(true);
   }
 });
 
@@ -305,6 +310,8 @@ test("changing the server while its songs load never mixes the two (#197)", asyn
     },
   );
   await serveSongs(page, G_B, [song("Of Beta", Date.now())], never);
+  // The top bar's switcher, which stays on the page.
+  await page.setViewportSize({ width: 390, height: 844 });
   await openHistory(page);
   await expect.poll(() => waiting).toBeGreaterThan(0);
   await page.getByTestId("current-guild").click();
@@ -329,7 +336,7 @@ test("with no server chosen, History says so and lets one be chosen (#197)", asy
     .getByRole("button", { name: /Beta Hall/ })
     .click();
   await expect.poll(() => titles(page)).toEqual(["Of Beta"]);
-  await expect(page.getByTestId("current-guild")).toContainText("Beta Hall");
+  await expect(currentGuild(page)).toContainText("Beta Hall");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // The button that had focus is gone; focus is not.
   await expect(page.getByRole("main")).toBeFocused();

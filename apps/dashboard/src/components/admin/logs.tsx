@@ -2,6 +2,7 @@
 
 import { LOG_RING, type LogLevel, type LogLine } from "@narze/shared";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SearchField } from "@/components/search-field";
 import { useAdminRoom } from "@/lib/admin";
 import styles from "./admin.module.css";
 import { AdminArea } from "./index";
@@ -126,10 +127,10 @@ function Terminal() {
 
   return (
     <>
-      <h1 className={styles.title}>Log สดของบอท</h1>
+      <h1 className="ptitle">Log สดของบอท</h1>
       <div className={styles.toolbar}>
         <fieldset className={styles.levels}>
-          <legend className={styles.hint}>ระดับ</legend>
+          <legend className="by">ระดับ</legend>
           {LEVELS.map((l) => (
             <label key={l} className={styles.level}>
               <input type="radio" name="level" checked={level === l} onChange={() => setLevel(l)} />
@@ -137,15 +138,8 @@ function Terminal() {
             </label>
           ))}
         </fieldset>
-        <input
-          type="search"
-          className={styles.search}
-          placeholder="ค้นหาใน log"
-          aria-label="ค้นหาใน log"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button type="button" className={styles.ghost} onClick={() => setFrozen(frozen ? null : entries)}>
+        <SearchField className={styles.search} value={query} onChange={setQuery} label="ค้นหาใน log" />
+        <button type="button" className="btn" onClick={() => setFrozen(frozen ? null : entries)}>
           {frozen ? (
             <>
               ทำต่อ (<span className="num">{waiting}</span>)
@@ -158,10 +152,10 @@ function Terminal() {
           <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
           เลื่อนตามอัตโนมัติ
         </label>
-        <button type="button" className={styles.ghost} onClick={clear}>
+        <button type="button" className="btn" onClick={clear}>
           ล้าง
         </button>
-        <button type="button" className={styles.ghost} onClick={download} disabled={entries.length === 0}>
+        <button type="button" className="btn" onClick={download} disabled={entries.length === 0}>
           ดาวน์โหลด .txt
         </button>
       </div>
@@ -170,7 +164,7 @@ function Terminal() {
           <Row key={e.id} entry={e} />
         ))}
       </ol>
-      <p className={`num ${styles.hint}`}>
+      <p className="num by">
         {shown.length} / {entries.length} บรรทัด (เก็บได้ {LOG_RING})
       </p>
     </>

@@ -302,7 +302,7 @@ test("my name leaves the Queue once I turn sharing off (#195)", async ({ page })
   await expect(people(page)).toHaveText([/Mai เปิดบ่อยสุด$/]);
   const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
   await menu.getByRole("link", { name: "ตั้งค่า", exact: true }).click();
-  const sharing = page.getByRole("switch", { name: "แสดงชื่อฉันกับเพลงที่ฉันเปิด" });
+  const sharing = page.getByRole("switch", { name: "ให้คนในห้องเห็นเพลงที่ฉันเปิดบ่อย" });
   await sharing.press("Space");
   await expect(sharing).not.toBeChecked();
   await menu.getByRole("link", { name: "ที่ถูกใจ" }).click();

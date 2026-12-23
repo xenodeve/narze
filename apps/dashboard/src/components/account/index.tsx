@@ -35,7 +35,7 @@ export function SignOutButton() {
     }
   };
   return (
-    <button type="button" className={styles.ghost} onClick={() => void leave()} disabled={busy}>
+    <button type="button" className="btn slim" onClick={() => void leave()} disabled={busy}>
       ออกจากระบบ
     </button>
   );

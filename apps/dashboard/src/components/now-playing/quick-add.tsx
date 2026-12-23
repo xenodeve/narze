@@ -22,14 +22,17 @@ const CatalogSearch = dynamic(() => import("@/components/catalog").then((m) => m
 export function QuickAdd({
   guildId,
   idle,
+  top,
 }: {
   guildId: string;
-  idle?: (play: (item: PlayTarget) => void) => ReactNode;
+  idle?: (play: (item: PlayTarget) => unknown) => ReactNode;
+  /** Shows the best match as a card: where there is the room. */
+  top?: boolean;
 }) {
   const place = useId();
   useEffect(() => sayAt(place), [place]);
   const status = useAdded(place);
-  const add = (item: PlayTarget) => void addSong({ id: guildId }, item, place);
+  const add = (item: PlayTarget) => addSong({ id: guildId }, item, place);
 
   return (
     <>
@@ -43,7 +46,7 @@ export function QuickAdd({
           ) : null}
         </p>
       ) : null}
-      <CatalogSearch guildId={guildId} onPlay={add} idle={idle?.(add)} />
+      <CatalogSearch guildId={guildId} onPlay={add} idle={idle?.(add)} top={top} />
     </>
   );
 }

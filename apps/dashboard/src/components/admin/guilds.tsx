@@ -1,18 +1,13 @@
 "use client";
 
-import {
-  type AdminGuild,
-  type AdminGuildRow,
-  MESSAGE_PAGE,
-  type SessionSummary,
-  type TextChannelEntry,
-  type TopPlayed,
-} from "@narze/shared";
+import { type AdminGuildRow, MESSAGE_PAGE, type SessionSummary, type TopPlayed } from "@narze/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
+import { Cover } from "@/components/cover";
 import { GuildIcon } from "@/components/guild-icon";
+import { SearchField } from "@/components/search-field";
 import { Tabs } from "@/components/tabs";
 import { getAdminGuild, getAdminGuilds, getChannels, getGuildHistory, getGuildSessions, useLoad } from "@/lib/admin";
 import { thaiDate, thaiDateTime } from "@/lib/format";
@@ -51,7 +46,7 @@ function GuildList() {
 
   return (
     <>
-      <h1 className={styles.title}>เซิร์ฟเวอร์ทั้งหมด</h1>
+      <h1 className="ptitle">เซิร์ฟเวอร์ทั้งหมด</h1>
       {guilds === null ? (
         <Thinking label="กำลังถามบอท" />
       ) : guilds === "failed" ? (
@@ -75,13 +70,12 @@ function GuildList() {
             </li>
           </ul>
           <div className={styles.toolbar}>
-            <input
-              type="search"
+            <SearchField
               className={styles.search}
-              placeholder="ชื่อหรือ ID"
-              aria-label="ค้นหาเซิร์ฟเวอร์"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={setQuery}
+              label="ค้นหาเซิร์ฟเวอร์"
+              placeholder="ชื่อหรือ ID"
             />
             <fieldset className={`tabs ${styles.plainSet}`}>
               <legend className="sr-only">เรียงตาม</legend>
@@ -93,26 +87,26 @@ function GuildList() {
             </fieldset>
           </div>
           {shown.length === 0 ? (
-            <p className={styles.hint}>ไม่พบเซิร์ฟเวอร์ที่ตรงกับคำค้น</p>
+            <p className="empty">ไม่พบเซิร์ฟเวอร์ที่ตรงกับคำค้น</p>
           ) : (
-            <ul className={styles.rows}>
+            <ul>
               {shown.map((g) => (
-                <li key={g.id} className={styles.row} data-testid="admin-guild">
-                  <GuildIcon guildId={g.id} name={g.name} iconUrl={g.iconUrl} size={36} />
-                  <span className={styles.rowMain}>
-                    <Link href={`/admin/guilds/${g.id}`} className={styles.rowTitle}>
-                      {g.name}
-                    </Link>
-                    <span className={`num ${styles.hint}`}>
-                      {g.memberCount} สมาชิก{g.joinedAt ? ` · บอทเข้าเมื่อ ${thaiDate(g.joinedAt)}` : ""}
+                <li key={g.id} className="row" data-testid="admin-guild">
+                  <Link href={`/admin/guilds/${g.id}`} className="hit">
+                    <GuildIcon guildId={g.id} name={g.name} iconUrl={g.iconUrl} size={44} />
+                    <span className="tx">
+                      <b>{g.name}</b>
+                      <small className="num">
+                        {g.memberCount} สมาชิก{g.joinedAt ? ` · บอทเข้าเมื่อ ${thaiDate(g.joinedAt)}` : ""}
+                      </small>
                     </span>
-                  </span>
+                  </Link>
                   {g.playing ? (
                     <span className={`mono ${styles.badge}`} data-tone="live">
                       กำลังเล่น
                     </span>
                   ) : null}
-                  <Link href={`/guilds/${g.id}`} className={styles.ghost}>
+                  <Link href={`/guilds/${g.id}`} className="text">
                     เปิดแบบผู้ใช้
                   </Link>
                 </li>
@@ -156,14 +150,14 @@ function GuildDetail({ id }: { id: string }) {
       <header className={styles.guildHead}>
         <GuildIcon guildId={id} name={known?.name ?? "?"} iconUrl={known?.iconUrl ?? null} size={56} />
         <div>
-          <h1 className={styles.title}>{known?.name ?? `เซิร์ฟเวอร์ ${id}`}</h1>
+          <h1 className="ptitle">{known?.name ?? `เซิร์ฟเวอร์ ${id}`}</h1>
           {known ? null : (
             <p role="alert" className={styles.error}>
               บอทตอบเรื่องเซิร์ฟเวอร์นี้ไม่ได้ (ออฟไลน์อยู่ หรือออกจากเซิร์ฟเวอร์แล้ว) ยังดูเซสชันกับประวัติได้
             </p>
           )}
           {known ? (
-            <p className={`num ${styles.hint}`}>
+            <p className="num by">
               {known.memberCount} สมาชิก
               {known.joinedAt ? (
                 <>
@@ -178,7 +172,7 @@ function GuildDetail({ id }: { id: string }) {
       <Tabs label="ส่วนของเซิร์ฟเวอร์" value={tab} onChange={(next) => router.replace(href({ tab: next }))} items={TABS} />
       <div role="tabpanel">
         {tab === "overview" && !known ? (
-          <p className={styles.hint}>ภาพรวมต้องถามจากบอท ลองใหม่เมื่อบอทออนไลน์</p>
+          <p className="by">ภาพรวมต้องถามจากบอท ลองใหม่เมื่อบอทออนไลน์</p>
         ) : tab === "overview" && known ? (
           <dl className={styles.facts}>
             <dt>ID</dt>
@@ -191,7 +185,9 @@ function GuildDetail({ id }: { id: string }) {
             <dd className="num">{known.joinedAt ? thaiDateTime(known.joinedAt) : "ไม่ทราบ"}</dd>
             <dt>มุมมองผู้ใช้</dt>
             <dd>
-              <Link href={`/guilds/${known.id}`}>เปิดหน้าเซิร์ฟเวอร์</Link>
+              <Link className="btn slim" href={`/guilds/${known.id}`}>
+                เปิดหน้าเซิร์ฟเวอร์
+              </Link>
             </dd>
           </dl>
         ) : tab === "channels" ? (
@@ -244,7 +240,7 @@ function Channels({
       {channel ? (
         <ChannelViewer guildId={guildId} channelId={channel} threadHref={href} />
       ) : (
-        <p className={styles.hint}>เลือกช่องทางซ้ายเพื่ออ่าน {MESSAGE_PAGE} ข้อความล่าสุด</p>
+        <p className="by">เลือกช่องทางซ้ายเพื่ออ่าน {MESSAGE_PAGE} ข้อความล่าสุด</p>
       )}
     </div>
   );
@@ -259,23 +255,25 @@ function GuildSessions({ guildId }: { guildId: string }) {
         โหลดเซสชันไม่สำเร็จ
       </p>
     );
-  if (sessions.length === 0) return <p className={styles.hint}>ยังไม่มีเซสชันการฟังในเซิร์ฟเวอร์นี้</p>;
+  if (sessions.length === 0) return <p className="by">ยังไม่มีเซสชันการฟังในเซิร์ฟเวอร์นี้</p>;
   return <SessionRows sessions={sessions} />;
 }
 
 export function SessionRows({ sessions }: { sessions: SessionSummary[] }) {
   return (
-    <ul className={styles.rows}>
+    <ul>
       {sessions.map((s) => (
-        <li key={s.id} className={styles.row}>
-          <span className={styles.rowMain}>
-            <Link href={`/admin/sessions/${encodeURIComponent(s.id)}`} className={styles.rowTitle}>
-              {s.guildName || "เซิร์ฟเวอร์ที่ไม่ทราบชื่อ"} · {thaiDateTime(s.startTime)}
-            </Link>
-            <span className={`num ${styles.hint}`}>
-              {s.trackCount} เพลง · {sessionLength(s)} · {s.participants.length} คน
+        <li key={s.id} className="row">
+          <Link href={`/admin/sessions/${encodeURIComponent(s.id)}`} className="hit">
+            <span className="tx">
+              <b>
+                {s.guildName || "เซิร์ฟเวอร์ที่ไม่ทราบชื่อ"} · {thaiDateTime(s.startTime)}
+              </b>
+              <small className="num">
+                {s.trackCount} เพลง · {sessionLength(s)} · {s.participants.length} คน
+              </small>
             </span>
-          </span>
+          </Link>
           {s.isActive ? (
             <span className={`mono ${styles.badge}`} data-tone="live">
               กำลังฟังอยู่
@@ -296,24 +294,23 @@ function GuildHistory({ guildId }: { guildId: string }) {
         โหลดประวัติไม่สำเร็จ
       </p>
     );
-  if (history.length === 0) return <p className={styles.hint}>ยังไม่มีเพลงที่เล่นในเซิร์ฟเวอร์นี้</p>;
+  if (history.length === 0) return <p className="by">ยังไม่มีเพลงที่เล่นในเซิร์ฟเวอร์นี้</p>;
   return <PlayRows plays={history} />;
 }
 
 export function PlayRows({ plays, testId }: { plays: TopPlayed[]; testId?: string }) {
   return (
-    <ul className={styles.rows} data-testid={testId}>
+    <ul data-testid={testId}>
       {plays.map((p) => (
-        <li key={p.trackId} className={styles.row}>
-          {p.thumbnail ? (
-            // biome-ignore lint/performance/noImgElement: track artwork from many hosts
-            <img className={styles.icon} src={p.thumbnail} alt="" width={36} height={36} />
-          ) : null}
-          <span className={styles.rowMain}>
-            <span className={styles.rowTitle}>{p.title}</span>
-            <span className={styles.hint}>{p.artist}</span>
+        <li key={p.trackId} className={`row ${styles.wrap}`}>
+          <span className="hit">
+            <Cover artwork={p.thumbnail} uri={p.uri} />
+            <span className="tx">
+              <b>{p.title}</b>
+              <small>{p.artist}</small>
+            </span>
           </span>
-          <span className={`num ${styles.hint}`}>
+          <span className="num by">
             {p.playCount} ครั้ง · {thaiDateTime(Date.parse(p.lastPlayedAt))}
           </span>
         </li>

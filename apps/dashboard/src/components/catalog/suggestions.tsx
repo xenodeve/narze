@@ -1,21 +1,16 @@
 "use client";
 
 import { ChartPanel } from "@/components/charts";
+import { Often } from "@/components/often";
 import type { PlayTarget } from "@/components/select-server";
-import { TopPlayedPanel } from "@/components/top-played";
-import styles from "./browse.module.css";
 
-interface SuggestionsProps {
-  guild: { id: string; name: string } | null;
-  play: (target: PlayTarget) => void;
-}
-
-/** What Search offers before anything is typed (#185). */
-export function Suggestions({ guild, play }: SuggestionsProps) {
+/** What Search offers before anything is typed (#185): this server's songs first, then the user's own, then the charts. */
+export function Suggestions({ guildId, play }: { guildId?: string; play: (target: PlayTarget) => void }) {
   return (
-    <div className={styles.suggestions}>
-      <TopPlayedPanel guild={guild} onPlay={play} />
-      <ChartPanel onPlay={play} />
+    <div>
+      <Often guildId={guildId} limit={6} onPlay={play} />
+      <Often mine guildId={guildId} limit={6} onPlay={play} />
+      <ChartPanel guildId={guildId} onPlay={play} />
     </div>
   );
 }

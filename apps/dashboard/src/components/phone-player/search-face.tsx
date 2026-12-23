@@ -77,7 +77,8 @@ export default function SearchFace({ guildId, player, state, track }: FaceProps)
         {canControl ? (
           <CatalogSearch
             guildId={guildId}
-            onPlay={(song) => void addSong({ id: guildId }, song)}
+            top
+            onPlay={(song) => addSong({ id: guildId }, song)}
             idle={songs}
             foot={(search, typed) => (
               <div className={styles.tips}>

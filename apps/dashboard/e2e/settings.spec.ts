@@ -100,7 +100,6 @@ test("the Bot Owner changes the Music Channel and the outfit; other tabs and eve
 
   await page.getByLabel("หมวก").selectOption("crown");
   await page.getByLabel("ชนิด").selectOption("cat");
-  // Guild setting toggles are the supplied SquishSwitch (DESIGN.md).
   await expect(page.getByRole("switch", { name: "หูฟัง" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "บันทึกชุด" }).click();
   await expect(other.getByTestId("outfit-preview")).toHaveAttribute("data-hat", "crown", { timeout: 2000 });
@@ -182,7 +181,7 @@ test("I choose whether others see which songs I played: kept, and never shown as
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/settings");
   const privacy = page.getByRole("main").getByRole("region", { name: "ความเป็นส่วนตัว" });
-  const toggle = privacy.getByRole("switch", { name: "แสดงชื่อฉันกับเพลงที่ฉันเปิด" });
+  const toggle = privacy.getByRole("switch", { name: "ให้คนในห้องเห็นเพลงที่ฉันเปิดบ่อย" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
     0,
@@ -200,7 +199,7 @@ test("I choose whether others see which songs I played: kept, and never shown as
   const url = "**/api/me/song-sharing";
   await page.route(url, (route) => (route.request().method() === "PUT" ? route.abort() : route.fallback()));
   // The words are part of the target.
-  await privacy.getByText("แสดงชื่อฉันกับเพลงที่ฉันเปิด").click();
+  await privacy.getByText("ให้คนในห้องเห็นเพลงที่ฉันเปิดบ่อย").click();
   await expect(privacy.getByRole("alert")).toHaveText("บันทึกไม่สำเร็จ ลองอีกครั้ง");
   await expect(toggle).toHaveAttribute("aria-checked", "false");
 

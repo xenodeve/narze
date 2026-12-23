@@ -5,42 +5,39 @@
   min-width: 0;
 }
 
-.title {
+.page :is(:global(.ptitle), :global(.lead)) {
   margin: 0;
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
-  font-weight: 600;
-  /* DESIGN.md rule 4: Thai at zero tracking. */
-  letter-spacing: 0;
   /* A user without a name is titled by an 18-digit id. */
   overflow-wrap: anywhere;
 }
 
-.subnav {
-  display: flex;
+/* A line of several facts may break between them; `.num` alone would keep it on one line (320px). */
+.page :global(.num):is(p, small),
+.wrap > :global(.num) {
+  white-space: normal;
+}
+
+/* What ends the row goes under it where there is no room beside it. */
+.wrap {
   flex-wrap: wrap;
-  gap: 8px;
+  padding-block: 4px;
 }
 
-.subLink {
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  color: var(--ink-2);
-  line-height: 34px;
-  text-decoration: none;
+.wrap > :global(.hit) {
+  flex-basis: 220px;
 }
 
-.subLink[aria-current="page"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
+.toolbar > .search {
+  flex: 1 1 220px;
 }
 
-.hint {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
+.toolbar :global(.btn) {
+  align-self: end;
+}
+
+.danger {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .cards {
@@ -131,19 +128,19 @@
 .level {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  min-height: 44px;
   font-size: 0.8125rem;
 }
 
 .field {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   color: var(--ink-2);
   font-size: 0.8125rem;
 }
 
-/* Field (DESIGN.md): 48px pill input on surface. */
-.search {
+.field select {
   height: 48px;
   padding: 0 14px;
   border: 1px solid var(--line);
@@ -151,45 +148,7 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-}
-
-@media (hover: hover) {
-  .search:hover {
-    border-color: var(--ink-3);
-  }
-}
-
-.primary,
-.ghost {
-  height: 44px;
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  font: inherit;
-  cursor: pointer;
-}
-
-.primary:active:not(:disabled),
-.ghost:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-/* Primary buttons are ink-filled, not blue (DESIGN.md §2 rule 2). */
-.primary {
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.ghost {
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink-2);
-}
-
-.primary:disabled,
-.ghost:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+  font-size: 0.9375rem;
 }
 
 .terminal {
@@ -226,22 +185,6 @@
   color: var(--ink-2);
 }
 
-.rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  border-bottom: 1px solid var(--line);
-}
-
 /* Badge (DESIGN.md): mono pill, neutral tone. */
 .badge {
   padding: 1px 8px;
@@ -263,77 +206,6 @@
   gap: 10px;
 }
 
-.subtitle {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.icon,
-.face {
-  display: grid;
-  flex: none;
-  place-items: center;
-  border-radius: var(--r2);
-  background: var(--fill);
-  color: var(--ink-2);
-  font-weight: 600;
-  object-fit: cover;
-}
-
-.face {
-  border-radius: 50%;
-}
-
-.rowMain {
-  display: grid;
-  flex: 1 1 200px;
-  gap: 2px;
-  min-width: 0;
-}
-
-.rowTitle {
-  overflow: hidden;
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (hover: hover) {
-  a.rowTitle:hover {
-    text-decoration: underline;
-  }
-}
-
-a.ghost {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-.danger {
-  height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--danger);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--danger);
-  font: inherit;
-  cursor: pointer;
-}
-
-.danger:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.danger:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 .badge[data-tone="live"] {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   color: color-mix(in srgb, var(--accent) 80%, var(--ink));
@@ -343,11 +215,6 @@ a.ghost {
   display: flex;
   align-items: center;
   gap: 16px;
-}
-
-/* A line of several facts may break between them; `.num` alone would keep it on one line (320px). */
-.guildHead .hint {
-  white-space: normal;
 }
 
 .facts {

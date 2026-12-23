@@ -444,7 +444,7 @@ export function AddSheet({ guildId, open, onClose }: { guildId: string; open: bo
   );
   return (
     <Sheet open={open} title="เพิ่มเพลง" tall onClose={onClose}>
-      <QuickAdd guildId={guildId} idle={(play) => <Often guildId={guildId} limit={6} onPlay={play} />} />
+      <QuickAdd guildId={guildId} top idle={(play) => <Often guildId={guildId} limit={6} onPlay={play} />} />
     </Sheet>
   );
 }

@@ -8,9 +8,7 @@
 .channelName {
   display: flex;
   gap: 4px;
-  margin: 0;
   font-size: 1.125rem;
-  font-weight: 600;
 }
 
 .channelName span {
@@ -63,14 +61,9 @@
   font-weight: 600;
 }
 
-.time,
-.hint {
+.time {
   color: var(--ink-2);
   font-size: 0.75rem;
-}
-
-.hint {
-  margin: 0;
 }
 
 /* Badge (DESIGN.md): mono pill, neutral tone. */
@@ -281,11 +274,6 @@
   font-weight: 600;
 }
 
-.empty {
-  margin: 0;
-  color: var(--ink-2);
-}
-
 .lightbox {
   max-width: min(960px, calc(100vw - 32px));
   padding: 0;
@@ -332,22 +320,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.ghost {
-  display: inline-flex;
-  align-items: center;
-  height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.ghost:active {
-  transform: translateY(1px);
 }

@@ -55,12 +55,11 @@ function AdminNav({ role }: { role: AdminRole }) {
     ...(role === "developer" ? [{ href: "/admin/settings", label: "ตั้งค่า" }] : []),
   ];
   return (
-    <nav aria-label="แอดมิน" className={styles.subnav}>
+    <nav aria-label="แอดมิน" className="tabs">
       {links.map((l) => (
         <Link
           key={l.href}
           href={l.href}
-          className={styles.subLink}
           aria-current={path === l.href || (l.href !== "/admin" && path.startsWith(`${l.href}/`)) ? "page" : undefined}
         >
           {l.label}
@@ -77,7 +76,7 @@ function Card({ label, value, hint }: { label: string; value: ReactNode; hint?: 
     <li className={styles.card} data-testid="admin-card">
       <span className={styles.cardLabel}>{label}</span>
       <span className={`num ${styles.cardValue}`}>{value}</span>
-      {hint ? <span className={`num ${styles.hint}`}>{hint}</span> : null}
+      {hint ? <span className="num by">{hint}</span> : null}
     </li>
   );
 }
@@ -103,7 +102,7 @@ function Trend({ samples, label, value }: { samples: AdminStats[]; label: string
       >
         <polyline points={path} fill="none" stroke="var(--accent)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
       </svg>
-      <figcaption className={styles.hint}>
+      <figcaption className="by">
         {label} <span className="num">{points.length}</span> ตัวอย่างล่าสุด (สูงสุด{" "}
         <span className="num">{top.toFixed(1)}%</span>)
       </figcaption>
@@ -151,19 +150,19 @@ function Overview() {
   const stale = last ? now - last.at > 3 * last.windowMs : false;
   return (
     <>
-      <h1 className={styles.title}>ภาพรวมบอท</h1>
+      <h1 className="ptitle">ภาพรวมบอท</h1>
       {failed ? (
         <p role="alert" className={styles.error}>
           โหลดสถิติที่เก็บไว้ไม่สำเร็จ หน้านี้จะแสดงเฉพาะค่าที่เข้ามาใหม่
         </p>
       ) : null}
       {!last ? (
-        <p role="status" className={styles.hint}>
+        <p role="status" className="by">
           ยังไม่มีสถิติจากบอท พอบอทออนไลน์ก็จะส่งมาทุก 5 วินาที
         </p>
       ) : (
         <>
-          <p className={styles.hint}>
+          <p className="by">
             วัดทุก <span className="num">{Math.round(last.windowMs / 1000)}</span> วินาที · ล่าสุด{" "}
             <span className="mono num">
               {stale ? new Date(last.at).toLocaleString("th-TH") : new Date(last.at).toLocaleTimeString("th-TH")}
@@ -189,7 +188,7 @@ function Overview() {
                 width={72}
                 height={140}
               />
-              <span className={styles.hint}>
+              <span className="by">
                 CPU (เฉลี่ยใน <span className="num">{Math.round(last.windowMs / 1000)}</span> วินาที)
               </span>
             </div>
@@ -202,7 +201,7 @@ function Overview() {
                 width={72}
                 height={140}
               />
-              <span className={`num ${styles.hint}`}>
+              <span className="num by">
                 {gb(last.memory.usedBytes)} / {gb(last.memory.totalBytes)}
               </span>
             </div>
@@ -210,7 +209,7 @@ function Overview() {
             <Trend samples={samples} label="หน่วยความจำ" value={memoryPercent} />
           </div>
           <table className={styles.table}>
-            <caption className={styles.hint}>Cache ของบอท</caption>
+            <caption className="by">Cache ของบอท</caption>
             <thead>
               <tr>
                 <th scope="col">ชื่อ</th>
@@ -269,35 +268,35 @@ export function BotPower() {
   };
   return (
     <section className={styles.section} aria-labelledby="power-title">
-      <h2 id="power-title" className={styles.subtitle}>
+      <h2 id="power-title" className="lead">
         ควบคุมบอท
       </h2>
       <div className={styles.toolbar}>
-        <button type="button" className={styles.ghost} onClick={() => setAsking("restart")}>
+        <button type="button" className="btn" onClick={() => setAsking("restart")}>
           {POWER.restart.label}
         </button>
-        <button type="button" className={styles.danger} onClick={() => setAsking("shutdown")}>
+        <button type="button" className={`btn ${styles.danger}`} onClick={() => setAsking("shutdown")}>
           {POWER.shutdown.label}
         </button>
       </div>
       {message ? (
-        <p role={message.ok ? "status" : "alert"} className={message.ok ? styles.hint : styles.error}>
+        <p role={message.ok ? "status" : "alert"} className={message.ok ? "by" : styles.error}>
           {message.text}
         </p>
       ) : null}
       {shownAsk ? (
         <dialog ref={dialog} className={styles.dialog} onClose={() => setAsking(null)} aria-labelledby="power-dialog">
-          <h2 id="power-dialog" className={styles.subtitle}>
+          <h2 id="power-dialog" className="lead">
             {POWER[shownAsk].title}
           </h2>
-          <p className={styles.hint}>{POWER[shownAsk].text}</p>
+          <p className="by">{POWER[shownAsk].text}</p>
           <div className={styles.toolbar}>
-            <button type="button" className={styles.ghost} onClick={() => dialog.current?.close()}>
+            <button type="button" className="btn" onClick={() => dialog.current?.close()}>
               ยกเลิก
             </button>
             <button
               type="button"
-              className={shownAsk === "shutdown" ? styles.danger : styles.primary}
+              className={`btn ${shownAsk === "shutdown" ? styles.danger : "ink"}`}
               onClick={() => void confirm()}
             >
               {POWER[shownAsk].label}

@@ -38,6 +38,24 @@
   font-size: 1.375rem;
 }
 
+/* a page's title with that page's own link or tabs beside it, which add nothing to its height */
+.titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 12px;
+}
+
+.titlerow .ptitle {
+  margin: 0;
+}
+
+.titlerow > :not(.ptitle) {
+  margin-block: -8px;
+}
+
 .lead {
   margin: 12px 0 4px;
   color: var(--ink-2);
@@ -222,7 +240,14 @@
   color: var(--ink-2);
   font-size: 0.8125rem;
   font-weight: 550;
+  text-decoration: none;
   white-space: nowrap;
+}
+
+/* A link gets no centring of its own. */
+a.text {
+  display: inline-flex;
+  align-items: center;
 }
 
 :is(.ib, .play, .btn):active:not(:disabled) {
@@ -346,7 +371,7 @@ input[type="range"]:disabled::-moz-range-thumb {
   gap: 8px 6px;
 }
 
-.tabs button {
+.tabs :is(button, a) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -357,16 +382,17 @@ input[type="range"]:disabled::-moz-range-thumb {
   border-radius: var(--r-pill);
   color: var(--ink-2);
   font-size: 0.875rem;
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.tabs button::after {
+.tabs :is(button, a)::after {
   content: "";
   position: absolute;
   inset: -5px -3px;
 }
 
-.tabs button:is([aria-pressed="true"], [aria-selected="true"]) {
+.tabs :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);

@@ -11,7 +11,7 @@ import {
 } from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInHere, signInThroughPopup, signOut } from "./support";
+import { currentGuild, signInHere, signInThroughPopup, signOut } from "./support";
 
 const G_PLAY = "936100000000000001";
 const G_FAR = "936100000000000002";
@@ -73,10 +73,13 @@ test("search, open an artist, and play a track; the server is asked for once, th
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("yoasobi");
   const top = page.getByTestId("top-result");
   await expect(top).toContainText("YOASOBI");
-  await expect(top).toContainText("ตรง 100%");
-  await top.getByRole("link", { name: "YOASOBI" }).click();
+  await expect(top.getByRole("link", { name: "YOASOBI" })).toBeVisible();
+  // The whole card opens the page, not only the one line of its name, once that name has faded in.
+  await expect(async () => {
+    await top.click({ position: { x: 40, y: 40 }, timeout: 1000 });
+    await expect(page).toHaveURL("/artist/a1", { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
 
-  await expect(page).toHaveURL("/artist/a1");
   await expect(page.getByRole("heading", { name: "YOASOBI", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "THE BOOK" })).toBeVisible();
   await page.getByRole("button", { name: "เพิ่ม Idol ต่อคิว" }).click();
@@ -98,17 +101,17 @@ test("search, open an artist, and play a track; the server is asked for once, th
   );
 });
 
-test("YouTube Music mode searches through Lavalink and marks the source (#105, spec #57)", async ({ page }) => {
+test("YouTube Music mode searches through Lavalink (#105, spec #57)", async ({ page }) => {
   await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Hana");
   await page.goto("/search");
   await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
   const best = page.getByTestId("top-result");
+  // In the catalog of the fake Lavalink only.
   await expect(best).toContainText("Lemon");
-  await expect(best).toContainText("YT Music");
   // The rest follow as rows, without the best match a second time (#190).
-  await expect(page.getByTestId("song-row")).toHaveText([/Flower.*YT Music/]);
+  await expect(page.getByTestId("song-row")).toHaveText([/Flower.*Lemon Soda/]);
 });
 
 test("the field over the Queue adds straight into that server, no server picker (#105, spec #85)", async ({ page }) => {
@@ -129,7 +132,7 @@ test("the field over the Queue adds straight into that server, no server picker 
   );
 });
 
-test("without Spotify the search says it is coming soon and opens on YouTube Music; a SoundCloud link says the same (#157)", async ({
+test("without Spotify its sources are left out and search opens on YouTube Music; a SoundCloud link says it is coming (#157, #207)", async ({
   page,
 }) => {
   // What the Backend answers with no Spotify credentials (its own test covers how it decides).
@@ -137,19 +140,14 @@ test("without Spotify the search says it is coming soon and opens on YouTube Mus
   await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Hana");
   await page.goto("/search");
-  const spotify = page.getByRole("tab", { name: /^Spotify/ });
-  await expect(spotify).toHaveCount(2);
-  // Plain words, no internal names (#176).
-  await expect(page.getByRole("tab", { name: /Lavalink/ })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: /Spotify ผ่านบอท/ })).toHaveAttribute("title", /ผ่านบอท/);
-  for (const tab of await spotify.all()) {
-    await expect(tab).toBeDisabled();
-    await expect(tab).toContainText("เร็ว ๆ นี้");
-  }
+  await expect(page.getByRole("tablist", { name: "แหล่งเพลง" }).getByRole("tab")).toHaveText([
+    "YouTube",
+    "YouTube Music",
+  ]);
   await expect(page.getByRole("tab", { name: "YouTube Music" })).toHaveAttribute("aria-selected", "true");
   // A search goes to YouTube Music, and finds something.
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
-  await expect(page.getByTestId("top-result")).toContainText("YT Music");
+  await expect(page.getByTestId("top-result")).toContainText("Lemon");
   // A SoundCloud link is not offered as playable.
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("https://soundcloud.com/yoasobi/idol");
   await expect(page.getByText("SoundCloud รองรับเร็ว ๆ นี้")).toBeVisible();
@@ -170,7 +168,7 @@ async function onSearch(page: Page): Promise<void> {
   await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Hana");
   await page.goto(`/guilds/${G_PLAY}`);
-  await expect(page.getByTestId("current-guild")).toContainText("Play Club");
+  await expect(currentGuild(page)).toContainText("Play Club");
   await page.goto("/search");
   await page.getByRole("tab", { name: "YouTube Music" }).click();
 }
@@ -178,6 +176,7 @@ async function onSearch(page: Page): Promise<void> {
 test("the best match is a larger card on every screen, and it and each row can be added or played next (#190)", async ({
   page,
 }) => {
+  const stop = await playIdol();
   await onSearch(page);
   await page.getByRole("searchbox", BOX).fill("lemon");
   const card = page.getByTestId("top-result");
@@ -222,6 +221,11 @@ test("the best match is a larger card on every screen, and it and each row can b
   answer = { ok: false, error: "not-found" };
   await card.getByRole("button", { name: "เล่นถัดไป" }).click();
   await expect(page.getByText("เพิ่มใน Play Club ไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
+
+  // With nothing playing there is no Queue to go to: the song just plays.
+  await stop();
+  await expect(card.getByRole("button")).toHaveText(["เล่นเลย"]);
+  await expect(row.getByRole("button")).toHaveAccessibleName("เล่น Flower");
 });
 
 test("searching, finding nothing and failing each say so; a retry searches again (#190)", async ({ page }) => {
@@ -433,6 +437,31 @@ test("what became of a song, and its undo, follow the user to the next page (#19
   await expect(page).toHaveURL("/library");
   release();
   await expect(page.getByText("เล่นใน Play Club ไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
+});
+
+test("an undo offered in the phone's add sheet is still there after closing it (#191, #207)", async ({ page }) => {
+  await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Hana");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stop = await playIdol();
+  try {
+    await page.goto(`/guilds/${G_PLAY}`);
+    await page.getByTestId("phone-player").getByRole("button", { name: "เพิ่มเพลง" }).click();
+    const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
+    await add.getByRole("tab", { name: "YouTube Music" }).click();
+    await add.getByRole("searchbox", BOX).fill("lemon");
+    answer = { ok: true, undo: "u1" };
+    await add.getByRole("button", { name: "เล่นเลย" }).click();
+    const undo = page.getByRole("button", { name: "เลิกทำ" });
+    // Said once, beside the search.
+    await expect(add.getByRole("button", { name: "เลิกทำ" })).toBeVisible();
+    await expect(undo).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(add).toBeHidden();
+    await expect(undo).toBeVisible();
+  } finally {
+    await stop();
+  }
 });
 
 test("signing out takes the undo with it: the next user is not offered it (#191)", async ({ page }) => {

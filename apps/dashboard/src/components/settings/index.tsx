@@ -1,16 +1,15 @@
 "use client";
 
 import { AVATAR_GLASSES, AVATAR_HATS, AVATAR_TYPES, type AvatarOutfit, type SettingsUpdate } from "@narze/shared";
-import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
 import { GuildAvatar } from "@/components/guild-avatar";
+import { LoadError } from "@/components/load-error";
+import { SearchField } from "@/components/search-field";
+import { Switch } from "@/components/switch";
 import { useSession } from "@/lib/session";
 import { type SettingsView, saveSettings, useGuildSettings } from "@/lib/settings";
 import styles from "./settings.module.css";
-
-// The supplied SquishSwitch for guild setting toggles (DESIGN.md), sized 38×22 to match Strata.
-const SquishSwitch = dynamic(() => import("@/components/vendor/squish-switch/SquishSwitch"), { ssr: false });
 
 const HAT_TH: Record<(typeof AVATAR_HATS)[number], string> = {
   none: "ไม่ใส่",
@@ -36,8 +35,13 @@ export function GuildSettingsPage({ guildId }: { guildId: string }) {
 function SettingsBody({ guildId }: { guildId: string }) {
   const [state, setView] = useGuildSettings(guildId);
   if (state.status === "loading") return <Thinking label="กำลังโหลดการตั้งค่า" />;
-  if (state.status === "missing") return <p role="status">บอทยังไม่เคยเห็นเซิร์ฟเวอร์นี้ เชิญบอทเข้าเซิร์ฟเวอร์ก่อน</p>;
-  if (state.status === "failed") return <p role="alert">โหลดการตั้งค่าไม่ได้ ลองรีเฟรช</p>;
+  if (state.status === "missing")
+    return (
+      <p role="status" className="empty">
+        บอทยังไม่เคยเห็นเซิร์ฟเวอร์นี้ เชิญบอทเข้าเซิร์ฟเวอร์ก่อน
+      </p>
+    );
+  if (state.status === "failed") return <LoadError>โหลดการตั้งค่าไม่ได้</LoadError>;
   const { view } = state;
   const save = async (change: SettingsUpdate) => {
     const result = await saveSettings(guildId, change);
@@ -47,8 +51,8 @@ function SettingsBody({ guildId }: { guildId: string }) {
   };
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>ตั้งค่าเซิร์ฟเวอร์</h1>
-      <p className={styles.explain}>
+      <h1 className="ptitle">ตั้งค่าเซิร์ฟเวอร์</h1>
+      <p className="sub">
         เจ้าของเซิร์ฟเวอร์และ Bot Owner (คนที่เชิญบอท) ควบคุมเพลงได้จากทุกที่และเปลี่ยนการตั้งค่าได้ สมาชิกคนอื่นควบคุมได้เมื่ออยู่ห้องเสียงเดียวกับบอท
         หรือเริ่มเล่นเพลงในห้องที่ตัวเองอยู่
       </p>
@@ -67,15 +71,13 @@ function SettingsBody({ guildId }: { guildId: string }) {
 function BotOwner({ ownerId }: { ownerId: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <section className={styles.section} aria-labelledby="owner-title">
-      <h2 id="owner-title" className={styles.heading}>
-        Bot Owner
-      </h2>
+    <section aria-labelledby="owner-title">
+      <h2 id="owner-title">Bot Owner</h2>
       <div className={styles.owner}>
         <code className="mono">{ownerId}</code>
         <button
           type="button"
-          className={styles.ghost}
+          className="btn slim"
           onClick={() => {
             void navigator.clipboard?.writeText(ownerId).then(() => setCopied(true));
           }}
@@ -104,20 +106,16 @@ function MusicChannel({ view, onSave }: { view: SettingsView; onSave: (c: Settin
   useEffect(() => setChoice(saved), [saved]);
   const shown = view.textChannels.filter((c) => c.name.toLowerCase().includes(filter.trim().toLowerCase()));
   return (
-    <section className={styles.section} aria-labelledby="channel-title">
-      <h2 id="channel-title" className={styles.heading}>
-        Music Channel
-      </h2>
-      <p className={styles.note}>
+    <section aria-labelledby="channel-title">
+      <h2 id="channel-title">Music Channel</h2>
+      <p className="by">
         ห้องที่บอทประกาศเพลงที่กำลังเล่นและการกู้คิว ถ้าไม่เลือก บอทจะประกาศในห้องที่ใช้คำสั่ง (หรือห้องข้อความแรกที่บอทส่งได้ ถ้าเริ่มเล่นจาก
         Dashboard)
       </p>
-      <input
-        type="search"
-        className={styles.field}
+      <SearchField
         value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        aria-label="ค้นหาห้องข้อความ"
+        onChange={setFilter}
+        label="ค้นหาห้องข้อความ"
         placeholder="ค้นหาห้อง"
         disabled={!view.canEdit}
       />
@@ -136,7 +134,7 @@ function MusicChannel({ view, onSave }: { view: SettingsView; onSave: (c: Settin
       </fieldset>
       <button
         type="button"
-        className={styles.primary}
+        className="btn ink"
         disabled={!view.canEdit || choice === saved}
         onClick={async () => report(await onSave({ musicChannelId: choice }))}
       >
@@ -159,10 +157,8 @@ function Outfit({ view, onSave }: { view: SettingsView; onSave: (c: SettingsUpda
   const set = <K extends keyof AvatarOutfit>(key: K, value: AvatarOutfit[K]) =>
     setOutfit((o) => ({ ...o, [key]: value }));
   return (
-    <section className={styles.section} aria-labelledby="outfit-title">
-      <h2 id="outfit-title" className={styles.heading}>
-        ชุดของ Bot Avatar
-      </h2>
+    <section aria-labelledby="outfit-title">
+      <h2 id="outfit-title">ชุดของ Bot Avatar</h2>
       <div className={styles.outfit}>
         <GuildAvatar outfit={outfit} size={96} testId="outfit-preview" />
         <fieldset className={styles.controls} disabled={!view.canEdit}>
@@ -197,34 +193,14 @@ function Outfit({ view, onSave }: { view: SettingsView; onSave: (c: SettingsUpda
               ))}
             </select>
           </label>
-          <span className={styles.check}>
-            <SquishSwitch
-              checked={outfit.headphones}
-              onChange={(on: boolean) => set("headphones", on)}
-              disabled={!view.canEdit}
-              ariaLabel="หูฟัง"
-              width={38}
-              height={22}
-              radius={11}
-              trackColor="var(--fill)"
-              trackOnColor="var(--accent)"
-            />
+          <label htmlFor="outfit-headphones" className={styles.check}>
+            <Switch id="outfit-headphones" checked={outfit.headphones} onChange={(on) => set("headphones", on)} />
             หูฟัง
-          </span>
-          <span className={styles.check}>
-            <SquishSwitch
-              checked={outfit.bowTie}
-              onChange={(on: boolean) => set("bowTie", on)}
-              disabled={!view.canEdit}
-              ariaLabel="โบว์ไท"
-              width={38}
-              height={22}
-              radius={11}
-              trackColor="var(--fill)"
-              trackOnColor="var(--accent)"
-            />
+          </label>
+          <label htmlFor="outfit-bow-tie" className={styles.check}>
+            <Switch id="outfit-bow-tie" checked={outfit.bowTie} onChange={(on) => set("bowTie", on)} />
             โบว์ไท
-          </span>
+          </label>
           <label className={styles.control}>
             สีเครื่องประดับ
             <input type="color" value={outfit.accessoryColor} onChange={(e) => set("accessoryColor", e.target.value)} />
@@ -233,7 +209,7 @@ function Outfit({ view, onSave }: { view: SettingsView; onSave: (c: SettingsUpda
       </div>
       <button
         type="button"
-        className={styles.primary}
+        className="btn ink"
         disabled={!view.canEdit}
         onClick={async () => report(await onSave({ avatar: outfit }))}
       >

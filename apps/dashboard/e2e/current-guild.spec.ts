@@ -46,11 +46,15 @@ test.beforeEach(async ({ page }) => {
 
 const name = currentGuild;
 
-/** Adds the best match, Lemon, to the Queue. */
-const pressAdd = (page: Page) => page.getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
+/** Adds the row below the best match, Flower: its button says "play" where nothing plays yet. */
+const pressAdd = (page: Page) =>
+  page
+    .getByTestId("song-row")
+    .getByRole("button", { name: /^(เพิ่ม|เล่น) Flower/ })
+    .click();
 
-/** Finds Lemon on the Search page and adds it. */
-async function addLemon(page: Page): Promise<void> {
+/** Finds Flower on the Search page and adds it. */
+async function addFlower(page: Page): Promise<void> {
   await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
   await pressAdd(page);
@@ -81,8 +85,8 @@ test("two tabs on two servers each add to their own, also after a reload (#186)"
   ] as const) {
     received.length = 0;
     await expect(name(tab)).toContainText(server);
-    await addLemon(tab);
-    await expect(tab.getByText(new RegExp(`^เพิ่ม Lemon.* ใน ${server} แล้ว$`))).toBeVisible();
+    await addFlower(tab);
+    await expect(tab.getByText(new RegExp(`^เพิ่ม Flower.* ใน ${server} แล้ว$`))).toBeVisible();
     await expect(tab.getByRole("dialog")).toHaveCount(0);
     expect(wentTo()).toEqual([id]);
   }
@@ -106,7 +110,7 @@ test("every page names the current server, and it changes from the top bar witho
   await expect(picker).toBeHidden();
   await expect(name(page)).toContainText("Beta Hall");
   await expect(page).toHaveURL("/search");
-  await addLemon(page);
+  await addFlower(page);
   await expect.poll(wentTo).toEqual([G_B]);
 
   // A server's own page follows, so what it controls is what the top bar says.
@@ -129,7 +133,7 @@ test("a song pressed before the server list arrives waits for it, and asks nothi
     await route.continue();
   });
   await page.goto("/search");
-  await addLemon(page);
+  await addFlower(page);
   await page.waitForTimeout(500);
   expect(wentTo()).toEqual([]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -143,14 +147,14 @@ test("a remembered server the user has left is not used: the user is asked, once
     localStorage.setItem("narze.lastGuild", id);
   }, LEFT);
   await page.goto("/search");
-  await addLemon(page);
+  await addFlower(page);
   const picker = page.getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" });
   await expect(picker).toBeVisible();
   expect(wentTo()).toEqual([]);
   await picker.getByRole("button", { name: /Beta Hall/ }).click();
   await expect.poll(wentTo).toEqual([G_B]);
   await expect(name(page)).toContainText("Beta Hall");
-  await expect(page.getByText(/^เพิ่ม Lemon.* แล้ว$/)).toBeVisible();
+  await expect(page.getByText(/^เพิ่ม Flower.* แล้ว$/)).toBeVisible();
   await pressAdd(page);
   await expect.poll(wentTo).toEqual([G_B, G_B]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -158,7 +162,7 @@ test("a remembered server the user has left is not used: the user is asked, once
 
 test("closing the question adds nothing (#186)", async ({ page }) => {
   await page.goto("/search");
-  await addLemon(page);
+  await addFlower(page);
   const picker = page.getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" });
   await picker.getByRole("button", { name: "ปิด" }).click();
   await expect(picker).toBeHidden();

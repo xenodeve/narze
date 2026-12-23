@@ -1,0 +1,10 @@
+.labelled {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.labelled > label {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}

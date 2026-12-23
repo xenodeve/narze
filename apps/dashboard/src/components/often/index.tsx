@@ -8,13 +8,24 @@ import { SkeletonRows } from "@/components/skeleton";
 import { addSong } from "@/lib/add-song";
 import { topPlayed } from "@/lib/history";
 
-/** The songs a Guild plays most; null until they are known. */
-export function useOften(guildId: string, limit: number): TopSong[] | null {
+interface OftenProps {
+  /** Where a song would go, and whose songs these are unless they are `mine`. */
+  guildId: string | undefined;
+  /** The user's own, from every server. */
+  mine?: boolean;
+  limit?: number;
+  /** Adds to that server's Queue when left out. */
+  onPlay?: (song: PlayTarget) => unknown;
+}
+
+/** The songs a Guild plays most, or the user when `guildId` is null; null until they are known. */
+export function useOften(guildId: string | null | undefined, limit: number): TopSong[] | null {
   const [songs, setSongs] = useState<TopSong[] | null>(null);
   useEffect(() => {
+    if (guildId === undefined) return setSongs([]);
     let live = true;
     setSongs(null);
-    void topPlayed({ guildId }, limit).then((found) => live && setSongs(found ?? []));
+    void topPlayed(guildId === null ? { me: true } : { guildId }, limit).then((found) => live && setSongs(found ?? []));
     return () => {
       live = false;
     };
@@ -22,29 +33,23 @@ export function useOften(guildId: string, limit: number): TopSong[] | null {
   return songs;
 }
 
-/** The songs a Guild plays most, to start from; nothing where it has played none yet. */
-export function Often({ guildId, limit = 4, onPlay }: { guildId: string; limit?: number; onPlay?: OnPlay }) {
-  return <OftenList guildId={guildId} songs={useOften(guildId, limit)} limit={limit} onPlay={onPlay} />;
+/** The songs played most (spec #84), to start from; nothing where there are none yet. */
+export function Often({ limit = 4, ...props }: OftenProps) {
+  return <OftenList {...props} limit={limit} songs={useOften(props.mine ? null : props.guildId, limit)} />;
 }
-
-type OnPlay = (song: PlayTarget) => unknown;
 
 /** The same, for whoever has them already. */
 export function OftenList({
   guildId,
+  mine = false,
   songs,
   limit,
-  onPlay = (song) => addSong({ id: guildId }, song),
-}: {
-  guildId: string;
-  songs: TopSong[] | null;
-  limit: number;
-  onPlay?: OnPlay;
-}) {
+  onPlay = (song) => (guildId ? addSong({ id: guildId }, song) : undefined),
+}: OftenProps & { songs: TopSong[] | null; limit: number }) {
   const id = useId();
   if (songs === null) {
     return (
-      <div role="status" aria-busy="true" aria-label="กำลังโหลดเพลงที่ห้องนี้เล่นบ่อย">
+      <div role="status" aria-busy="true" aria-label={mine ? "กำลังโหลดเพลงที่คุณเล่นบ่อย" : "กำลังโหลดเพลงที่ห้องนี้เล่นบ่อย"}>
         <SkeletonRows rows={limit} />
       </div>
     );
@@ -54,7 +59,7 @@ export function OftenList({
     // No box of its own: the heading and the list take the gap of whatever holds them, as in the design.
     <section aria-labelledby={id} style={{ display: "contents" }}>
       <h2 id={id} className="lead">
-        ห้องนี้เล่นบ่อย
+        {mine ? "เพลงที่คุณเล่นบ่อย" : "ห้องนี้เล่นบ่อย"}
       </h2>
       <ul>
         {songs.map((s) => (

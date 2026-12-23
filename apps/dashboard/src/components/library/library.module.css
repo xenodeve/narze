@@ -1,220 +1,79 @@
-.page {
-  display: grid;
-  gap: 20px;
-  max-width: 960px;
-  min-width: 0;
-}
-
 .head,
-.row {
+.buttons {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .head {
   justify-content: space-between;
 }
 
-.detailHead {
-  display: grid;
-  gap: 12px;
-}
-
-.title {
-  margin: 0;
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
-  font-weight: 600;
-  /* DESIGN.md rule 4: Thai at zero tracking (these titles are Thai or user-named). */
-  letter-spacing: 0;
-  overflow-wrap: anywhere;
-}
-
-.subtitle {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
 .playlists {
   display: grid;
-  gap: 20px;
-  min-width: 0;
-  margin-top: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 32px;
 }
 
-/* A plain link with a 44px target. */
-.jump {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--ink-2);
-  font-size: 0.875rem;
-  text-underline-offset: 4px;
+.playlists :global(.lead) {
+  margin: 0;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 16px;
+}
+
+.detailHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.detailHead .buttons {
+  margin-top: 4px;
+}
+
+.title {
   margin: 0;
-  padding: 0;
-  list-style: none;
+  overflow-wrap: anywhere;
 }
 
-.card {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
+.buttons > :global(.btn) {
+  align-self: end;
 }
 
-.cover {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: var(--r2);
-  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
-  color: var(--ink-2);
-  font-size: 2rem;
-  object-fit: cover;
+.edit {
+  display: flex;
+  gap: 8px;
 }
 
-.name,
-.trackTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* Beside the Queue (#187) a page is as narrow as on a phone, up to about 1120px: what edits the list goes under the song. */
+@media (max-width: 560px), (min-width: 901px) and (max-width: 1120px) {
+  .tracks > li {
+    flex-wrap: wrap;
+  }
 
-.meta {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
-/* Row (DESIGN.md): hairline-ruled rows. */
-.tracks {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.track {
-  display: grid;
-  grid-template-columns: 2ch minmax(0, 1fr) auto auto auto auto auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  border-bottom: 1px solid var(--line);
-}
-
-.index {
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  text-align: right;
-}
-
-.text {
-  display: grid;
-  min-width: 0;
-}
-
-.icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .icon:hover {
-    background: var(--fill);
-    color: var(--ink);
+  .tracks .edit {
+    order: 1;
+    justify-content: flex-end;
+    width: 100%;
+    margin-top: -8px;
+    padding-bottom: 4px;
   }
 }
 
-.primary,
-.ghost,
 .danger {
-  height: 44px;
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  font: inherit;
-  cursor: pointer;
-}
-
-/* Primary buttons are ink-filled, not blue (DESIGN.md §2 rule 2; white on the dark accent is 2.6:1). */
-.primary {
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.primary:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-/* Ghost buttons are 40px (DESIGN.md Button). */
-.ghost {
-  height: 40px;
-}
-
-.primary:disabled,
-.ghost:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.ghost {
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink-2);
-}
-
-.danger {
-  border: 1px solid var(--danger);
-  background: transparent;
+  border-color: var(--danger);
   color: var(--danger);
 }
 
-.field {
-  display: grid;
-  gap: 6px;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
-/* Field (DESIGN.md): 48px pill input. */
-.input {
-  height: 48px;
-  padding: 0 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 1rem;
-}
-
-@media (hover: hover) {
-  .input:hover {
-    border-color: var(--ink-3);
-  }
-}
-
 .dialog {
-  width: min(520px, calc(100vw - 32px));
+  width: min(460px, calc(100vw - 32px));
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: var(--r-window);
@@ -223,75 +82,41 @@
   box-shadow: var(--shadow-window);
 }
 
-.dialogTitle {
-  margin: 0 0 16px;
-  font-size: 1.125rem;
-  font-weight: 600;
+.dialog[open],
+.dialog > form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 
-.dialog .field,
-.preview {
-  margin-bottom: 12px;
+.dialogTitle {
+  font-size: 1.125rem;
 }
 
 .preview {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
-.previewHead {
-  margin: 0;
+.preview p,
+.previewList {
+  overflow-wrap: anywhere;
 }
 
 .previewList {
-  margin: 0;
   padding-left: 20px;
   color: var(--ink-2);
   font-size: 0.875rem;
+  list-style: decimal;
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 8px;
 }
 
 .error {
-  margin: 0;
   color: var(--danger);
-}
-
-/* Toast (DESIGN.md): surface, r2, menu shadow, 240 ms y 8. */
-.move {
-  display: inline-flex;
-}
-
-.icon:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-/* Beside the Queue (#187) a page is as narrow as on a phone, up to about 1120px. */
-@media (max-width: 520px), (min-width: 901px) and (max-width: 1120px) {
-  .track {
-    grid-template-columns: minmax(0, 1fr) auto auto auto auto;
-  }
-
-  .index,
-  .track > .meta {
-    display: none;
-  }
-}
-
-/* The import's link and its preview button, one form (#176). */
-.previewForm {
-  display: contents;
-}
-
-/* Why the import's Save waits (#176): said in words, not only by a greyed-out button. */
-.hint {
-  margin: 0 0 12px;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
 }

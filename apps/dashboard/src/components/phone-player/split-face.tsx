@@ -79,7 +79,7 @@ export default function SplitFace({ guildId, player, state, track }: FaceProps) 
         ) : half === "add" ? (
           <QuickAdd guildId={guildId} idle={(play) => <Often guildId={guildId} limit={6} onPlay={play} />} />
         ) : half === "chart" ? (
-          <ChartPanel onPlay={(song) => void addSong({ id: guildId }, song)} />
+          <ChartPanel guildId={guildId} onPlay={(song) => addSong({ id: guildId }, song)} />
         ) : (
           <PastSongs guildId={guildId} track={track} canControl={canControl} />
         )}

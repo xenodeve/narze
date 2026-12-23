@@ -1,9 +1,9 @@
 "use client";
 
 import { DiscordIcon, PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icon";
 import { ART_ROWS, hasArt } from "@/lib/art";
 import { signIn } from "@/lib/session";
 import styles from "./sign-in.module.css";
@@ -47,7 +47,7 @@ function PictureRows({ onMissing }: { onMissing: () => void }) {
         aria-label={still ? "เล่นภาพเคลื่อนไหว" : "หยุดภาพเคลื่อนไหว"}
         onClick={() => setStill(!still)}
       >
-        <HugeiconsIcon icon={still ? PlayIcon : PauseIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
+        <Icon icon={still ? PlayIcon : PauseIcon} />
       </button>
     </div>
   );
@@ -100,34 +100,29 @@ export function SignIn() {
       )}
       <div className={styles.say}>
         <div>
-          <h1 className={styles.title}>อยากฟังอะไร เปิดให้ทั้งห้องฟัง</h1>
+          <p className={styles.brand}>Narze</p>
+          <h1>อยากฟังอะไร เปิดให้ทั้งห้องฟัง</h1>
           <p className={styles.what}>ค้นหาเพลงแล้วเพิ่มเข้าคิวของห้องเสียง Discord ได้ทันที</p>
         </div>
         <div className={styles.enter}>
           {step === "failed" ? (
             <p role="alert" className={styles.failed}>
-              <strong>เข้าสู่ระบบไม่สำเร็จ</strong> คุณอาจกดยกเลิกใน Discord หรือการเชื่อมต่อมีปัญหา
+              <strong>เข้าสู่ระบบไม่สำเร็จ</strong> คุณอาจกดยกเลิก หรือการเชื่อมต่อมีปัญหา
             </p>
           ) : null}
           {step === "waiting" ? (
-            <p id="sign-in-waiting" role="status" className={`${styles.button} ${styles.waiting}`}>
+            <p id="sign-in-waiting" role="status" className={`btn ${styles.waiting}`}>
               รอคุณยืนยันใน Discord
             </p>
           ) : (
-            <button ref={enter} type="button" className={styles.button} onClick={() => void start()}>
-              <HugeiconsIcon icon={DiscordIcon} size={24} strokeWidth={1.75} aria-hidden="true" />
+            <button ref={enter} type="button" className="btn ink" onClick={() => void start()}>
+              <Icon icon={DiscordIcon} size={24} />
               {step === "failed" ? "ลองเข้าสู่ระบบอีกครั้ง" : "เข้าสู่ระบบด้วย Discord"}
             </button>
           )}
           <div className={styles.after} data-waiting={step === "waiting" || undefined}>
             {step === "waiting" ? (
-              <button
-                ref={cancel}
-                type="button"
-                className={styles.cancel}
-                aria-describedby="sign-in-waiting"
-                onClick={stop}
-              >
+              <button ref={cancel} type="button" className="text" aria-describedby="sign-in-waiting" onClick={stop}>
                 ยกเลิก
               </button>
             ) : null}
