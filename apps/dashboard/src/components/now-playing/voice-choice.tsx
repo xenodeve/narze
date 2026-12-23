@@ -35,8 +35,8 @@ export function VoiceChoice({ guildId }: { guildId: string }) {
   useEffect(() => () => answer.current?.(null), []);
 
   return (
-    <>
-      <button type="button" className="btn slim" onClick={() => setPicking(true)}>
+    <div>
+      <button type="button" className="btn" onClick={() => setPicking(true)}>
         {channel ? `ห้อง: ${channel.name}` : "เลือกห้องเสียง"}
       </button>
       {picker.value ? (
@@ -50,6 +50,6 @@ export function VoiceChoice({ guildId }: { guildId: string }) {
           }}
         />
       ) : null}
-    </>
+    </div>
   );
 }
