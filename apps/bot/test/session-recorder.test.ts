@@ -90,8 +90,8 @@ describe("a Listening Session (#108, spec #31)", () => {
   test("starts on the first track, saved at once so the grid shows it; participants are the room plus a remote requester", async () => {
     const { recorder, store, events } = rig();
     await recorder.trackStarted(G, play("Idol"));
-    await recorder.trackStarted(G, play("Lemon", remote));
     expect(store.saves).toHaveLength(1);
+    await recorder.trackStarted(G, play("Lemon", remote));
     const [session] = store.saves;
     expect(session).toMatchObject({ guildId: G, isActive: true, endTime: null, startTime: 1_000 });
     expect(session?.id).toBe(`${G}-1000`);
@@ -114,23 +114,50 @@ describe("a Listening Session (#108, spec #31)", () => {
     ]);
   });
 
-  test("changes are written behind: within 5 minutes of the first unsaved one, not reset by later ones", async () => {
-    const { recorder, store, advance } = rig();
+  test("every song is saved as it starts, so a Guild's recent songs are current (#195)", async () => {
+    const { recorder, store, timers } = rig();
     await recorder.trackStarted(G, play("Idol"));
     await recorder.trackStarted(G, play("Lemon"));
+    await recorder.trackStarted(G, play("Yoru"));
+    expect(sent(store.saves)).toEqual([["0 Idol"], ["1 Lemon"], ["2 Yoru"]]);
+    expect(store.saves.at(-1)?.trackCount).toBe(3);
+    // Nothing is left for later.
+    expect(timers).toEqual([]);
+  });
+
+  test("a later song is announced without waiting for the database; a new session is in it first (#195)", async () => {
+    const { recorder, store, events } = rig();
+    const gates: Array<() => void> = [];
+    store.save = () => new Promise<void>((resolve) => gates.push(resolve));
+    const first = recorder.trackStarted(G, play("Idol"));
+    await settle();
+    expect(events).toEqual([]);
+    gates[0]?.();
+    await first;
+    expect(events.map((e) => e.session.track?.title)).toEqual(["Idol"]);
+    void recorder.trackStarted(G, play("Lemon"));
+    await settle();
+    expect(gates).toHaveLength(2);
+    expect(events.map((e) => e.session.track?.title)).toEqual(["Idol", "Lemon"]);
+  });
+
+  test("what could not be saved is tried again within 5 minutes of the first failure, not reset by later ones", async () => {
+    const { recorder, store, advance } = rig();
+    store.fail = true;
+    await recorder.trackStarted(G, play("Idol"));
     advance(4 * 60_000);
-    await recorder.trackStarted(G, play("Idol 2"));
-    expect(store.saves).toHaveLength(1);
+    await recorder.trackStarted(G, play("Lemon"));
+    expect(store.saves).toHaveLength(0);
+    store.fail = false;
     advance(60_000);
     await settle();
-    expect(store.saves).toHaveLength(2);
-    expect(store.saves[1]?.trackCount).toBe(3);
-    expect(sent(store.saves)).toEqual([["0 Idol"], ["1 Lemon", "2 Idol 2"]]);
+    expect(sent(store.saves)).toEqual([["0 Idol", "1 Lemon"]]);
   });
 
   test("the local file holds the songs not saved yet, so a crash loses nothing", async () => {
-    const { recorder, file } = rig();
+    const { recorder, store, file } = rig();
     await recorder.trackStarted(G, play("Idol"));
+    store.fail = true;
     await recorder.trackStarted(G, play("Lemon"));
     expect(file.written[0]?.trackCount).toBe(2);
     expect(sent(file.written)).toEqual([["1 Lemon"]]);
@@ -165,10 +192,7 @@ describe("a Listening Session (#108, spec #31)", () => {
 describe("each song is saved once (#194)", () => {
   test("a save sends only the songs that start since the last one, however long the session", async () => {
     const { recorder, store, file } = rig();
-    for (let i = 0; i < 5_000; i++) {
-      await recorder.trackStarted(G, play(`t${i}`));
-      await recorder.flush();
-    }
+    for (let i = 0; i < 5_000; i++) await recorder.trackStarted(G, play(`t${i}`));
     expect(store.saves).toHaveLength(5_000);
     expect(store.saves.every((s, i) => s.pending.length === 1 && s.pending[0]?.seq === i)).toBe(true);
     expect(store.saves.at(-1)?.trackCount).toBe(5_000);
@@ -187,12 +211,15 @@ describe("each song is saved once (#194)", () => {
     };
     const first = recorder.trackStarted(G, play("Idol"));
     await settle();
-    await recorder.trackStarted(G, play("Lemon"));
+    const second = recorder.trackStarted(G, play("Lemon"));
+    await settle();
+    expect(sent(file.written)).toEqual([["0 Idol", "1 Lemon"]]);
     release();
     await first;
+    await settle();
     expect(sent(file.written)).toEqual([["1 Lemon"]]);
-    store.save = save;
-    await recorder.flush();
+    release();
+    await second;
     expect(sent(store.saves)).toEqual([["0 Idol"], ["1 Lemon"]]);
     expect(sent(file.written)).toEqual([[]]);
   });
@@ -200,10 +227,7 @@ describe("each song is saved once (#194)", () => {
   test("songs from while the database was down are saved when it is back, once each, in order", async () => {
     const { recorder, store, file } = rig();
     store.fail = true;
-    for (const title of ["Idol", "Lemon", "Yoru"]) {
-      await recorder.trackStarted(G, play(title));
-      await recorder.flush();
-    }
+    for (const title of ["Idol", "Lemon", "Yoru"]) await recorder.trackStarted(G, play(title));
     expect(sent(file.written)).toEqual([["0 Idol", "1 Lemon", "2 Yoru"]]);
     store.fail = false;
     await recorder.flush();
