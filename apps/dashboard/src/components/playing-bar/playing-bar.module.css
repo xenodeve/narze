@@ -1,0 +1,234 @@
+/*
+ * The playing bar (#187): docked above whatever is at the bottom edge. Its height is --bar-h, which
+ * tokens.css adds to --dock-h while it is on screen, so the end of a page, toasts and the left menu
+ * all clear it.
+ */
+.bar {
+  position: fixed;
+  inset: auto 0 var(--menu-h);
+  /* Like the bottom menu: under the top bar, whose voice sheet opens over the page. */
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.7fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 4px;
+  height: var(--bar-h);
+  /* Its ends line up with the top bar's. */
+  --edge: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
+  padding: 0 max(var(--edge), env(safe-area-inset-right)) 0 max(var(--edge), env(safe-area-inset-left));
+  border-top: 1px solid var(--line);
+  /* Solid, like the bottom menu it sits on. */
+  background: var(--bg);
+}
+
+.song {
+  position: relative;
+  display: flex;
+  grid-row: 1 / -1;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  min-width: 0;
+}
+
+.art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--r1);
+  background: color-mix(in srgb, var(--ink) 12%, var(--bg));
+  color: var(--ink-2);
+}
+
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.title,
+.author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.6;
+  text-decoration: none;
+}
+
+/* The whole of the song's side opens its page, not only the words. */
+.title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r1);
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+.title:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.author,
+.lock,
+.message {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.author {
+  color: var(--ink-2);
+}
+
+.lock {
+  display: flex;
+  align-items: start;
+  gap: 6px;
+  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
+}
+
+.lock svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Two lines are what the bar's height has room for. */
+.lock span,
+.message {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.message {
+  color: var(--danger);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.controls .pause,
+.controls .skip {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.controls .skip {
+  border-color: transparent;
+}
+
+.controls .skip::after {
+  inset: 0;
+}
+
+/* Time, bar, length on one line. */
+.bar .progress {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: minmax(4ch, auto) minmax(0, 1fr) minmax(4ch, auto);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-height: 24px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.bar .progress > p {
+  display: contents;
+}
+
+.bar .progress > div {
+  order: 1;
+}
+
+.bar .progress > p > :last-child {
+  order: 2;
+}
+
+.bar[data-locked] .progress {
+  grid-row: 1 / -1;
+}
+
+.bar .volume {
+  grid-column: 3;
+  grid-row: 1 / -1;
+  justify-self: end;
+  width: 100%;
+  max-width: 220px;
+  min-width: 0;
+}
+
+.bar .volume input {
+  min-width: 0;
+  height: 44px;
+}
+
+/* A phone has the song, pause and skip; how far it is becomes a line along the top edge. */
+@media (max-width: 900px) {
+  .bar {
+    display: flex;
+    gap: 8px;
+  }
+
+  .song {
+    flex: 1;
+  }
+
+  .art {
+    width: 44px;
+    height: 44px;
+  }
+
+  .controls {
+    flex: none;
+    gap: 4px;
+  }
+
+  .bar .progress {
+    position: absolute;
+    inset: -1px 0 auto;
+    display: block;
+    min-height: 0;
+    pointer-events: none;
+  }
+
+  .bar .progress > div {
+    height: 2px;
+    border-radius: 0;
+  }
+
+  .bar .progress > p,
+  .bar .progress input,
+  .bar .volume {
+    display: none;
+  }
+}

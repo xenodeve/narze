@@ -30,7 +30,7 @@ The full `:root` block is in the appendix and lives in code at `apps/dashboard/s
 | Dark | bg `#0b0b0d` · surface `#151518` · ink `#f1f1f3` · accent `#5aa2ff` · ok `#4cc380` · warn `#f0a640` · danger `#ff6b62` |
 | Radius | r1 8 · r2 12 · r3 16 · window 20 · stage 28 · pill 999 |
 | Motion | t1 160 · t2 320 · t3 600 · glide 420 · stagger 38 (ms) |
-| Layout | gutter `clamp(16px,3vw,32px)` · nav 60px · sidebar 240px · max 1320px · bottom menu `--dock-h` 56px + safe area at ≤ 900px, else 0 |
+| Layout | gutter `clamp(16px,3vw,32px)` · nav 60px · sidebar 240px · Queue column `--queue-w` `clamp(320px,28vw,380px)` · max 1320px · bottom menu `--menu-h` 56px + safe area at ≤ 900px, else 0 · playing bar `--bar-h` 88px, 64px at ≤ 900px · `--dock-h` = everything docked to the bottom edge now |
 | Breakpoints | 520 · 700 · 900 · 1020 |
 
 `--warn` and `--danger` are Narze additions; their text contrast must be measured ≥ 4.5:1 before use as text.
@@ -48,10 +48,12 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 - **Main pages (#185):** four, always one tap or click away: Home (`/`, หน้าแรก on a phone; on a wide screen the left menu has เพลง in its place, and `/` leads on to the current server), Search (`/search`), Liked (`/library`: liked songs, then playlists), History (`/sessions`). Settings (`/settings`) holds the account and sign-out, each server's settings, and the Admin entry for Admins.
   - **Left menu** (> 900px): icon and label rows, then the servers (`BranchedMenu`), Settings at the foot, a 1px line on its right. Only the servers scroll; on a screen too short for that (≤ 520px high) the whole menu does. The เพลง row goes to the current server's player, and the server list marks that server on every page.
   - **Bottom menu** (≤ 900px): the four pages, on solid `--bg` so its small labels stay readable over artwork, fixed to the bottom edge with a 1px line on top. Settings is reached from the account pill. Anything else that docks there, and the end of every page, clears it with `--dock-h`.
+- **Playing bar (#187):** the song playing in the current server, on every page but that server's own, fixed to the bottom edge (on the bottom menu at ≤ 900px), solid `--bg` with a 1px line on top. Absent when nothing plays. Wide: cover, title and artist · pause and skip over the seek bar · volume. ≤ 900px: cover, title and artist · pause and skip, with progress as a 2px line on its top edge. A press on the song opens its page. Without Control Permission the reason takes the artist's place and there are no controls; a refused command says why there too, for 5 s. It says nothing about the Bot being offline.
+- **Queue column (#187):** Queue / Search tabs at the right of every page above 900px, sticky, scrolling on its own; the Search page has the Queue only. At ≤ 900px it is under the song on the server's page and nowhere else. The bar and the column are in the app shell, outside the page motion, so they stay as they are while pages change. Between 901 and 1120px lists use their phone layout, since the column takes their room.
   - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
   - Every menu target is at least 44px.
 - **Bot status:** a card on Home only when something is wrong (Bot offline, or no connection after 5 s). A healthy Bot takes no space.
-- **Guild player page:** two columns `minmax(0,7fr) minmax(0,5fr)` — left: Now Playing stage (radius 28, artwork ≥ 240px, Aurora behind); right: Queue / Search / History tabs. Playback controls never sit inside a scroll container.
+- **Guild player page:** the Now Playing stage (radius 28, artwork ≥ 240px, Aurora behind), with the app shell's Queue column beside it. Playback controls never sit inside a scroll container.
 - Grids always use `minmax(0, …)` tracks; children get `min-width: 0`. Overflow next to sticky elements is `clip`, never `hidden`.
 
 ## 5. Component map
@@ -80,7 +82,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 | `ThinkingOrb` (`thinking-orbs`) | Replaces every spinner for an in-flight AI-ish/remote step: `searching` (search), `connecting` (joining voice / resolving a URL), `weaving` (importing a playlist), `listening` (voice command capture), `composing` (building autoplay suggestions). 20px inline, 64px in sheets. |
 | `LatticeLoader` | Timed operations with an outcome: playlist import, queue restore, reconnect — shows elapsed time then done/error mark. |
 | `BranchedMenu` | The servers in the left menu (#185); the main pages around it are plain rows. |
-| `BellToggle` | "Notify me" for now-playing announcements per guild (browser notifications). |
+| `BellToggle` | "Notify me" for now-playing announcements per guild (browser notifications). They come on any page while that guild is the current one (#187). |
 | `PulseHeart` | Like a track (feeds the Liked playlist); count shows server-wide likes. |
 | `SquishSwitch` | Guild setting toggles (24/7, autoplay, announce), sized 38×22 to match Strata. |
 | `SwipeRow` | Queue rows on touch: swipe left → Remove (commit) / Play next. Keyboard path stays (row menu). |
@@ -159,7 +161,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 | มืด | bg `#0b0b0d` · surface `#151518` · ink `#f1f1f3` · accent `#5aa2ff` · ok `#4cc380` · warn `#f0a640` · danger `#ff6b62` |
 | รัศมี | r1 8 · r2 12 · r3 16 · window 20 · stage 28 · pill 999 |
 | การเคลื่อนไหว | t1 160 · t2 320 · t3 600 · glide 420 · stagger 38 (ms) |
-| เลย์เอาต์ | gutter `clamp(16px,3vw,32px)` · nav 60px · sidebar 240px · max 1320px · เมนูล่าง `--dock-h` 56px + safe area เมื่อจอ ≤ 900px นอกนั้นเป็น 0 |
+| เลย์เอาต์ | gutter `clamp(16px,3vw,32px)` · nav 60px · sidebar 240px · คอลัมน์คิว `--queue-w` `clamp(320px,28vw,380px)` · max 1320px · เมนูล่าง `--menu-h` 56px + safe area เมื่อจอ ≤ 900px นอกนั้นเป็น 0 · แถบเพลง `--bar-h` 88px หรือ 64px เมื่อจอ ≤ 900px · `--dock-h` = ทุกอย่างที่เกาะขอบล่างอยู่ตอนนั้น |
 | จุดเปลี่ยนจอ | 520 · 700 · 900 · 1020 |
 
 `--warn` กับ `--danger` เป็นของที่ Narze เพิ่มเอง ก่อนเอาไปใช้เป็นสีตัวอักษรต้องวัด contrast ให้ได้ ≥ 4.5:1 ก่อน
@@ -177,10 +179,12 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 - **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` บนมือถือเขียนว่า หน้าแรก ส่วนจอกว้าง เมนูซ้ายมี เพลง แทน และ `/` จะพาไปเซิร์ฟเวอร์ปัจจุบัน), ค้นหา (`/search`), ที่ถูกใจ (`/library` มีเพลงที่ถูกใจก่อน แล้วตามด้วย playlist), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) รวมบัญชีกับปุ่มออกจากระบบ, ตั้งค่าของแต่ละเซิร์ฟเวอร์ และทางเข้าแอดมินสำหรับ Admin
   - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อ ตามด้วยรายการเซิร์ฟเวอร์ (`BranchedMenu`) ตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา เลื่อนเฉพาะรายการเซิร์ฟเวอร์ ถ้าจอเตี้ยเกินไป (สูงไม่เกิน 520px) จะเลื่อนทั้งเมนู แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ปัจจุบัน และรายการเซิร์ฟเวอร์ทำเครื่องหมายที่เซิร์ฟเวอร์นั้นในทุกหน้า
   - **เมนูล่าง** (≤ 900px): สี่หน้าหลัก พื้นทึบสี `--bg` ให้อ่านชื่อเล็ก ๆ ได้แม้มีภาพเลื่อนอยู่ข้างใต้ ติดขอบล่าง มีเส้น 1px ด้านบน ไปหน้าตั้งค่าได้จาก pill บัญชี อะไรที่เกาะขอบล่างเพิ่ม และท้ายของทุกหน้า ต้องเว้นที่ให้เมนูนี้ด้วย `--dock-h`
+- **แถบเพลงที่กำลังเล่น (#187):** เพลงที่เล่นอยู่ในเซิร์ฟเวอร์ปัจจุบัน มีทุกหน้ายกเว้นหน้าของเซิร์ฟเวอร์นั้นเอง ติดขอบล่าง (ที่ ≤ 900px อยู่บนเมนูล่าง) พื้นทึบสี `--bg` มีเส้น 1px ด้านบน ถ้าไม่มีเพลงเล่นก็ไม่มีแถบ จอกว้าง: ปก ชื่อเพลงและศิลปิน · พักและข้าม อยู่เหนือแถบเลื่อนเวลา · เสียง ส่วน ≤ 900px: ปก ชื่อเพลงและศิลปิน · พักและข้าม โดยความคืบหน้าเป็นเส้น 2px ที่ขอบบน กดที่เพลงแล้วเปิดหน้าเพลง ถ้าไม่มี Control Permission จะแสดงเหตุผลแทนชื่อศิลปินและไม่มีปุ่มควบคุม คำสั่งที่ถูกปฏิเสธก็บอกเหตุผลตรงนั้น 5 วินาที แถบนี้ไม่พูดถึงเรื่องบอทออฟไลน์
+- **คอลัมน์คิว (#187):** แท็บ Queue / Search อยู่ขวาของทุกหน้าเมื่อจอกว้างกว่า 900px ติดอยู่กับที่และ scroll ในตัวเอง หน้าค้นหามีเฉพาะคิว ที่ ≤ 900px จะอยู่ใต้เพลงในหน้าของเซิร์ฟเวอร์เท่านั้น แถบเพลงและคอลัมน์คิวอยู่ในโครงแอป นอกส่วนที่มีท่าเปลี่ยนหน้า จึงอยู่เหมือนเดิมตอนเปลี่ยนหน้า ช่วง 901 ถึง 1120px รายการต่าง ๆ ใช้เลย์เอาต์แบบมือถือ เพราะคอลัมน์คิวใช้ที่ไป
   - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
   - ทุกปุ่มในเมนูสูงอย่างน้อย 44px
 - **สถานะบอท:** เป็นการ์ดบน Home ที่ขึ้นเฉพาะตอนมีปัญหา (บอทออฟไลน์ หรือต่อไม่ติดเกิน 5 วินาที) ถ้าบอทปกติดีจะไม่กินที่เลย
-- **หน้า player ของ guild:** สองคอลัมน์ `minmax(0,7fr) minmax(0,5fr)` ฝั่งซ้ายเป็นเวที Now Playing (รัศมี 28, ปก ≥ 240px, มี Aurora อยู่ข้างหลัง) ฝั่งขวาเป็นแท็บ Queue / Search / History ปุ่มควบคุมการเล่นห้ามอยู่ในกล่องที่ scroll ได้
+- **หน้า player ของ guild:** เวที Now Playing (รัศมี 28, ปก ≥ 240px, มี Aurora อยู่ข้างหลัง) โดยมีคอลัมน์คิวของโครงแอปอยู่ข้าง ๆ ปุ่มควบคุมการเล่นห้ามอยู่ในกล่องที่ scroll ได้
 - grid ใช้ track แบบ `minmax(0, …)` ทุกครั้ง และลูกของ grid ใส่ `min-width: 0` overflow ที่อยู่ติดกับของ sticky ใช้ `clip` ห้ามใช้ `hidden`
 
 ## 5. แผนที่ component
@@ -209,7 +213,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | `ThinkingOrb` (`thinking-orbs`) | ใช้แทน spinner ทุกตัวตอนรอขั้นตอนที่ไปคุยกับข้างนอก `searching` (ค้นหา), `connecting` (เข้าห้องเสียง / แปลง URL), `weaving` (นำเข้า playlist), `listening` (กำลังฟังคำสั่งเสียง), `composing` (สร้างเพลงแนะนำ autoplay) ขนาด 20px ในบรรทัด และ 64px ใน sheet |
 | `LatticeLoader` | งานที่จับเวลาและมีผลลัพธ์ เช่น นำเข้า playlist, กู้คิว, ต่อใหม่ แสดงเวลาที่ผ่านไปแล้วจบด้วยเครื่องหมายสำเร็จหรือพลาด |
 | `BranchedMenu` | รายการเซิร์ฟเวอร์ในเมนูซ้าย (#185) ส่วนหน้าหลักรอบ ๆ เป็นแถวธรรมดา |
-| `BellToggle` | ปุ่ม "แจ้งเตือนฉัน" สำหรับประกาศเพลงที่เล่นอยู่ แยกตาม guild (ใช้การแจ้งเตือนของเบราว์เซอร์) |
+| `BellToggle` | ปุ่ม "แจ้งเตือนฉัน" สำหรับประกาศเพลงที่เล่นอยู่ แยกตาม guild (ใช้การแจ้งเตือนของเบราว์เซอร์) แจ้งได้จากทุกหน้าตราบใดที่ guild นั้นเป็นเซิร์ฟเวอร์ปัจจุบัน (#187) |
 | `PulseHeart` | กดถูกใจเพลง (ไหลเข้า playlist Liked) ตัวเลขคือยอดถูกใจทั้งเซิร์ฟเวอร์ |
 | `SquishSwitch` | สวิตช์ตั้งค่า guild (24/7, autoplay, ประกาศเพลง) ปรับขนาดเป็น 38×22 ให้ตรงกับ Strata |
 | `SwipeRow` | แถวคิวบนจอสัมผัส ปัดซ้ายเพื่อลบ / เล่นถัดไป ส่วนทางคีย์บอร์ดยังมีเมนูของแถวให้ใช้ |

@@ -372,7 +372,8 @@ a.ghost {
   align-items: start;
 }
 
-@media (max-width: 720px) {
+/* Up to a small laptop too: the Queue beside the page takes its room (#187). */
+@media (max-width: 1180px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Account } from "@/components/account";
 import { GuildIcon } from "@/components/guild-icon";
+import { QueueColumn } from "@/components/queue-column";
 import BranchedMenu from "@/components/vendor/branched-menu/BranchedMenu";
 import { VoiceControl } from "@/components/voice";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
@@ -13,6 +14,7 @@ import { useGuilds } from "@/lib/use-guilds";
 import styles from "./app-shell.module.css";
 import { GuildSwitch } from "./guild-switch";
 import { BottomNav, SideNav } from "./main-nav";
+import { Room } from "./room";
 
 /** Marks no row: BranchedMenu takes an empty `defaultActive` as "mark the first one". */
 const NO_GUILD = "none";
@@ -88,7 +90,8 @@ function Sidebar({ userId, currentId, pathId }: { userId: string; currentId: str
  * App shell (#76, DESIGN.md §4): a sticky glass top bar, and the main menu (#185) on the left, or at
  * the bottom at ≤ 900px. The left one lists the user's servers in the supplied BranchedMenu. The
  * (app) layout renders it once, so it lives across page changes (#168). A server's page makes that
- * server the tab's Current Guild (#186), whose name the top bar shows on every page.
+ * server the tab's Current Guild (#186), whose name the top bar shows on every page. Its song and
+ * Queue (#187) are here too, outside the part a page change replaces.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useSession();
@@ -106,6 +109,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [member, guildId]);
   // On a page of a server that is not theirs, the Current Guild's name would be the wrong one.
   const guild = current.status === "ready" && (member || !guildId) ? current.guild : null;
+  // What the playing bar and the Queue are of: the server whose page this is, else the current one.
+  const room = guildId || (current.status === "ready" ? (current.guild?.id ?? "") : "");
+  const songPage = guildId !== "" && pathname === `/guilds/${guildId}`;
   const change = (id: string) => {
     setCurrentGuild(id);
     // A server's own page has to follow; every other page stays where it is.
@@ -136,7 +142,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             {children}
           </div>
         </main>
+        {/* Its place is kept while the current server is not known yet, so the page does not jump. */}
+        {userId && (room || current.status === "loading") ? (
+          <QueueColumn
+            guildId={room}
+            userId={userId}
+            page={songPage ? "song" : pathname === "/search" ? "search" : "other"}
+          />
+        ) : null}
       </div>
+      {userId && room ? <Room key={room} guildId={room} userId={userId} songPage={songPage} /> : null}
       {session.status === "signed-in" ? <BottomNav /> : null}
     </div>
   );

@@ -9,17 +9,15 @@ import { GuildAvatar } from "@/components/guild-avatar";
 import { LikeButton, libraryTrack } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
 import { MoodAurora } from "@/components/mood-aurora";
-import { QueuePanel } from "@/components/queue-panel";
-import { Skeleton, SkeletonRows } from "@/components/skeleton";
+import { Skeleton } from "@/components/skeleton";
 import { explain, sendCommand } from "@/lib/control";
 import { moodFromArtwork, moodFromText } from "@/lib/mood";
-import { useTrackNotifications } from "@/lib/notifications";
+import { useNotifyChoice } from "@/lib/notifications";
 import { useGuildSettings } from "@/lib/settings";
 import { type Permission, usePlayer, type VoiceStatus } from "@/lib/use-player";
 import { useVoiceSheetOpen } from "@/lib/voice";
 import styles from "./now-playing.module.css";
 import { Progress } from "./progress";
-import { SidePanel } from "./side-panel";
 
 // The supplied BellToggle (DESIGN.md): "Notify me" for now-playing notifications, per Guild.
 const BellToggle = dynamic(() => import("@/components/vendor/bell-toggle/BellToggle"), { ssr: false });
@@ -97,7 +95,7 @@ function Stage({
   voice: VoiceStatus;
   outfit?: AvatarOutfit;
 }) {
-  const notify = useTrackNotifications(guildId, state.current);
+  const notify = useNotifyChoice(guildId);
   const [seekError, setSeekError] = useState<string | null>(null);
   /** A refused seek says why; the bar itself never moved, since it follows the server's state. */
   const seek = async (positionMs: number) => {
@@ -190,10 +188,7 @@ function Stage({
   );
 }
 
-/**
- * The guild page while its Player loads (#172): the real page grid, a stage and a side column, so
- * nothing moves when the content lands.
- */
+/** The song page while its Player loads (#172): the real stage's place, so nothing moves when it lands. */
 function PlayerSkeleton() {
   return (
     <div
@@ -209,15 +204,11 @@ function PlayerSkeleton() {
       <div className={`${styles.stage} ${styles.loading}`} data-testid="skeleton-stage">
         <Skeleton className={styles.stageFill} />
       </div>
-      <div className={styles.sideSkeleton} data-testid="skeleton-side">
-        <Skeleton className={styles.tabsSkeleton} />
-        <SkeletonRows rows={3} />
-      </div>
     </div>
   );
 }
 
-/** Now Playing for one Guild: the stage with controls (#100, #101) and the queue (#102). */
+/** Now Playing for one Guild: the stage with controls (#100, #101). Its Queue is in the app shell (#187). */
 export function NowPlaying({ guildId, userId }: { guildId: string; userId: string }) {
   const view = usePlayer(guildId, userId);
   const [settings] = useGuildSettings(guildId);
@@ -258,18 +249,6 @@ export function NowPlaying({ guildId, userId }: { guildId: string; userId: strin
             lastSeekAt: null,
             voiceChannelId: null,
           }
-        }
-      />
-      <SidePanel
-        guildId={guildId}
-        queue={
-          <QueuePanel
-            guildId={guildId}
-            queue={state?.queue ?? []}
-            revision={state?.revision ?? 0}
-            permission={view.permission}
-            jumping={view.jumping}
-          />
         }
       />
     </div>

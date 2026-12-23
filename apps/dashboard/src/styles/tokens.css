@@ -33,9 +33,13 @@
   --gutter: clamp(16px, 3vw, 32px);
   --nav-h: 60px;
   --side-w: 240px;
+  --queue-w: clamp(320px, 28vw, 380px);
   --max: 1320px;
-  /* What is docked to the bottom edge: nothing on a wide screen, the bottom menu on a phone (#185). */
-  --dock-h: 0px;
+  /* What is docked to the bottom edge: the bottom menu on a phone (#185), and the playing bar above
+     it while there is one (#187). Whatever must clear them uses --dock-h. */
+  --menu-h: 0px;
+  --bar-h: 88px;
+  --dock-h: var(--menu-h);
 
   --shadow-menu: 0 18px 40px -16px rgb(0 0 0 / 0.3);
   --shadow-window: 0 50px 90px -50px rgb(0 0 0 / 0.45);
@@ -48,8 +52,13 @@
 
 @media (max-width: 900px) {
   :root {
-    --dock-h: calc(56px + env(safe-area-inset-bottom));
+    --menu-h: calc(56px + env(safe-area-inset-bottom));
+    --bar-h: 64px;
   }
+}
+
+:root:has([data-playing-bar]) {
+  --dock-h: calc(var(--menu-h) + var(--bar-h));
 }
 
 @media (prefers-color-scheme: dark) {

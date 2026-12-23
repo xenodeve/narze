@@ -1,0 +1,37 @@
+/* The Queue column of a wide screen (#187): in view beside the page, scrolling on its own. */
+.column {
+  position: sticky;
+  top: var(--nav-h);
+  align-self: start;
+  height: calc(100dvh - var(--nav-h) - var(--dock-h));
+  min-width: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 20px var(--gutter) 20px 16px;
+  border-left: 1px solid var(--line);
+}
+
+.skeleton {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.tabs {
+  width: 128px;
+  height: 32px;
+  margin-bottom: 16px;
+  border-radius: var(--r-pill);
+}
+
+/* On a phone it follows the song page, in the page's own scroll. */
+@media (max-width: 900px) {
+  .column {
+    --gap: clamp(24px, 4vw, 48px);
+    position: static;
+    height: auto;
+    overflow: visible;
+    padding: var(--gap) var(--gutter) calc(var(--gap) + var(--dock-h));
+    border-left: 0;
+  }
+}

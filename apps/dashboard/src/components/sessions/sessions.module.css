@@ -188,7 +188,8 @@
   }
 }
 
-@media (max-width: 520px) {
+/* Beside the Queue (#187) a page is as narrow as on a phone, up to about 1120px. */
+@media (max-width: 520px), (min-width: 901px) and (max-width: 1120px) {
   .rowLink {
     grid-template-columns: auto minmax(0, 1fr);
   }

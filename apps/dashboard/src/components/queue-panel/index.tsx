@@ -239,6 +239,7 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
                     <span className={styles.text}>
                       <span className={styles.trackTitle}>{track.title}</span>
                       <span className={styles.trackAuthor}>
+                        <span className={`num ${styles.inlineTime}`}>{formatTime(track.durationMs)} · </span>
                         {track.author} · ขอโดย {track.requester.name}
                       </span>
                     </span>

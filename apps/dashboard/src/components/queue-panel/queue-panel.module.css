@@ -1,4 +1,6 @@
 .panel {
+  /* Its own width decides what a row has room for: beside a page it is narrow on a wide screen. */
+  container-type: inline-size;
   display: grid;
   /* An implicit column takes the rows' min width and overflows the side column (#114). */
   grid-template-columns: minmax(0, 1fr);
@@ -261,8 +263,16 @@
   }
 }
 
-/* Narrow screens: the title gets the room; position numbers and durations step aside. */
-@media (max-width: 520px) {
+.inlineTime {
+  display: none;
+}
+
+/* Narrow: the title gets the room. Position numbers step aside and the duration joins the artist. */
+@container (max-width: 420px) {
+  .inlineTime {
+    display: inline;
+  }
+
   .row {
     grid-template-columns: auto 40px minmax(0, 1fr) auto auto;
     gap: 8px;

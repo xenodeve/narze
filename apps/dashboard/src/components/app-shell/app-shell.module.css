@@ -42,6 +42,10 @@
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
+.body:has(> [data-queue-column]) {
+  grid-template-columns: var(--side-w) minmax(0, 1fr) var(--queue-w);
+}
+
 .body[data-sidebar="none"] {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -68,18 +72,32 @@
   font-size: 0.9375rem;
 }
 
-/* The content always sits in the last column, whether or not the sidebar has rendered yet. */
+/* The content always sits after the menu's column, whether or not the menu has rendered yet. */
 .content {
-  grid-column: -2 / -1;
+  grid-column: 2;
   min-width: 0;
   padding: clamp(24px, 4vw, 48px) var(--gutter);
-  /* The bottom menu never covers the end of a page. */
+  /* The bottom menu and the playing bar never cover the end of a page. */
   padding-bottom: calc(clamp(24px, 4vw, 48px) + var(--dock-h));
 }
 
+.body[data-sidebar="none"] .content {
+  grid-column: 1;
+}
+
 @media (max-width: 900px) {
-  .body {
+  .body,
+  .body:has(> [data-queue-column]) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content {
+    grid-column: 1;
+  }
+
+  /* The Queue comes after the song here, and ends the page instead. */
+  .body:has(> [data-queue-column]) .content {
+    padding-bottom: 0;
   }
 }
 

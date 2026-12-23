@@ -20,7 +20,15 @@ export function formatTime(ms: number): string {
  * Read-only progress (spec #103), drawn per animation frame without React re-renders: the bar's
  * width and the elapsed label are written straight to the DOM from `progressAt`.
  */
-export function Progress({ state, onSeek }: { state: PlayerState; onSeek?: (positionMs: number) => void }) {
+export function Progress({
+  state,
+  onSeek,
+  className = "",
+}: {
+  state: PlayerState;
+  onSeek?: (positionMs: number) => void;
+  className?: string;
+}) {
   /** Ends a drag wherever the pointer is released, even outside the bar (or the window). */
   const release = (value: number) => {
     if (dragging.current === null) return;
@@ -66,7 +74,7 @@ export function Progress({ state, onSeek }: { state: PlayerState; onSeek?: (posi
 
   const seekable = Boolean(onSeek) && duration > 0;
   return (
-    <div className={styles.progress}>
+    <div className={`${styles.progress} ${className}`}>
       <div
         ref={bar}
         className={styles.track}

@@ -1,15 +1,8 @@
-/* Guild player page (DESIGN.md §5): stage 7fr, side column 5fr. */
+/* Guild player page (DESIGN.md §4): the stage; the Queue beside it belongs to the app shell. */
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(24px, 4vw, 48px);
-}
-
-@media (max-width: 900px) {
-  .page {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .stage {
@@ -274,24 +267,9 @@
 }
 
 .settingsLink {
-  grid-column: 1 / -1;
   justify-self: end;
   color: var(--ink-2);
   font-size: 0.8125rem;
-}
-
-/* The side column while the Player loads (#172): the tabs and a few queue rows. */
-.sideSkeleton {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-}
-
-.tabsSkeleton {
-  width: 128px;
-  height: 32px;
-  margin-bottom: 16px;
-  border-radius: var(--r-pill);
 }
 
 /*
