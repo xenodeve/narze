@@ -64,7 +64,7 @@ test("home is not in the page a visitor first receives, so it never flashes befo
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "NARZE · V7" })).toBeVisible();
+  await expect(page.getByRole("main")).toBeAttached();
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
   await context.close();
 });
@@ -297,7 +297,7 @@ test("signing in from a server's link stays on that server (#192)", async ({ pag
   await page.goto(`/guilds/${G}`);
   await signInButton(page).click();
   await expect(page.getByTestId("account-name")).toHaveText("May");
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(page).toHaveURL(`/guilds/${G}`);
 });
 

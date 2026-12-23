@@ -52,8 +52,8 @@ test("Discord sign-in in a popup lists only Mutual Guilds, updates live, and Sig
   const rows = page.getByTestId("guild-row");
   await expect(rows).toHaveCount(2);
   await expect(page.getByText("Bot-free zone")).toHaveCount(0);
-  const owned = page.locator(`[data-guild-id="${G_OWNED}"]`);
-  const member = page.locator(`[data-guild-id="${G_MEMBER}"]`);
+  const owned = page.getByRole("main").locator(`[data-guild-id="${G_OWNED}"]`);
+  const member = page.getByRole("main").locator(`[data-guild-id="${G_MEMBER}"]`);
   await expect(owned.getByTestId("guild-badge")).toContainText("OWNER");
   await expect(member.getByTestId("guild-player")).toHaveText("ว่าง");
 
@@ -79,8 +79,7 @@ test("Discord sign-in in a popup lists only Mutual Guilds, updates live, and Sig
   await signOut(page);
   await expect(signInButton(page)).toBeVisible();
   // Home, where the rows were.
-  await page.getByRole("link", { name: "NARZE · V7" }).click();
-  await expect(page).toHaveURL("/");
+  await page.goto("/");
   await expect(signInButton(page)).toBeVisible();
   await expect(rows).toHaveCount(0);
   expect(

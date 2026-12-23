@@ -42,7 +42,7 @@ test("Search shows the chart until something is typed; a song plays; a chart tha
   page.on("request", (r) => r.url().includes("/api/charts/th") && thai.push(r.url()));
   await page.goto("/search");
   const chart = page.getByRole("region", { name: "ชาร์ตเพลง" });
-  await expect(chart.getByTestId("chart-entry")).toHaveText([/1.*Lemon.*Kenshi Yonezu/, /2.*Idol.*YOASOBI/]);
+  await expect(chart.getByTestId("chart-entry")).toHaveText([/Lemon.*1.*Kenshi Yonezu/, /Idol.*2.*YOASOBI/]);
   // Typing puts the results in its place; clearing brings it back as it was, without asking again.
   const box = page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
   await box.fill("lemon");
@@ -51,7 +51,7 @@ test("Search shows the chart until something is typed; a song plays; a chart tha
   await expect(chart.getByTestId("chart-entry")).toHaveCount(2);
   expect(thai).toHaveLength(1);
 
-  await chart.getByRole("button", { name: "เล่น Lemon จากชาร์ต" }).click();
+  await chart.getByRole("button", { name: "เพิ่ม Lemon ต่อคิว" }).click();
   await page
     .getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })
     .getByRole("button", { name: /Chart Club/ })
@@ -105,7 +105,7 @@ test("when the source is down, the last chart shows with its date (#109, AC3)", 
   await page.goto("/search");
   const chart = page.getByRole("region", { name: "ชาร์ตเพลง" });
   await chart.getByRole("tab", { name: "สหรัฐฯ" }).click();
-  await expect(chart.getByTestId("chart-entry")).toHaveText([/1.*Old Song.*Someone/]);
+  await expect(chart.getByTestId("chart-entry")).toHaveText([/Old Song.*1.*Someone/]);
   const day = new Date(old).toLocaleDateString("th-TH", { day: "numeric", month: "short" });
   await expect(chart.getByText(`แหล่งข้อมูลไม่ตอบ แสดงชุดเมื่อ ${day}`, { exact: false })).toBeVisible();
   await redis.del(RedisKeys.chart("us"));

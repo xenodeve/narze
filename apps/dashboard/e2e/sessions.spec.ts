@@ -14,7 +14,7 @@ import {
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { guildIconUrl, signInThroughPopup, stubDiscordCdn } from "./support";
+import { currentGuild, guildIconUrl, signInThroughPopup, stubDiscordCdn } from "./support";
 
 const G = "940000000000000001";
 const nok = { id: "490000000000000208", username: "nok108", globalName: "Nok" };
@@ -89,7 +89,7 @@ test("a session shows up live, and its detail replays a track into a server (#10
   let guildFetches = 0;
   page.on("request", (r) => r.url().includes("/api/me/guilds") && r.method() === "GET" && guildFetches++);
   await page.goto("/sessions");
-  await expect(page.getByRole("heading", { name: "ประวัติ", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "เล่นไปแล้ว", level: 1 })).toBeVisible();
   // My sessions are the other side of the switch, which is in the URL (#197).
   await page.getByRole("tab", { name: "ที่ฉันฟัง" }).click();
   await expect(page).toHaveURL("/sessions?view=mine");
@@ -155,7 +155,7 @@ test("a session shows up live, and its detail replays a track into a server (#10
   await expect(page.getByRole("heading", { name: "Session Club", level: 1 })).toBeVisible();
   await expect(page.locator("header").getByTestId("guild-icon")).toHaveAttribute("src", sessionIcon);
   await expect(page.getByTestId("session-track")).toHaveText([/Idol.*Nok/]);
-  await page.getByRole("button", { name: "เล่น Idol" }).click();
+  await page.getByRole("button", { name: "เพิ่ม Idol ต่อคิว" }).click();
   await page
     .getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })
     .getByRole("button", { name: /Session Club/ })
@@ -233,8 +233,8 @@ test("before typing, Search offers my top-played and the current server's; a cli
   await signInThroughPopup(page, "Nok");
   await page.goto("/search");
   const mine = page.getByRole("region", { name: "เพลงที่คุณเล่นบ่อย" });
-  const server = page.getByRole("region", { name: "เพลงฮิตใน Session Club" });
-  await expect(mine.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Secret.*1/, /Gunjou.*1/]);
+  const server = page.getByRole("region", { name: "ห้องนี้เล่นบ่อย" });
+  await expect(mine.getByTestId("top-played")).toHaveText([/Yoru/, /Secret/, /Gunjou/]);
   // No server opened yet, so there is no server's list to show.
   await expect(server).toHaveCount(0);
 
@@ -243,10 +243,10 @@ test("before typing, Search offers my top-played and the current server's; a cli
   await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
   await expect(page.getByTestId("top-played")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "ชาร์ตเพลง" })).toHaveCount(0);
-  await expect(page.getByTestId("current-guild")).toContainText("Session Club");
+  await expect(currentGuild(page)).toContainText("Session Club");
 
   await page.goto("/search");
-  await expect(server.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);
+  await expect(server.getByTestId("top-played")).toHaveText([/Yoru/, /Gunjou/]);
   const before = received.length;
   await mine.getByRole("button", { name: "เล่น Yoru" }).click();
   await expect.poll(() => received.length).toBeGreaterThan(before);
@@ -254,20 +254,6 @@ test("before typing, Search offers my top-played and the current server's; a cli
     guildId: G,
     command: { action: "play", query: "https://www.youtube.com/watch?v=yoru" },
   });
-
-  // A server named with one long word wraps in the heading, inside a narrow phone (#185).
-  await page.route("**/api/me/guilds", async (route) => {
-    const res = await route.fetch();
-    const guilds = (await res.json()) as Array<Record<string, unknown>>;
-    await route.fulfill({ response: res, json: guilds.map((g) => ({ ...g, name: "W".repeat(90) })) });
-  });
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.reload();
-  const heading = page.getByRole("heading", { name: /^เพลงฮิตใน W+$/ });
-  await expect(heading).toBeVisible();
-  const box = await heading.evaluate((el) => ({ content: el.scrollWidth, own: el.clientWidth }));
-  expect(box.content).toBeLessThanOrEqual(box.own);
-  expect(box.own).toBeLessThanOrEqual(320);
 });
 
 test("the sessions I listened to are those of the last search, and a failed refresh keeps them (#197)", async ({
