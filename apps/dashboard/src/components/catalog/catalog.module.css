@@ -175,25 +175,6 @@
 }
 
 /* Primary buttons are ink-filled, not blue (DESIGN.md §2 rule 2; white on the dark accent is 2.6:1). */
-.primary {
-  justify-self: start;
-  height: 44px;
-  padding: 0 18px;
-  border: 1px solid var(--ink);
-  border-radius: var(--r-pill);
-  background: var(--ink);
-  color: var(--bg);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    transform var(--t1) var(--ease),
-    opacity var(--t1) var(--ease);
-}
-
-.primary:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
 .heading {
   margin: 8px 0 8px;
   color: var(--ink-2);

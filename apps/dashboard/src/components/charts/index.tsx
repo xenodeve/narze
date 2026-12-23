@@ -1,21 +1,16 @@
 "use client";
 
-import { CHART_SHOWN, type Chart, type ChartEntry, type ChartRegion, ChartSchema } from "@narze/shared";
+import { CHART_SHOWN, type Chart, type ChartEntry, type ChartRegion } from "@narze/shared";
 import { useEffect, useId, useState } from "react";
 import { Cover } from "@/components/cover";
 import { Tabs } from "@/components/tabs";
-import { answer, apiGet, parsed } from "@/lib/api";
+import { getChart, queryOf } from "@/lib/charts";
 import styles from "./charts.module.css";
 
 const REGIONS: Array<{ value: ChartRegion; label: string }> = [
   { value: "th", label: "ไทย" },
   { value: "us", label: "สหรัฐฯ" },
 ];
-
-/** The chart, or "unavailable" when the Backend has none to give (ADR-0010: never made up). */
-async function getChart(region: ChartRegion): Promise<Chart | "unavailable"> {
-  return (await parsed<Chart>(await answer(apiGet(`/api/charts/${region}`)), ChartSchema)) ?? "unavailable";
-}
 
 const updatedOn = (ms: number) => new Date(ms).toLocaleDateString("th-TH", { day: "numeric", month: "short" });
 
@@ -41,9 +36,6 @@ function Movement({ entry }: { entry: ChartEntry }) {
     </span>
   );
 }
-
-/** The exact Spotify track when we know it; otherwise the words, like a typed play. */
-const queryOf = (entry: ChartEntry) => entry.spotifyUrl ?? `${entry.title} ${entry.artist}`;
 
 /** Spec #53, #72, #117: the chart on Search before anything is typed (#185); a song is a click away from playing. */
 export function ChartPanel({ onPlay }: { onPlay: (target: { title: string; query: string }) => void }) {
