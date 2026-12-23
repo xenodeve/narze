@@ -93,7 +93,7 @@ Glossary for the whole repo (single-context). When a term appears in **bold**, u
 
 **Voice Command** — a spoken instruction captured in the **Dashboard** (Web Speech API, `th-TH`/`en-US`) and mapped to the same player actions as buttons. Not a Discord voice feature.
 
-**Mood** — colour sampled from the picture the current track shows (its artwork, or its stand-in); drives the glow behind the song and the Bot Avatar tint only.
+**Mood** — colour sampled from the picture the current track shows (its artwork, or its stand-in); drives the glow behind the song and the wash of the voice sheet only.
 
 ## Relationships
 
@@ -199,7 +199,7 @@ Dashboard ──REST/Socket.io──▶ Backend ──Redis pub/sub──▶ Bot
 
 **Voice Command** — คำสั่งพูดที่ **Dashboard** รับมา (Web Speech API, `th-TH`/`en-US`) แล้ว map ไปเป็นคำสั่ง player ชุดเดียวกับปุ่ม ไม่ใช่ฟีเจอร์เสียงของ Discord
 
-**Mood** — สีที่ดูดมาจากภาพที่เพลงปัจจุบันแสดง (ปกจริง หรือภาพแทน) ใช้กับแสงหลังเพลงและสีของ Bot Avatar เท่านั้น
+**Mood** — สีที่ดูดมาจากภาพที่เพลงปัจจุบันแสดง (ปกจริง หรือภาพแทน) ใช้กับแสงหลังเพลงและพื้นสีจางในแผ่นสั่งด้วยเสียงเท่านั้น
 
 ## ความสัมพันธ์
 
