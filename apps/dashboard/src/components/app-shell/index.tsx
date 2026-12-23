@@ -14,6 +14,7 @@ import { useSession } from "@/lib/session";
 import { useSongLayout } from "@/lib/song-layout";
 import { useGuilds } from "@/lib/use-guilds";
 import { useWide } from "@/lib/use-wide";
+import { useVoiceSheetOpen } from "@/lib/voice";
 import styles from "./app-shell.module.css";
 import { GuildSwitch } from "./guild-switch";
 import { Landing } from "./landing";
@@ -129,8 +130,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const layout = useSongLayout();
   const wide = useWide();
   const ownLayout = wide && (pathname === "/rooms" || (songPage && layout !== "sheet"));
-  // Voice Commands go with the song: on its page, and in the player wherever that is open.
-  const speakTo = guildId || (covered ? room : "");
+  // Voice Commands go with the song: on its page, and in the player wherever that is open. One that is being
+  // said, or whose answer is being read, outlives the song.
+  const voiceOpen = useVoiceSheetOpen();
+  const speakTo = guildId || (covered || voiceOpen ? room : "");
   const change = (id: string) => {
     setCurrentGuild(id);
     // A server's own page has to follow; every other page stays where it is.

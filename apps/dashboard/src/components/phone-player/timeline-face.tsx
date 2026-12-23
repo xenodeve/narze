@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { GuildSong, PlayerAction, Track } from "@narze/shared";
 import { startTimes } from "@narze/shared/progress";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { LoopButton, PauseButton, RestartButton, SkipButton, Volume } from "@/components/controls/parts";
+import { LockReason, LoopButton, PauseButton, RestartButton, SkipButton, Volume } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
 import { thaiTime } from "@/lib/format";
 import { guildSongs } from "@/lib/history";
@@ -15,7 +15,6 @@ import { usePlayback } from "@/lib/use-playback";
 import { FaceHead, Song } from "./face-parts";
 import type { FaceProps } from "./faces";
 import shared from "./phone-player.module.css";
-import { Reason } from "./reason";
 import styles from "./timeline-face.module.css";
 
 const LINE_END = {
@@ -23,6 +22,9 @@ const LINE_END = {
   track: "วนเพลงนี้อยู่ คิวยังไม่ขยับ",
   queue: "จบแล้ววนใหม่ทั้งคิว",
 } as const;
+
+/** An answered move whose Queue never arrives (lost event) no longer holds back the next one. */
+const MOVE_TIMEOUT_MS = 5_000;
 
 /** The songs this server played before this one, oldest first; none when they cannot be read. */
 function usePast(guildId: string, track: Track): GuildSong[] {
@@ -47,6 +49,26 @@ export default function TimelineFace({ guildId, player, state, track, before, af
   const { canControl } = permission;
   const { paused, message, run, togglePause } = usePlayback(guildId, state);
   const past = usePast(guildId, track);
+
+  /**
+   * The last move, until it is answered and the Queue it makes is here. A press before that would name the
+   * place the song has just left, which the Bot refuses as if someone else had changed the Queue.
+   */
+  const moving = useRef<{ revision: number; answered: boolean } | null>(null);
+  const moveUp = async (from: number, uri: string) => {
+    const last = moving.current;
+    if (last && !(last.answered && state.revision !== last.revision)) return;
+    const move = { revision: state.revision, answered: false };
+    moving.current = move;
+    const ack = await run({ action: "move", from, to: from - 1, uri });
+    move.answered = true;
+    const free = () => {
+      if (moving.current === move) moving.current = null;
+    };
+    if (ack.ok) setTimeout(free, MOVE_TIMEOUT_MS);
+    else free();
+  };
+
   const times = startTimes(state);
   const keys = keysOf(state.queue);
   const box = useRef<HTMLDivElement>(null);
@@ -106,6 +128,7 @@ export default function TimelineFace({ guildId, player, state, track, before, af
               index={i}
               time={paused ? "พักอยู่" : timeOf(times[i])}
               run={canControl ? run : undefined}
+              onUp={() => void moveUp(i, song.uri)}
             />
           ))}
           <li className={`${styles.row} ${styles.end}`}>
@@ -143,7 +166,7 @@ export default function TimelineFace({ guildId, player, state, track, before, af
             </button>
           </>
         ) : (
-          <Reason permission={permission} testId="control-reason" />
+          <LockReason className={shared.reason} permission={permission} testId="control-reason" />
         )}
       </div>
     </div>
@@ -166,12 +189,14 @@ function Upcoming({
   index,
   time,
   run,
+  onUp,
 }: {
   song: Track;
   index: number;
   time: string;
   /** Without Control Permission there is nothing to press. */
   run?: (command: PlayerAction) => unknown;
+  onUp: () => void;
 }) {
   const row = useRef<HTMLLIElement>(null);
   // Removed, or its turn came: the same button of the row that takes its place gets the focus.
@@ -199,7 +224,7 @@ function Upcoming({
             data-act="up"
             aria-disabled={index === 0 || undefined}
             onClick={() => {
-              if (index > 0) run({ action: "move", from: index, to: index - 1, uri: song.uri });
+              if (index > 0) onUp();
             }}
             aria-label={`เลื่อน ${song.title} ขึ้น`}
             title="เลื่อนขึ้น"

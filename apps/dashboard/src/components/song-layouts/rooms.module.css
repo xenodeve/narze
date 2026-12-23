@@ -155,7 +155,6 @@
 
 .track,
 .meta,
-.lock,
 .message {
   margin: 0;
 }
@@ -166,7 +165,6 @@
 }
 
 .meta,
-.lock,
 .message {
   font-size: 0.75rem;
   line-height: 1.5;
@@ -174,18 +172,6 @@
 
 .meta {
   color: var(--ink-2);
-}
-
-.lock {
-  display: flex;
-  align-items: start;
-  gap: 6px;
-  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
-}
-
-.lock svg {
-  flex: none;
-  margin-top: 2px;
 }
 
 .message {

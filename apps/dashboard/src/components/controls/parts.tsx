@@ -4,8 +4,9 @@ import { RefreshIcon, RepeatIcon, RepeatOne01Icon, ShuffleIcon } from "@hugeicon
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerAction, PlayerState } from "@narze/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { ControlAck } from "@/lib/control";
+import { type ControlAck, REASON_TH } from "@/lib/control";
 import { axisOf } from "@/lib/swipe";
+import type { Permission } from "@/lib/use-player";
 import styles from "./controls.module.css";
 
 /** v5 sent volume after the slider rested this long (spec, dashboard volume). */
@@ -127,18 +128,31 @@ export function LoopButton({ state, run, disabled, className }: QueueButtonProps
   );
 }
 
-/** Beside the reason a user cannot control playback (v5's cue). */
-export function LockIcon() {
+/** Why this user cannot control playback, beside a lock (v5's cue). `small` is for under a song's title. */
+export function LockReason({
+  permission,
+  small,
+  className,
+  testId,
+}: {
+  permission: Permission;
+  small?: boolean;
+  className?: string;
+  testId?: string;
+}) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-      <path
-        d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v6.5h-9z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <p role="status" className={join(styles.lock, className)} data-small={small || undefined} data-testid={testId}>
+      <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" className={styles.lockIcon}>
+        <path
+          d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v6.5h-9z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span>{REASON_TH[permission.reason] ?? permission.reason}</span>
+    </p>
   );
 }
 

@@ -19,6 +19,8 @@ const url = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
 const redis = new Redis(url);
 const bot = new Redis(url);
 const received: PlayerCommand[] = [];
+/** The Bot answers every command with a refusal. */
+let refusing = false;
 /** New per run: the Backend drops an older revision of an epoch it has seen. */
 const EPOCH = `phone-e2e-${Date.now()}`;
 let revision = 3000;
@@ -79,7 +81,10 @@ test.beforeAll(async () => {
     // bot:commands is shared by every spec's pages: count only this spec's server.
     if (command.guildId !== GUILD) return;
     received.push(command);
-    void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ok: true }));
+    void redis.publish(
+      Channels.botCommandResults,
+      JSON.stringify({ id: command.id, ...(refusing ? { ok: false, error: "failed" } : { ok: true }) }),
+    );
   });
 });
 
@@ -92,6 +97,7 @@ test.afterAll(async () => {
 
 test.beforeEach(async ({ page }) => {
   received.length = 0;
+  refusing = false;
   await publish("Lemon");
   await page.setViewportSize({ width: 390, height: 844 });
   await setFakeDiscordUser(pim, [{ id: GUILD, name: "Pocket Room", icon: null, owner: true }]);
@@ -501,6 +507,39 @@ test("the bell and Voice Command work in it, also over another page (#188)", asy
   await expect(bell).toHaveAttribute("aria-pressed", "true");
 });
 
+test("a browser that refuses to show a notification keeps the page, and its bell is turned off (#187)", async ({
+  page,
+}) => {
+  // As phone browsers do: allowed, and still not a constructor.
+  await page.addInitScript(() => {
+    const granted = { permission: "granted", requestPermission: async () => "granted" };
+    (window as unknown as { Notification: unknown }).Notification = Object.assign(() => {}, granted);
+  });
+  await page.reload();
+  const bell = page.getByRole("button", { name: "แจ้งเตือนฉัน" });
+  await bell.click();
+  await expect(bell).toHaveAttribute("aria-pressed", "true");
+  await publish("Gurenge");
+  await expect(page.getByTestId("now-title")).toHaveText("Gurenge");
+  await expect(bell).toBeDisabled();
+  await expect(bell).toHaveAttribute("aria-pressed", "false");
+  // It does not promise it again after a reload.
+  await page.reload();
+  await expect(bell).toBeDisabled();
+  await expect(bell).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the Aurora rests while the Queue covers it (#189)", async ({ page }) => {
+  await publish("Lemon", ["Idol"], { paused: false });
+  const aurora = player(page).locator("[data-fx]");
+  await expect(aurora).toHaveAttribute("data-paused", "false");
+  await pullUp(page).click();
+  await expectQueue(page, true);
+  await expect(aurora).toHaveAttribute("data-paused", "true");
+  await pushDown(page).click();
+  await expect(aurora).toHaveAttribute("data-paused", "false");
+});
+
 test("with reduced motion it changes state without sliding (#188)", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await onSearch(page);
@@ -539,6 +578,96 @@ test("the player leaves with the song, and the next one does not open it by itse
   await publish(null);
   await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
   await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
+});
+
+test("a player left open under another page does not open by itself after the song ended (#188)", async ({ page }) => {
+  await onSearch(page);
+  await unfold(page).click();
+  await expectOpen(page);
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: /^ตั้งค่าและบัญชี/ })
+    .click();
+  await expect(page).toHaveURL("/settings");
+  await publish(null);
+  await expect(bar(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL("/search");
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL("/search");
+  await publish("Gurenge");
+  await expect(bar(page)).toContainText("Gurenge");
+  await page.waitForTimeout(500);
+  await expectFolded(page);
+});
+
+test("adding a song outlives the last one; folding the player still closes it (#189)", async ({ page }) => {
+  await publish("Lemon", []);
+  await onSearch(page);
+  await unfold(page).click();
+  await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
+  const field = add.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
+  await field.fill("lemon");
+  await publish(null);
+  await expect(player(page)).toHaveCount(0);
+  await expect(field).toHaveValue("lemon");
+  // The song that was picked in it starts: it stays for the next one.
+  await publish("Gurenge", []);
+  await expect(bar(page)).toContainText("Gurenge");
+  await page.waitForTimeout(500);
+  await expect(field).toHaveValue("lemon");
+  await add.getByRole("button", { name: "ปิด" }).click();
+  await expect(add).toHaveCount(0);
+  // The button that opened it is gone: focus goes to the bar that is there now.
+  await expect(unfold(page)).toBeFocused();
+
+  await unfold(page).click();
+  await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  await expect(add).toBeVisible();
+  await page.goBack();
+  await expect(add).toHaveCount(0);
+  await expectFolded(page);
+  await expect(unfold(page)).toBeFocused();
+});
+
+test("a Voice Command begun in the player is heard and answered after the song ended (#188)", async ({ page }) => {
+  await page.addInitScript(() => {
+    class SlowRecognition {
+      timer: ReturnType<typeof setTimeout> | undefined;
+      onresult: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        this.timer = setTimeout(() => {
+          const result = Object.assign([{ transcript: "ข้าม" }], { isFinal: true });
+          this.onresult?.({ resultIndex: 0, results: [result] });
+          this.onend?.();
+        }, 2500);
+      }
+      stop() {}
+      abort() {
+        clearTimeout(this.timer);
+        this.onend?.();
+      }
+    }
+    Object.assign(window, { SpeechRecognition: SlowRecognition, webkitSpeechRecognition: SlowRecognition });
+  });
+  await page.reload();
+  await expectOpen(page);
+  await onSearch(page);
+  await unfold(page).click();
+  await expectOpen(page);
+  await page.getByRole("button", { name: "สั่งด้วยเสียง" }).click();
+  const sheet = page.getByRole("dialog", { name: "สั่งด้วยเสียง" });
+  await expect(sheet).toBeVisible();
+  await publish(null);
+  await expect(player(page)).toHaveCount(0);
+  await expect(sheet.getByTestId("voice-outcome")).toHaveText("ข้ามเพลงแล้ว");
+  expect(received.map((c) => c.command.action)).toEqual(["skip"]);
+  await sheet.getByRole("button", { name: "ปิด" }).click();
+  await expect(sheet).toHaveCount(0);
+  // Voice Commands go with the song: its button leaves too.
+  await expect(page.getByRole("button", { name: "สั่งด้วยเสียง" })).toHaveCount(0);
 });
 
 /** The modes of #198, by the names the picker gives them; `sheet` is the default. */
@@ -727,6 +856,23 @@ test("the remote's keys are at least 88px, its volume adds up, and the Queue pul
   await expect(player(page)).toHaveAttribute("data-face", "sheet");
 });
 
+for (const mode of ["remote", "split"] as const) {
+  test(`${mode} mode: why a command failed is said once, and leaves again (#198)`, async ({ page }) => {
+    await choose(page, mode);
+    refusing = true;
+    if (mode === "remote") await player(page).getByRole("button", { name: "ข้าม", exact: true }).click();
+    else await player(page).getByTestId("seek").click();
+    const message = player(page).getByTestId("control-message");
+    await expect(message).toHaveText("ทำไม่สำเร็จ ลองอีกครั้ง");
+    await expect(message).toHaveCount(0, { timeout: 8000 });
+    await expect(
+      player(page)
+        .getByText(/Narze Test · ขอโดย Pim/)
+        .first(),
+    ).toBeVisible();
+  });
+}
+
 test("the split screen has the Queue and a search under the controls, and no swipe up (#198)", async ({ page }) => {
   await choose(page, "split");
   await expect(player(page).getByTestId("queue-row")).toHaveCount(2);
@@ -805,6 +951,39 @@ test("the timeline has the songs before, now, and when each song in the Queue st
   await publish("Lemon", ["Yoru"]);
   await expect(next).toHaveCount(1);
   await expect(player(page).getByRole("button", { name: "ลบ Yoru ออกจากคิว" })).toBeFocused();
+});
+
+test("in the timeline a second quick press does not move a song from where it no longer is (#198)", async ({
+  page,
+}) => {
+  await publish("Lemon", ["Idol", "Yoru", "Racing"]);
+  await choose(page, "timeline");
+  const up = player(page).getByRole("button", { name: "เลื่อน Racing ขึ้น" });
+  const moves = () => received.map((c) => c.command);
+  const first = { action: "move", from: 2, to: 1, uri: track("Racing").uri };
+  await up.click();
+  await up.click();
+  await expect.poll(moves).toEqual([first]);
+  // Answered, but the Queue it makes is not here yet.
+  await page.waitForTimeout(500);
+  await up.click();
+  await page.waitForTimeout(500);
+  expect(moves()).toEqual([first]);
+  await publish("Lemon", ["Idol", "Racing", "Yoru"]);
+  await expect(page.getByTestId("timeline-next").nth(1)).toContainText("Racing");
+  await up.click();
+  const second = { action: "move", from: 1, to: 0, uri: track("Racing").uri };
+  await expect.poll(moves).toEqual([first, second]);
+
+  // Refused: nothing is on its way, so the next press counts.
+  await publish("Lemon", ["Racing", "Idol", "Yoru"]);
+  await expect(page.getByTestId("timeline-next").nth(0)).toContainText("Racing");
+  refusing = true;
+  const other = player(page).getByRole("button", { name: "เลื่อน Yoru ขึ้น" });
+  await other.click();
+  await expect(player(page).getByTestId("control-message")).toBeVisible();
+  await other.click();
+  await expect.poll(() => received.length).toBe(4);
 });
 
 test("a long timeline starts at now, scrolls under its keys, and has a way back (#198)", async ({ page }) => {

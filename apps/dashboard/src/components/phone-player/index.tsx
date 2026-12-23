@@ -56,6 +56,8 @@ interface PhonePlayerProps {
   track: Track;
   songPage: boolean;
   onCover: (covered: boolean) => void;
+  /** Opens or closes AddSheet, which the app shell holds. */
+  setAdding: (adding: boolean) => void;
 }
 
 /**
@@ -66,7 +68,7 @@ interface PhonePlayerProps {
  * song, and pulled up it covers the player. What fills it is the mode chosen in its top row (#198,
  * ./faces); folding, the history, Escape and the swipes are the same in all of them.
  */
-export function PhonePlayer({ guildId, player, state, track, songPage, onCover }: PhonePlayerProps) {
+export function PhonePlayer({ guildId, player, state, track, songPage, onCover, setAdding }: PhonePlayerProps) {
   const { permission } = player;
   const next = state.queue[0];
   const router = useRouter();
@@ -74,15 +76,13 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover }
   const [open, setOpen] = useState(() => songPage || hasPlayerEntry());
   /** The Queue is pulled up over the player. */
   const [up, setUp] = useState(false);
-  const [adding, setAdding] = useState(false);
   const mode = usePhoneMode();
   const Face = faceOf(mode);
   /** These two have the Queue on screen already: no second sheet to pull up. */
   const pulls = mode !== "split" && mode !== "timeline";
   const [picking, setPicking] = useState(false);
-  if (!open && (up || adding || picking)) {
+  if (!open && (up || picking)) {
     setUp(false);
-    setAdding(false);
     setPicking(false);
   }
   /** Which of the two sheets a finger moves now. */
@@ -185,10 +185,11 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover }
   useEffect(() => {
     if (focused.current === open) return;
     focused.current = open;
+    if (!open) setAdding(false);
     if (document.activeElement?.closest("header")) return;
     const target = open ? sheet.current : root.current?.querySelector<HTMLElement>("[data-unfold]");
     target?.focus({ preventScroll: true });
-  }, [open]);
+  }, [open, setAdding]);
 
   // Escape puts the Queue away, then folds the player, once nothing that opened over them is left to close.
   const voiceOpen = useVoiceSheetOpen();
@@ -332,6 +333,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover }
                   player={player}
                   state={state}
                   track={track}
+                  covered={up && dragging !== "queue"}
                   before={
                     <button
                       type="button"
@@ -435,10 +437,28 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover }
           </section>
         ) : null}
       </div>
-      <BottomSheet open={adding} title="เพิ่มเพลง" tall onClose={() => setAdding(false)}>
-        <QuickAdd guildId={guildId} />
-      </BottomSheet>
       <ModePicker open={picking} mode={mode} failed={failed} onPick={(next) => void pick(next)} onClose={closePicker} />
     </>
+  );
+}
+
+/** The search that adds a song, over the player (#189). It outlives the song, so the app shell holds it. */
+export function AddSheet({ guildId, open, onClose }: { guildId: string; open: boolean; onClose: () => void }) {
+  // The button that opened it may be gone, with the song or with the player that folded: focus goes on to what is left.
+  useEffect(
+    () => () => {
+      setTimeout(() => {
+        if (document.activeElement !== document.body) return;
+        const left =
+          document.querySelector<HTMLElement>("[data-unfold]") ?? document.querySelector<HTMLElement>("main");
+        left?.focus({ preventScroll: true });
+      });
+    },
+    [],
+  );
+  return (
+    <BottomSheet open={open} title="เพิ่มเพลง" tall onClose={onClose}>
+      <QuickAdd guildId={guildId} />
+    </BottomSheet>
   );
 }

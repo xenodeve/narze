@@ -234,7 +234,7 @@ test("all rooms: each room is live and its buttons act on its own server only", 
     ]);
 
   // No Control Permission: the reason, and no button that does nothing.
-  await expect(card(page, "Locked Hall").getByTestId("control-reason")).toHaveText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้");
+  await expect(card(page, "Locked Hall").getByRole("status")).toHaveText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้");
   await expect(card(page, "Locked Hall").getByRole("button")).toHaveCount(0);
 
   // A paused room stays in the list, after a reload too.

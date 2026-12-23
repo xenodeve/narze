@@ -3,7 +3,7 @@
 import type { GuildSummary, PlayerState } from "@narze/shared";
 import Link from "next/link";
 import { useId, useRef } from "react";
-import { LockIcon, PauseButton, SkipButton } from "@/components/controls/parts";
+import { LockReason, PauseButton, SkipButton } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
@@ -11,7 +11,6 @@ import { NowPlaying } from "@/components/now-playing";
 import { Progress } from "@/components/now-playing/progress";
 import { SidePanel } from "@/components/now-playing/side-panel";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
-import { REASON_TH } from "@/lib/control";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { retryGuilds, useGuilds } from "@/lib/use-guilds";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
@@ -182,10 +181,7 @@ function RoomSong({ guildId, state, permission }: { guildId: string; state: Play
               )}
             </p>
           ) : (
-            <p className={styles.lock} data-testid="control-reason">
-              <LockIcon />
-              <span>{REASON_TH[permission.reason] ?? permission.reason}</span>
-            </p>
+            <LockReason small permission={permission} testId="control-reason" />
           )}
         </div>
         {permission.canControl ? (

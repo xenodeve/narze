@@ -12,7 +12,7 @@ import {
   RedisKeys,
   type VoiceChannelList,
 } from "@narze/shared";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
@@ -90,8 +90,16 @@ async function voiceUpdate(inVoice: Array<{ id: string; name: string }>): Promis
   await redis.publish(Channels.guildEvents, JSON.stringify(event));
 }
 
+const contexts: BrowserContext[] = [];
+// Each open song page draws its Aurora; left open they slow down the tests after them.
+test.afterEach(async () => {
+  await Promise.all(contexts.splice(0).map((context) => context.close()));
+});
+
 async function pageFor(browser: Browser, user: typeof owner): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
+  const context = await browser.newContext();
+  contexts.push(context);
+  const page = await context.newPage();
   await setFakeDiscordUser(user, [{ id: GUILD, name: "Control Room", icon: null, owner: user === owner }]);
   await signInThroughPopup(page, user.globalName);
   await page.goto(`/guilds/${GUILD}`);
@@ -168,6 +176,32 @@ test("a command the server refuses reverts the optimistic change and says why", 
   await olive.getByTestId("toggle-pause").click();
   await expect(olive.getByTestId("control-message")).toHaveText("ทำไม่สำเร็จ ลองอีกครั้ง");
   await expect(olive.getByRole("button", { name: "พัก", exact: true })).toBeVisible();
+});
+
+test("a refused seek says why in the controls' own place, until the next command or the next song (#188)", async ({
+  browser,
+}) => {
+  await voiceUpdate([]);
+  await botPublishes(state());
+  const olive = await pageFor(browser, owner);
+  const message = olive.getByTestId("control-message");
+  const refuse = async () => {
+    answer = () => ({ ok: false, error: "failed" });
+    await olive.getByTestId("seek").click();
+    await expect(message).toHaveText("ทำไม่สำเร็จ ลองอีกครั้ง");
+    answer = () => ({ ok: true });
+  };
+  await refuse();
+  await olive.getByRole("button", { name: "ข้าม", exact: true }).click();
+  await expect(message).toHaveCount(0);
+  await expect(olive.getByRole("main").getByRole("alert")).toHaveCount(0);
+
+  await refuse();
+  const next = state();
+  if (next.current) next.current = { ...next.current, uri: "https://music.youtube.com/watch?v=idol", title: "Idol" };
+  await botPublishes(next);
+  await expect(olive.getByTestId("now-title")).toHaveText("Idol");
+  await expect(message).toHaveCount(0);
 });
 
 test("with no Player, the owner picks a voice channel and playback starts there", async ({ browser }) => {
