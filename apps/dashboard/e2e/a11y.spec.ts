@@ -382,8 +382,9 @@ test("no route scrolls sideways at 320, 390, 1024 or 1440 px, light or dark (#11
       await page.setViewportSize({ width, height: 900 });
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
-        // The Queue joins a page on a wide screen (#187): measured with it there.
-        if (width > 900 && route !== "/") await expect(page.locator("#queue-title")).toBeVisible();
+        // The Queue joins a page on a wide screen (#187), Settings aside (#207): measured with it there.
+        if (width > 900 && route !== "/" && route !== "/settings")
+          await expect(page.locator("#queue-title")).toBeVisible();
         const over = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
@@ -436,8 +437,8 @@ for (const [name, setup, query] of [
     await signedIn(page);
     await open(page, `/guilds/${G}${query}`, (p) => p.getByTestId("queue-row").first());
     await expect(page.getByTestId("toggle-pause")).toBeVisible();
-    // One field over the Queue draws, and only while it listens (DESIGN.md).
-    await expect(page.locator("canvas")).toHaveCount(0);
+    // The microphone's own small canvas is plain 2D; nothing else draws.
+    await expect(page.locator("canvas:not(.voice-pill__wave)")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

@@ -395,7 +395,8 @@ test("over the Queue, a second press while the first is on its way is not a seco
   const release = hold();
   await play.click();
   await expect(column.getByTestId("song-row")).toContainText("กำลังเพิ่ม");
-  await play.click();
+  // Forced: the button says it is not to be pressed now.
+  await play.click({ force: true });
   await page.waitForTimeout(500);
   expect(received).toHaveLength(1);
   release();
