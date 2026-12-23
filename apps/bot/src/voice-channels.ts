@@ -1,5 +1,11 @@
 import type { Requester, TextChannelList, VoiceChannelList } from "@narze/shared";
-import { ChannelType, type Guild, PermissionFlagsBits, type VoiceBasedChannel } from "discord.js";
+import {
+  ChannelType,
+  type Guild,
+  type GuildBasedChannel,
+  PermissionFlagsBits,
+  type VoiceBasedChannel,
+} from "discord.js";
 
 /** The people (not bots) in a voice channel, as the Dashboard and Listening Sessions show them. */
 export function listenersOf(channel: VoiceBasedChannel): Requester[] {
@@ -8,15 +14,28 @@ export function listenersOf(channel: VoiceBasedChannel): Requester[] {
     .map((m) => ({ id: m.id, name: m.displayName, avatarUrl: m.displayAvatarURL({ size: 64 }) }));
 }
 
+const everyoneSees = (channel: GuildBasedChannel): boolean =>
+  Boolean(channel.permissionsFor(channel.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel));
+
+/**
+ * What a Listening Session records about a track's voice channel (#194). Stricter than the picker
+ * below: a channel hidden from one role or one person is not one every member can see.
+ */
+export function visibleToEveryMember(channel: VoiceBasedChannel): boolean {
+  return (
+    everyoneSees(channel) &&
+    !channel.permissionOverwrites.cache.some((o) => o.deny.has(PermissionFlagsBits.ViewChannel))
+  );
+}
+
 /**
  * The picker's view of one Guild (spec #86): voice channels every member can see, and the people
  * (not bots) in each. Hidden channels are left out, so their members are not shown to the whole
  * server through the Dashboard.
  */
 export function publicVoiceChannels(guild: Guild): VoiceChannelList {
-  const everyone = guild.roles.everyone;
   return guild.channels.cache
-    .filter((c) => c.isVoiceBased() && Boolean(c.permissionsFor(everyone)?.has(PermissionFlagsBits.ViewChannel)))
+    .filter((c) => c.isVoiceBased() && everyoneSees(c))
     .map((c) => ({
       id: c.id,
       name: c.name,
