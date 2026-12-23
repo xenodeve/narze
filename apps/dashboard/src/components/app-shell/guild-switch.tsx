@@ -21,7 +21,6 @@ export function GuildSwitch({ guild, onPick }: { guild: GuildSummary; onPick: (g
       <button
         type="button"
         className={styles.guild}
-        aria-label={`เซิร์ฟเวอร์ ${guild.name} กดเพื่อเปลี่ยน`}
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true);
@@ -29,6 +28,7 @@ export function GuildSwitch({ guild, onPick }: { guild: GuildSummary; onPick: (g
         }}
         data-testid="current-guild"
       >
+        <span className="sr-only">เซิร์ฟเวอร์ </span>
         <GuildIcon
           guildId={guild.id}
           name={guild.name}
@@ -38,6 +38,7 @@ export function GuildSwitch({ guild, onPick }: { guild: GuildSummary; onPick: (g
           monogramTestId="current-guild-monogram"
         />
         <span className={styles.name}>{guild.name}</span>
+        <span className="sr-only"> กดเพื่อเปลี่ยน</span>
         <HugeiconsIcon icon={ArrowDown01Icon} size={16} strokeWidth={1.75} aria-hidden="true" className={styles.more} />
       </button>
       {opened ? (

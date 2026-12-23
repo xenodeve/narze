@@ -8,9 +8,10 @@ export const signInButton = (page: Page) => page.getByRole("main").getByRole("bu
  * whoever the fake Discord was last set to, and waits until the account control shows `name`.
  */
 export async function signInHere(page: Page, name: string): Promise<void> {
-  const popup = page.waitForEvent("popup");
+  // Waited for from the start: on a busy machine it can close before the click returns.
+  const closed = page.waitForEvent("popup").then((popup) => popup.waitForEvent("close"));
   await signInButton(page).click();
-  await (await popup).waitForEvent("close");
+  await closed;
   await expect(page.getByTestId("account-name")).toHaveText(name);
 }
 
@@ -32,6 +33,8 @@ export async function signOut(page: Page): Promise<void> {
     .getByRole("link", { name: /^ตั้งค่าและบัญชี/ })
     .click();
   await page.getByRole("main").getByRole("button", { name: "ออกจากระบบ" }).click();
+  // Done only now: a page opened earlier would still be signed in.
+  await expect(signInButton(page)).toBeVisible();
 }
 
 /** A 1×1 PNG for Discord's CDN, so tests that show guild icons never reach the network. */

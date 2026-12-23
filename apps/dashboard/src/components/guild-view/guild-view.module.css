@@ -9,4 +9,13 @@
   .view {
     margin-block: calc(24px - clamp(24px, 4vw, 48px));
   }
+
+  /* The card takes its height from the song's, so that all the controls stay on the screen (#188). */
+  .view:has(> [role="status"] > *) {
+    --above: 120px;
+  }
+
+  .view > [role="status"] > * {
+    margin-bottom: 16px;
+  }
 }

@@ -7,7 +7,7 @@ import {
   type PlayerState,
   RedisKeys,
 } from "@narze/shared";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
@@ -68,12 +68,20 @@ const FAKE_SPEECH = `
 `;
 const NO_SPEECH = "delete window.SpeechRecognition; delete window.webkitSpeechRecognition;";
 
+const contexts: BrowserContext[] = [];
+
+// Each open song page draws its Aurora; left open they slow down the tests after them.
+test.afterEach(async () => {
+  await Promise.all(contexts.splice(0).map((context) => context.close()));
+});
+
 async function pageFor(
   browser: Browser,
   user: typeof owner,
   script: string,
 ): Promise<{ page: Page; errors: string[] }> {
   const context = await browser.newContext();
+  contexts.push(context);
   await context.addInitScript(script);
   const page = await context.newPage();
   const errors: string[] = [];
@@ -139,6 +147,8 @@ test("a refused command says why; an allowed one reaches the Bot; the Aurora pau
   await expect(mika.page.locator("[data-paused]")).toHaveAttribute("data-paused", "true");
   await sheet.getByRole("button", { name: "ปิด" }).click();
   await expect(mika.page.locator("[data-paused]")).toHaveAttribute("data-paused", "false");
+
+  await mika.page.context().close();
 
   const vera = await pageFor(browser, owner, FAKE_SPEECH);
   await say(vera.page, "เสียงสี่สิบ");

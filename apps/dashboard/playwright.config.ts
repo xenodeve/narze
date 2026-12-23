@@ -25,7 +25,12 @@ export default defineConfig({
     launchOptions: {
       // Supabase Auth (in Docker) sends the browser to the fake Discord as host.docker.internal,
       // which this machine's firewall does not route back to itself; loopback reaches it.
-      args: ["--host-resolver-rules=MAP host.docker.internal 127.0.0.1"],
+      args: [
+        "--host-resolver-rules=MAP host.docker.internal 127.0.0.1",
+        // A page that a test answers itself (setArt) has no address, so Chrome would ask before letting it
+        // reach the Backend on localhost.
+        "--disable-features=LocalNetworkAccessChecks",
+      ],
     },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

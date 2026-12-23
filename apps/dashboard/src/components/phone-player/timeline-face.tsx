@@ -56,7 +56,9 @@ export default function TimelineFace({ guildId, player, state, track, before, af
   const above = useRef(0);
   useLayoutEffect(() => {
     if (!box.current || !now.current) return;
-    box.current.scrollTop += now.current.offsetTop - above.current;
+    const moved = now.current.offsetTop - above.current;
+    // Only then: writing scrollTop, even its own value, stops a smooth scroll halfway.
+    if (moved) box.current.scrollTop += moved;
     above.current = now.current.offsetTop;
   });
 

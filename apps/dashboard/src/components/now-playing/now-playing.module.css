@@ -28,7 +28,7 @@
 .playing {
   container-type: size;
   min-height: 0;
-  height: var(--stage-h, clamp(520px, calc(100dvh - var(--nav-h) - 48px), 860px));
+  height: var(--stage-h, clamp(520px, calc(100dvh - var(--nav-h) - 48px - var(--above, 0px)), 860px));
 }
 
 /* In the phone's player: the player is the surface. */

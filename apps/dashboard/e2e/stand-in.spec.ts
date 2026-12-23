@@ -1,5 +1,5 @@
 import { setFakeDiscordUser } from "@narze/fake-discord";
-import { DEFAULT_REDIS_URL, type PlayerState, RedisKeys, type Track } from "@narze/shared";
+import { Channels, DEFAULT_REDIS_URL, GuildEventTypes, type PlayerState, RedisKeys, type Track } from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { setArt, signInThroughPopup } from "./support";
@@ -8,6 +8,7 @@ const G = "952000000000000001";
 const ivy = { id: "482000000000000001", username: "ivy", globalName: "Ivy" };
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
 const RUN = Date.now();
+let revision = 0;
 // The pictures these two songs get (packages/shared/test/stand-in.test.ts).
 const LEMON = "/art/art-12.jpg";
 const IDOL = "/art/art-01.jpg";
@@ -34,12 +35,24 @@ async function playing(current: Track, queue: Track[]): Promise<void> {
     loop: "off",
     twentyFourSeven: false,
     queue,
-    revision: 1,
+    revision: ++revision,
     epoch: `stand-in-e2e-${RUN}`,
     lastSeekAt: null,
     voiceChannelId: "93",
   };
   await redis.set(RedisKeys.playerState(G), JSON.stringify(state));
+  // The Backend keeps the state it has read; only an event replaces it.
+  await redis.publish(
+    Channels.guildEvents,
+    JSON.stringify({
+      type: GuildEventTypes.playerState,
+      guildId: G,
+      revision,
+      sequence: revision,
+      ts: Date.now(),
+      data: state,
+    }),
+  );
 }
 
 const stage = (page: Page) => page.getByTestId("now-artwork");

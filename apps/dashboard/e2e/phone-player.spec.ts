@@ -394,9 +394,9 @@ test("a long Queue scrolls between the song and its keys, which stay and work (#
       .filter({ visible: true })
       .click();
     await expectQueue(page, true);
-    await queue(page).getByText("Last one").scrollIntoViewIfNeeded();
+    await queue(page).getByText("Last one", { exact: true }).scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
-    await expect(queue(page).getByText("Last one"), at).toBeInViewport({ ratio: 1 });
+    await expect(queue(page).getByText("Last one", { exact: true }), at).toBeInViewport({ ratio: 1 });
     for (const control of [
       queue(page).getByRole("button", { name: /^วนซ้ำ/ }),
       queue(page).getByRole("button", { name: "สลับคิว" }),
@@ -600,12 +600,14 @@ for (const mode of OTHERS) {
         expect(Math.min(box?.width ?? 0, box?.height ?? 0), `${at} ${control}`).toBeGreaterThanOrEqual(44);
       }
       const cut = await player(page)
-        .locator("button, input")
-        .evaluateAll(
-          (all) =>
-            all.filter((el) => el.checkVisibility() && el.getBoundingClientRect().right > window.innerWidth).length,
+        // Not a row's swipe actions, which wait outside its clipped edge.
+        .locator("button:not(.swipe-row__action), input")
+        .evaluateAll((all) =>
+          all
+            .filter((el) => el.checkVisibility() && el.getBoundingClientRect().right > window.innerWidth)
+            .map((el) => el.outerHTML.slice(0, 200)),
         );
-      expect(cut, at).toBe(0);
+      expect(cut, at).toEqual([]);
     }
 
     // The same live state and the same commands.
