@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setFakeDiscordUser } from "@narze/fake-discord";
 import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import Redis from "ioredis";
 import { BUN } from "./bun-bin";
 import { signInThroughPopup } from "./support";
@@ -33,8 +33,8 @@ function stopBot(bot: ChildProcess): Promise<void> {
   });
 }
 
-/** On a wide screen Home leads on to the current server, so its page says it too (#199). */
-test("a wide song page says when the Bot is offline and keeps no space for it otherwise; a phone's does not", async ({
+/** On a wide screen Home leads on to the current server, so its page says it too (#199); a phone has Home there (#207). */
+test("a server's page says when the Bot is offline, and a wide one keeps no space for it otherwise", async ({
   page,
 }) => {
   const G = "966000000000000901";
@@ -53,7 +53,7 @@ test("a wide song page says when the Bot is offline and keeps no space for it ot
 
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
-    await expect(status).toHaveCount(0);
+    await expect(status).toContainText("บอทออฟไลน์");
 
     await page.setViewportSize({ width: 1440, height: 900 });
     bot = startBot();
@@ -100,12 +100,8 @@ test.describe("Bot status on home", () => {
     await expect(status).toBeEmpty({ timeout: 10_000 });
     await expect(status).toHaveCount(1);
     await expect(avatar).toHaveCount(0);
-    // No gap is left where it was: what follows starts at the page's own edge.
-    const left = async (l: Locator) => (await l.boundingBox())?.x;
-    const main = page.getByRole("main");
-    expect(await left(main.getByRole("heading", { name: "เซิร์ฟเวอร์ของคุณ" }))).toBe(
-      await left(main.getByRole("heading", { level: 1 })),
-    );
+    // No gap is left where it was.
+    expect(await status.evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
 
     await stopBot(bot);
     // #98's criterion, measured from the moment the Bot process is gone.
