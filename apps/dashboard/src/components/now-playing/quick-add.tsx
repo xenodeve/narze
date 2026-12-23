@@ -13,7 +13,8 @@ const CatalogSearch = dynamic(() => import("@/components/catalog").then((m) => m
   loading: () => <SkeletonRows rows={3} />,
 });
 
-const ADDED = {
+/** What is said once a song went into this server's Queue. */
+export const ADDED = {
   add: (title: string) => `เพิ่ม ${title} แล้ว`,
   next: (title: string) => `เพิ่ม ${title} เป็นเพลงถัดไปแล้ว`,
   now: (title: string) => `เล่น ${title} แล้ว`,

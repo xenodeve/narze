@@ -286,12 +286,88 @@
   font-size: 0.875rem;
 }
 
+/* The empty Queue (#195): the heading becomes the invitation. */
+.invite {
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
 .empty {
-  margin: 0;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   animation: fade var(--t2) var(--ease) backwards;
+}
+
+.invitation {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.lead {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* A long name ends in an ellipsis; what comes after it is never cut. */
+.note {
+  display: flex;
+  gap: 0.35em;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.who {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.length {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.add {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.add:active {
+  transform: translateY(1px);
+}
+
+.add[aria-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .add:hover {
+    background: var(--fill);
+  }
 }
 
 @keyframes fade {
