@@ -15,6 +15,7 @@ import type { Permission, VoiceStatus } from "@/lib/use-player";
 import { useVoiceSheetOpen } from "@/lib/voice";
 import styles from "./now-playing.module.css";
 import { Progress } from "./progress";
+import { VoiceLine } from "./voice-line";
 
 // The supplied BellToggle (DESIGN.md): "Notify me" for now-playing notifications, per Guild.
 const BellToggle = dynamic(() => import("@/components/vendor/bell-toggle/BellToggle"), { ssr: false });
@@ -76,18 +77,6 @@ function Artwork({ picture, fail }: { picture: Picture | null; fail: (src: strin
         />
       ))}
     </div>
-  );
-}
-
-const VOICE_TEXT = { reconnecting: "เสียงหลุด กำลังต่อใหม่…", failed: "ต่อเสียงใหม่ไม่สำเร็จ ลองใช้ /join" } as const;
-
-/** A voice drop (spec #28), playing or idle. */
-function VoiceLine({ voice }: { voice: VoiceStatus }) {
-  if (!voice) return null;
-  return (
-    <p className={styles.label} data-testid="voice-status" role="status">
-      {VOICE_TEXT[voice]}
-    </p>
   );
 }
 

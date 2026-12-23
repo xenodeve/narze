@@ -16,5 +16,9 @@ const dayTime = new Intl.DateTimeFormat("th-TH", {
 export const thaiDate = (ms: number) => day.format(ms);
 export const thaiDateTime = (ms: number) => dayTime.format(ms);
 
+const clock = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit" });
+/** The time of day: "16:32". */
+export const thaiTime = (ms: number) => clock.format(ms);
+
 export const kb = (bytes: number) =>
   bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;

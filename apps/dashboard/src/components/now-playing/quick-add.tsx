@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { PlayTarget } from "@/components/select-server";
 import { SkeletonRows } from "@/components/skeleton";
 import { playInGuild, undoPlayNow } from "@/lib/control";
@@ -19,8 +19,19 @@ const ADDED = {
   now: (title: string) => `เล่น ${title} แล้ว`,
 };
 
-/** The quick-add of spec #85: a search whose pick goes straight into this server's Queue. */
-export function QuickAdd({ guildId }: { guildId: string }) {
+/**
+ * The quick-add of spec #85: a search whose pick goes straight into this server's Queue. `idle` is what
+ * it offers until something is typed.
+ */
+export function QuickAdd({
+  guildId,
+  idle,
+  fieldLast,
+}: {
+  guildId: string;
+  idle?: (play: (item: PlayTarget) => void) => ReactNode;
+  fieldLast?: boolean;
+}) {
   const [status, setStatus] = useState<{ ok: boolean; text: string; undo?: string } | null>(null);
 
   const add = async (item: PlayTarget) => {
@@ -49,7 +60,12 @@ export function QuickAdd({ guildId }: { guildId: string }) {
           ) : null}
         </p>
       ) : null}
-      <CatalogSearch guildId={guildId} onPlay={(item) => void add(item)} />
+      <CatalogSearch
+        guildId={guildId}
+        onPlay={(item) => void add(item)}
+        idle={idle?.((item) => void add(item))}
+        fieldLast={fieldLast}
+      />
     </>
   );
 }

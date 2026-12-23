@@ -128,7 +128,7 @@ function TopResult({
   const percent = Math.min(100, Math.round(result.score * 100));
   const { name, query, page } = cardOf(result);
   return (
-    <section className={styles.top} data-testid="top-result" aria-labelledby="top-title">
+    <section className={styles.top} data-testid="top-result" aria-labelledby={`${noteId}-title`}>
       {result.type === "track" ? (
         <Cover className={styles.cover} size={208} artwork={result.data.thumbnail} uri={result.data.uri} />
       ) : (
@@ -142,7 +142,7 @@ function TopResult({
         <p className={styles.kicker}>
           ผลลัพธ์ที่ตรงที่สุด · <span className="num">ตรง {percent}%</span>
         </p>
-        <h2 id="top-title" className={styles.topName}>
+        <h2 id={`${noteId}-title`} className={styles.topName}>
           {page ? <Link href={page.href}>{name}</Link> : name}
         </h2>
         {result.type === "track" ? <TrackSub track={result.data} time /> : null}
@@ -226,12 +226,15 @@ export function CatalogSearch({
   onPlay,
   guildId,
   idle,
+  fieldLast,
 }: {
   onPlay: (item: PlayTarget) => void;
   /** Where a song would go, when that is known. */
   guildId?: string;
   /** Shown until something is typed. */
   idle?: ReactNode;
+  /** The field stays at the bottom of the box this scrolls in, near the thumb (#198). It is still first to read. */
+  fieldLast?: boolean;
 }) {
   const sources = useSources();
   // #157: without Spotify the Spotify tabs say "coming soon" and search opens on YouTube Music.
@@ -274,7 +277,7 @@ export function CatalogSearch({
   const found = result !== null && result !== "failed" && !isEmpty(result) ? result : null;
 
   return (
-    <div className={styles.search}>
+    <div className={styles.search} data-field-last={fieldLast || undefined}>
       <div className={styles.field}>
         <input
           type="search"
@@ -355,13 +358,15 @@ function Results({
 }) {
   // The card is that song: it is not listed a second time below it.
   const best = result.topResult?.type === "track" ? result.topResult.data : null;
+  // Its own: the phone's player may have a search over the one on the page (#198).
+  const id = useId();
   const songs = result.tracks.filter((t) => t.id !== best?.id || t.uri !== best.uri);
   return (
     <>
       {result.topResult ? <TopResult result={result.topResult} guildId={guildId} onPlay={onPlay} /> : null}
       {songs.length > 0 ? (
-        <section aria-labelledby="songs-title">
-          <h2 id="songs-title" className={styles.heading}>
+        <section aria-labelledby={`${id}-songs`}>
+          <h2 id={`${id}-songs`} className={styles.heading}>
             {best ? "เพลงอื่นที่เจอ" : "เพลง"}
           </h2>
           <ol className={styles.list}>
@@ -372,8 +377,8 @@ function Results({
         </section>
       ) : null}
       {result.artists.length > 0 ? (
-        <section aria-labelledby="artists-title">
-          <h2 id="artists-title" className={styles.heading}>
+        <section aria-labelledby={`${id}-artists`}>
+          <h2 id={`${id}-artists`} className={styles.heading}>
             ศิลปิน
           </h2>
           <ul className={styles.cards}>
@@ -386,8 +391,8 @@ function Results({
         </section>
       ) : null}
       {result.albums.length > 0 ? (
-        <section aria-labelledby="albums-title">
-          <h2 id="albums-title" className={styles.heading}>
+        <section aria-labelledby={`${id}-albums`}>
+          <h2 id={`${id}-albums`} className={styles.heading}>
             อัลบั้ม
           </h2>
           <ul className={styles.cards}>
