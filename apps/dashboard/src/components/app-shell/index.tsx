@@ -1,6 +1,5 @@
 "use client";
 
-import { isAtLeast } from "@narze/shared";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -8,42 +7,23 @@ import { Account } from "@/components/account";
 import { GuildIcon } from "@/components/guild-icon";
 import BranchedMenu from "@/components/vendor/branched-menu/BranchedMenu";
 import { VoiceControl } from "@/components/voice";
-import { useAdminRole } from "@/lib/admin";
+import { useLastGuild } from "@/lib/last-guild";
 import { useSession } from "@/lib/session";
 import { useGuilds } from "@/lib/use-guilds";
 import styles from "./app-shell.module.css";
+import { BottomNav, SideNav } from "./main-nav";
 
-const HOME = "home";
-const SEARCH = "search";
-const LIBRARY = "library";
-const SESSIONS = "sessions";
-const ADMIN = "admin";
-const ROUTES: Record<string, string> = {
-  [ADMIN]: "/admin",
-  [HOME]: "/",
-  [SEARCH]: "/search",
-  [LIBRARY]: "/library",
-  [SESSIONS]: "/sessions",
-};
-
-/** The sidebar row for a path: the Guild, or the top-level page the path is under. */
-function currentItem(pathname: string, guildId: string): string {
-  if (guildId) return guildId;
-  const top = Object.entries(ROUTES).find(([, path]) => path !== "/" && pathname.startsWith(path));
-  return top ? top[0] : HOME;
-}
+/** Marks no row: BranchedMenu takes an empty `defaultActive` as "mark the first one". */
+const NO_GUILD = "none";
 
 function GuildNav({ userId, activeGuildId }: { userId: string; activeGuildId: string }) {
   const router = useRouter();
   const view = useGuilds(userId);
   const guilds = view.status === "ready" ? view.guilds : [];
-  // The admin area is listed for Admins only (#110); the Backend refuses everyone else anyway.
-  const role = useAdminRole();
-  const isAdmin = role !== "loading" && isAtLeast(role, "admin");
   // BranchedMenu reads its items and active row once. It marks its own picks (and glides there),
   // so it is remounted only when the page changes some other way: Back, Forward, or a link in the
   // content (#168, #172). A remount after its own pick would cut the glide short.
-  const current = currentItem(usePathname(), activeGuildId);
+  const current = activeGuildId || NO_GUILD;
   const shown = useRef(current);
   const [moves, setMoves] = useState(0);
   useEffect(() => {
@@ -51,13 +31,8 @@ function GuildNav({ userId, activeGuildId }: { userId: string; activeGuildId: st
     shown.current = current;
     setMoves((n) => n + 1);
   }, [current]);
-  const key = `${guilds.map((g) => g.id).join(",")}|${isAdmin}|${moves}`;
+  const key = `${guilds.map((g) => g.id).join(",")}|${moves}`;
   const items = [
-    { label: "หน้าแรก", value: HOME },
-    { label: "ค้นหา", value: SEARCH },
-    { label: "คลังเพลง", value: LIBRARY },
-    { label: "ประวัติการฟัง", value: SESSIONS },
-    ...(isAdmin ? [{ label: "แอดมิน", value: ADMIN }] : []),
     {
       label: "เซิร์ฟเวอร์",
       children: guilds.map((g) => ({
@@ -80,26 +55,37 @@ function GuildNav({ userId, activeGuildId }: { userId: string; activeGuildId: st
     <BranchedMenu
       key={key}
       items={items}
-      // The servers group, wherever the items above leave it.
-      defaultOpen={items.findIndex((item) => "children" in item)}
       // What the menu last meant to show: a remount while its own pick is in flight (the guild
       // list arriving) keeps that pick instead of snapping back to the page being left.
       defaultActive={shown.current}
       onSelect={(value) => {
         shown.current = value;
-        router.push(ROUTES[value] ?? `/guilds/${value}`);
+        router.push(`/guilds/${value}`);
       }}
       color="var(--ink-2)"
       accentColor="var(--ink)"
       lineColor="var(--line)"
       width={216}
+      rowHeight={44}
     />
   );
 }
 
+function Sidebar({ userId, guildId }: { userId: string; guildId: string }) {
+  const last = useLastGuild(userId);
+  const song = guildId || last?.id;
+  return (
+    <SideNav songHref={song ? `/guilds/${song}` : "/"}>
+      <nav aria-label="เซิร์ฟเวอร์ของคุณ" className={styles.nav}>
+        <GuildNav userId={userId} activeGuildId={guildId} />
+      </nav>
+    </SideNav>
+  );
+}
+
 /**
- * App shell (#76, DESIGN.md §5): a sticky glass top bar and a 240px sticky sidebar with the supplied
- * BranchedMenu listing the user's servers. At ≤ 900px the sidebar folds into a <details>. The
+ * App shell (#76, DESIGN.md §4): a sticky glass top bar, and the main menu (#185) on the left, or at
+ * the bottom at ≤ 900px. The left one lists the user's servers in the supplied BranchedMenu. The
  * (app) layout renders it once, so it lives across page changes (#168).
  */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -107,11 +93,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Rendered once by the (app) layout (#168), so the Guild comes from the path, not from a page.
   const pathname = usePathname();
   const guildId = /^\/guilds\/([^/]+)/.exec(pathname)?.[1] ?? "";
-  // Open beside the content on wide screens; folded on narrow ones so the player comes first. The
-  // shell outlives the page (#168), so on a narrow screen a pick folds the menu again.
-  const [open, setOpen] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-evaluated on every page change, by design
-  useEffect(() => setOpen(window.matchMedia("(min-width: 901px)").matches), [pathname]);
   return (
     <div className={styles.shell}>
       <header className={styles.bar}>
@@ -123,17 +104,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Account />
         </span>
       </header>
-      {/* Signed out there is no sidebar, so the content takes the whole width (#172). While the
+      {/* Signed out there is no menu, so the content takes the whole width (#172). While the
           session loads, the sidebar's column stays reserved so the content does not jump. */}
       <div className={styles.body} data-sidebar={session.status === "signed-out" ? "none" : undefined}>
-        {session.status === "signed-in" ? (
-          <details className={styles.side} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-            <summary className={styles.sideToggle}>เมนู</summary>
-            <nav aria-label="เซิร์ฟเวอร์ของคุณ" className={styles.nav}>
-              <GuildNav userId={session.userId} activeGuildId={guildId} />
-            </nav>
-          </details>
-        ) : null}
+        {session.status === "signed-in" ? <Sidebar userId={session.userId} guildId={guildId} /> : null}
         <main className={styles.content}>
           {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
               `page` motion; a search-param change (a tab) does not replay it (#172). */}
@@ -142,6 +116,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+      {session.status === "signed-in" ? <BottomNav /> : null}
     </div>
   );
 }

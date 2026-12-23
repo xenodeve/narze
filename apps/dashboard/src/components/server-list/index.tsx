@@ -2,10 +2,9 @@
 
 import type { GuildSummary, PermissionBadge } from "@narze/shared";
 import Link from "next/link";
-import { useState } from "react";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
-import { SELECTED_GUILD_KEY } from "@/lib/last-guild";
+import { useLastGuild } from "@/lib/last-guild";
 import { retryGuilds, useGuilds } from "@/lib/use-guilds";
 import styles from "./server-list.module.css";
 
@@ -52,18 +51,8 @@ function GuildRow({ guild }: { guild: GuildSummary }) {
 }
 
 /** The way back to the server opened last (#176), when it is still one of the user's. */
-function LastServer({ guilds }: { guilds: GuildSummary[] }) {
-  // Read on first render: this list only renders on the client, once the guilds are known, so
-  // there is no server markup to mismatch and no extra render pushing the list down.
-  const [lastId] = useState<string | null>(() => {
-    try {
-      return window.localStorage.getItem(SELECTED_GUILD_KEY);
-    } catch {
-      // Storage may be unavailable (private mode): no way back is offered, nothing breaks.
-      return null;
-    }
-  });
-  const last = guilds.find((g) => g.id === lastId);
+function LastServer({ userId }: { userId: string }) {
+  const last = useLastGuild(userId);
   if (!last) return null;
   return (
     <Link className={styles.last} href={`/guilds/${last.id}`} data-testid="last-server">
@@ -97,7 +86,7 @@ export function ServerList({ userId }: { userId: string }) {
         <p className={styles.empty}>ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน ชวนบอทเข้าเซิร์ฟเวอร์ก่อนแล้วกลับมาดูอีกที</p>
       ) : (
         <>
-          <LastServer guilds={view.guilds} />
+          <LastServer userId={userId} />
           <ul className={styles.list}>
             {view.guilds.map((guild) => (
               <GuildRow key={guild.id} guild={guild} />

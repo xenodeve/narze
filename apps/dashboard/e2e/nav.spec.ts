@@ -1,6 +1,6 @@
 import { setFakeDiscordUser } from "@narze/fake-discord";
 import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup, stubDiscordCdn } from "./support";
 
@@ -8,6 +8,10 @@ const G_ICON = "945000000000000001";
 const G_PLAIN = "945000000000000002";
 const G_BROKEN = "945000000000000003";
 const nina = { id: "495000000000000001", username: "nina", globalName: "Nina" };
+const TWO = [
+  { id: G_ICON, name: "Picture Club", icon: "a1b2c3", owner: false },
+  { id: G_PLAIN, name: "Zen room", icon: null, owner: false },
+];
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
 
 test.beforeAll(async () => {
@@ -73,7 +77,8 @@ test("moving between pages keeps the document and the shell; only the content ch
         1,
     }));
 
-  await sidebar.getByRole("button", { name: "ค้นหา" }).click();
+  const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
+  await menu.getByRole("link", { name: "ค้นหา" }).click();
   await expect(page).toHaveURL("/search");
   expect(await kept()).toEqual({ document: true, sidebar: true });
 
@@ -92,37 +97,129 @@ test("moving between pages keeps the document and the shell; only the content ch
   expect((await kept()).document).toBe(true);
 });
 
-test("the sidebar highlight follows the URL, Back included; on a phone a pick folds the menu (#168 review)", async ({
+test("the server list's mark follows the URL, Back included, and clears on a page under no server (#168 review, #185)", async ({
   page,
 }) => {
   await stubDiscordCdn(page);
-  await setFakeDiscordUser(nina, [
-    { id: G_ICON, name: "Picture Club", icon: "a1b2c3", owner: false },
-    { id: G_PLAIN, name: "Zen room", icon: null, owner: false },
-  ]);
+  await setFakeDiscordUser(nina, TWO);
   await signInThroughPopup(page, "Nina");
   await page.goto(`/guilds/${G_PLAIN}`);
-  const sidebar = page.getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" });
-  const zen = sidebar.getByRole("button", { name: /Zen room/ });
+  const servers = page.getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" });
+  const zen = servers.getByRole("button", { name: /Zen room/ });
   await expect(zen).toHaveAttribute("aria-current", "true");
 
-  await sidebar.getByRole("button", { name: "ค้นหา" }).click();
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ค้นหา" }).click();
   await expect(page).toHaveURL("/search");
+  await expect(servers.getByRole("button", { name: /Picture Club/ })).toBeVisible();
+  await expect(servers.locator("[aria-current]")).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(`/guilds/${G_PLAIN}`);
   // The shell stayed mounted, and still shows where you are.
   await expect(zen).toHaveAttribute("aria-current", "true");
-  await expect(sidebar.getByRole("button", { name: "ค้นหา" })).not.toHaveAttribute("data-active", "");
+});
 
-  // On a phone the menu starts folded; open it, pick a server, and it folds again.
-  await page.setViewportSize({ width: 390, height: 800 });
+/** The marked links of a menu, as `name:aria-current`. */
+const marks = (menu: Locator) =>
+  menu.getByRole("link").evaluateAll((links) =>
+    links.flatMap((a) => {
+      const current = a.getAttribute("aria-current");
+      return current ? [`${a.textContent}:${current}`] : [];
+    }),
+  );
+
+test("on a desktop each main page is one click in the left menu, and the current one is marked (#185)", async ({
+  page,
+}) => {
+  await stubDiscordCdn(page);
+  await setFakeDiscordUser(nina, TWO);
+  await signInThroughPopup(page, "Nina");
+  const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
+  await expect(menu.getByRole("link")).toHaveText(["เพลง", "ค้นหา", "ที่ถูกใจ", "ประวัติ", "ตั้งค่า"]);
+  // The four pages sit above the servers, Settings below them.
+  const top = async (l: Locator) => (await l.boundingBox())?.y ?? 0;
+  const servers = await top(menu.getByRole("button", { name: /Zen room/ }));
+  expect(await top(menu.getByRole("link", { name: "ประวัติ" }))).toBeLessThan(servers);
+  expect(await top(menu.getByRole("link", { name: "ตั้งค่า" }))).toBeGreaterThan(servers);
+
+  for (const [name, url] of [
+    ["ค้นหา", "/search"],
+    ["ที่ถูกใจ", "/library"],
+    ["ประวัติ", "/sessions"],
+    ["ตั้งค่า", "/settings"],
+    ["เพลง", "/"],
+  ] as const) {
+    await menu.getByRole("link", { name }).click();
+    await expect(page).toHaveURL(url);
+    await expect.poll(() => marks(menu)).toEqual([`${name}:page`]);
+  }
+  // The mark is visible, not only announced: a filled row in full ink.
+  const song = menu.getByRole("link", { name: "เพลง" });
+  const plain = menu.getByRole("link", { name: "ค้นหา" });
+  const look = (l: Locator) => l.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
+  const [on, off] = [await look(song), await look(plain)];
+  expect(on[0]).not.toBe(off[0]);
+  expect(on[1]).not.toBe(off[1]);
+  await page.goBack();
+  await expect.poll(() => marks(menu)).toEqual(["ตั้งค่า:page"]);
+
+  // A page below a main page marks the one it belongs to.
+  for (const [url, mark] of [
+    ["/artist/a1", "ค้นหา:true"],
+    ["/album/al2", "ค้นหา:true"],
+    ["/library/none", "ที่ถูกใจ:true"],
+    ["/sessions/none", "ประวัติ:true"],
+    [`/guilds/${G_PLAIN}/settings`, "ตั้งค่า:true"],
+    [`/guilds/${G_PLAIN}`, "เพลง:page"],
+  ] as const) {
+    await page.goto(url);
+    await expect.poll(() => marks(menu), url).toEqual([mark]);
+  }
+});
+
+test("the song page in the left menu is the last server opened, when it is still one of the user's (#185)", async ({
+  page,
+}) => {
+  await stubDiscordCdn(page);
+  await setFakeDiscordUser(nina, TWO);
+  await signInThroughPopup(page, "Nina");
+  const song = page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพลง" });
+  // No server opened yet: home, where one is picked.
+  await expect(song).toHaveAttribute("href", "/");
   await page.goto(`/guilds/${G_PLAIN}`);
-  // A folded <details> hides its nav from the accessibility tree, so find it by markup.
-  const menu = page.locator('details:has(nav[aria-label="เซิร์ฟเวอร์ของคุณ"])');
-  await expect(menu).not.toHaveAttribute("open", "");
-  await menu.locator("summary").click();
-  await expect(menu).toHaveAttribute("open", "");
-  await sidebar.getByRole("button", { name: /Picture Club/ }).click();
+  await page.goto("/search");
+  await expect(song).toHaveAttribute("href", `/guilds/${G_PLAIN}`);
+  await song.click();
+  await expect(page).toHaveURL(`/guilds/${G_PLAIN}`);
+  // The stored server may be one the user has left, or was never in.
+  await page.evaluate(() => localStorage.setItem("narze.lastGuild", "945000000000000999"));
+  await page.goto("/search");
+  await expect(page.getByRole("button", { name: /Zen room/ })).toBeVisible();
+  await expect(song).toHaveAttribute("href", "/");
+});
+
+test("on a phone each main page is one tap in the bottom menu, and a server is reached through home (#185)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubDiscordCdn(page);
+  await setFakeDiscordUser(nina, TWO);
+  await signInThroughPopup(page, "Nina");
+  const menu = page.getByRole("navigation", { name: "เมนูหลัก" });
+  await expect(menu).toHaveCount(1);
+  await expect(menu.getByRole("link")).toHaveText(["หน้าแรก", "ค้นหา", "ที่ถูกใจ", "ประวัติ"]);
+  for (const [name, url] of [
+    ["ค้นหา", "/search"],
+    ["ที่ถูกใจ", "/library"],
+    ["ประวัติ", "/sessions"],
+    ["หน้าแรก", "/"],
+  ] as const) {
+    await menu.getByRole("link", { name }).click();
+    await expect(page).toHaveURL(url);
+    await expect.poll(() => marks(menu)).toEqual([`${name}:page`]);
+  }
+  // No folded menu is left to open: the servers are on home.
+  await expect(page.locator("details")).toHaveCount(0);
+  await page.getByRole("main").getByRole("link", { name: "Picture Club", exact: true }).click();
   await expect(page).toHaveURL(`/guilds/${G_ICON}`);
-  await expect(menu).not.toHaveAttribute("open", "");
+  await expect.poll(() => marks(menu)).toEqual(["หน้าแรก:true"]);
 });

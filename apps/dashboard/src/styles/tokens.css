@@ -34,6 +34,8 @@
   --nav-h: 60px;
   --side-w: 240px;
   --max: 1320px;
+  /* What is docked to the bottom edge: nothing on a wide screen, the bottom menu on a phone (#185). */
+  --dock-h: 0px;
 
   --shadow-menu: 0 18px 40px -16px rgb(0 0 0 / 0.3);
   --shadow-window: 0 50px 90px -50px rgb(0 0 0 / 0.45);
@@ -42,6 +44,12 @@
   --font-mono: var(--font-jetbrains), ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   color-scheme: light dark;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --dock-h: calc(56px + env(safe-area-inset-bottom));
+  }
 }
 
 @media (prefers-color-scheme: dark) {
