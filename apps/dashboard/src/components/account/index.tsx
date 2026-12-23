@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { useCurrent } from "@/components/app-shell/main-nav";
+import { initial } from "@/lib/format";
 import { signIn, signOut, useSession } from "@/lib/session";
 import styles from "./account.module.css";
 
@@ -46,40 +49,58 @@ export function SignInPrompt({ children }: { children: string }) {
   );
 }
 
-/** Top-right account control: Sign In with Discord, or who is signed in and Sign Out. */
-export function Account() {
-  const session = useSession();
-  const [busy, setBusy] = useState(false);
+/** The user's Discord picture, or their initial when they have none. */
+export function Face({ user, size }: { user: { name: string; avatarUrl: string | null }; size: number }) {
+  return user.avatarUrl ? (
+    // biome-ignore lint/performance/noImgElement: a small avatar from Discord's CDN; next/image would add remote-pattern config for no gain
+    <img className={styles.face} src={user.avatarUrl} alt="" width={size} height={size} />
+  ) : (
+    <span className={styles.face} style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">
+      {initial(user.name)}
+    </span>
+  );
+}
 
-  const run = (action: () => Promise<void>) => async () => {
+export function SignOutButton() {
+  const [busy, setBusy] = useState(false);
+  const leave = async () => {
     setBusy(true);
     try {
-      await action();
+      await signOut();
     } catch {
       // A sign-out that fails leaves the session as it was; the button is ready to try again.
     } finally {
       setBusy(false);
     }
   };
+  return (
+    <button type="button" className={styles.ghost} onClick={() => void leave()} disabled={busy}>
+      ออกจากระบบ
+    </button>
+  );
+}
+
+/** Top-right account control: Sign In with Discord, or who is signed in, leading to Settings (#185). */
+export function Account() {
+  const session = useSession();
+  const current = useCurrent("settings", "/settings");
 
   if (session.status === "loading") return <span className={styles.placeholder} aria-hidden="true" />;
 
   if (session.status === "signed-out") return <SignInButton />;
 
   return (
-    <div className={styles.account}>
-      <span className={styles.who}>
-        {session.user.avatarUrl ? (
-          // biome-ignore lint/performance/noImgElement: a 28px avatar from Discord's CDN; next/image would add remote-pattern config for no gain
-          <img className={styles.face} src={session.user.avatarUrl} alt="" width={28} height={28} />
-        ) : null}
-        <span className={styles.name} data-testid="account-name">
-          {session.user.name}
-        </span>
+    <Link
+      className={styles.who}
+      href="/settings"
+      prefetch={false}
+      aria-label={`ตั้งค่าและบัญชี ${session.user.name}`}
+      aria-current={current}
+    >
+      <Face user={session.user} size={28} />
+      <span className={styles.name} data-testid="account-name">
+        {session.user.name}
       </span>
-      <button type="button" className={styles.ghost} onClick={run(signOut)} disabled={busy}>
-        ออกจากระบบ
-      </button>
-    </div>
+    </Link>
   );
 }

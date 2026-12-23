@@ -47,7 +47,7 @@
 }
 
 .ghost {
-  height: 40px;
+  height: 44px;
   padding: 0 16px;
   border: 1px solid var(--line);
   background: transparent;
@@ -58,18 +58,42 @@
   border-color: var(--ink-3);
 }
 
+/* Who is signed in, and the way to Settings (#185): a pill that keeps a 44px target when only the
+   picture shows. */
 .who {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  min-width: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--t1) var(--ease);
+}
+
+.who[aria-current] {
+  background: var(--fill);
+}
+
+@media (hover: hover) {
+  .who:hover {
+    background: var(--fill);
+  }
 }
 
 .face {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  display: grid;
   flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--ink-2);
+  font-weight: 600;
+  line-height: 1;
 }
 
 .name {
@@ -88,6 +112,10 @@
 @media (max-width: 520px) {
   .name {
     display: none;
+  }
+
+  .who {
+    padding: 0;
   }
 }
 
