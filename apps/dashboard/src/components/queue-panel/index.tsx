@@ -334,7 +334,7 @@ export function QueuePanel({
                       direction="left"
                       height={i === shown.length - 1 ? 64 : 63}
                       radius={0}
-                      rowColor="var(--bg)"
+                      rowColor="var(--row, var(--bg))"
                       drawerColor={danger}
                       actionColor={danger}
                       textColor="var(--ink)"

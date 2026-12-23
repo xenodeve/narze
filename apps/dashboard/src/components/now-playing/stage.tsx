@@ -25,7 +25,7 @@ const BellToggle = dynamic(() => import("@/components/vendor/bell-toggle/BellTog
  * The mood for a track: sampled from the picture it shows (`src`) when the host allows, else derived
  * from its title.
  */
-function useMood(track: Track | null, src: string | undefined): string {
+export function useMood(track: Track | null, src: string | undefined): string {
   const fallback = track ? moodFromText(`${track.title}${track.author}`) : "#8a8a96";
   const [mood, setMood] = useState(fallback);
   useEffect(() => {
@@ -46,7 +46,7 @@ function useMood(track: Track | null, src: string | undefined): string {
  * The song's picture with a 420 ms crossfade: the previous one stays underneath until the new one has
  * loaded. One that cannot load gives way to the next choice (#192).
  */
-function Artwork({ picture, fail }: { picture: Picture | null; fail: (src: string) => void }) {
+export function Artwork({ picture, fail }: { picture: Picture | null; fail: (src: string) => void }) {
   const [layers, setLayers] = useState<Picture[]>(picture ? [picture] : []);
   const src = picture?.src;
   const y = picture?.y ?? 50;
