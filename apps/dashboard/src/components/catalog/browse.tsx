@@ -3,9 +3,11 @@
 import { PlayIcon } from "@hugeicons/core-free-icons";
 import type { SearchTrack } from "@narze/shared";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { ChartPanel } from "@/components/charts";
 import { Icon } from "@/components/icon";
 import { LikeButton } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
+import { artistsOf, Often, OftenList, useOften } from "@/components/often";
 import { PickRow } from "@/components/pick-row";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
 import { addSong } from "@/lib/add-song";
@@ -17,7 +19,6 @@ import { usePlayer } from "@/lib/use-player";
 import { useWide } from "@/lib/use-wide";
 import styles from "./catalog.module.css";
 import { CardLink, CatalogSearch, pickOf } from "./index";
-import { Suggestions } from "./suggestions";
 import { Thinking } from "./thinking";
 
 /**
@@ -64,24 +65,43 @@ export function SignedIn({
 }
 
 export function SearchPage() {
-  return (
-    <SignedIn>
-      {(play, guild) => (
-        <>
-          <SearchTitle guildId={guild?.id} />
-          <CatalogSearch onPlay={play} guildId={guild?.id} top idle={<Suggestions guildId={guild?.id} play={play} />} />
-        </>
-      )}
-    </SignedIn>
-  );
+  return <SignedIn>{(play, guild) => <Search play={play} guildId={guild?.id} />}</SignedIn>;
 }
 
-/** A wide screen has the room to say what the search is for right now. */
-function SearchTitle({ guildId }: { guildId?: string }) {
+/** How many of the songs played often are offered before anything is typed. */
+const OFTEN = 6;
+
+function Search({ play, guildId }: { play: Play; guildId?: string }) {
   const wide = useWide();
-  const player = usePlayer(guildId ?? "", useUserId());
-  const quiet = player.status === "ready" && !player.state?.current;
-  return <h1 className="ptitle">{!wide || !guildId ? "ค้นหา" : quiet ? "เปิดเพลงแรกให้ห้องนี้" : "เพลงต่อไปเอาอะไรดี"}</h1>;
+  const userId = useUserId();
+  const player = usePlayer(guildId ?? "", userId);
+  const current = useCurrentGuild(userId);
+  const often = useOften(guildId, OFTEN);
+  const ready = player.status === "ready" ? player : null;
+  return (
+    <>
+      {/* A wide screen has the room to say what the search is for right now. */}
+      <h1 className="ptitle">
+        {!wide || !guildId ? "ค้นหา" : ready && !ready.state?.current ? "เปิดเพลงแรกให้ห้องนี้" : "เพลงต่อไปเอาอะไรดี"}
+      </h1>
+      <CatalogSearch
+        onPlay={play}
+        guildId={guildId}
+        top
+        // A user who may only watch can search, but did not come to add a song.
+        autoFocus={wide && (ready ? ready.permission.canControl : current.status === "ready" && !current.guild)}
+        tips={wide ? artistsOf(often) : undefined}
+        idle={
+          // This server's songs first, then the user's own, then the charts (#185).
+          <>
+            <OftenList guildId={guildId} songs={often} limit={OFTEN} onPlay={play} />
+            <Often mine guildId={guildId} limit={OFTEN} onPlay={play} />
+            <ChartPanel guildId={guildId} onPlay={play} />
+          </>
+        }
+      />
+    </>
+  );
 }
 
 /** Loads one catalog page; the states every browse page shares. */
