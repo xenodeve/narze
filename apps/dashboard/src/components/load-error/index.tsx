@@ -9,8 +9,8 @@ import styles from "./load-error.module.css";
 export function LoadError({ children, onRetry }: { children: string; onRetry?: () => void }) {
   return (
     <div className={styles.error} role="alert">
-      <p>{children}</p>
-      <button type="button" className={styles.retry} onClick={onRetry ?? (() => window.location.reload())}>
+      <p className="sub">{children}</p>
+      <button type="button" className="btn slim" onClick={onRetry ?? (() => window.location.reload())}>
         ลองอีกครั้ง
       </button>
     </div>

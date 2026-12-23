@@ -15,7 +15,29 @@ export interface PickSong {
   uri: string;
   artist: string;
   artwork: string | null | undefined;
-  durationMs: number;
+  /** Left out where it is not known, as in a chart. */
+  durationMs?: number;
+}
+
+/** Where a song is in this server right now, and whether this user may add it there. */
+export function useSongPlace(guildId: string, song: Pick<PickSong, "title" | "uri" | "artist">) {
+  const player = usePlayer(guildId, useUserId());
+  const ready = player.status === "ready";
+  const state = ready ? player.state : null;
+  const current = state?.current ?? null;
+  // The same song from another source has another address.
+  const same = (t: { uri: string; title: string; author: string }) =>
+    t.uri === song.uri || (t.title === song.title && t.author === song.artist);
+  return {
+    ready,
+    current,
+    locked: ready && !player.permission.canControl,
+    // Not known yet: a song goes in a Queue, which is true either way.
+    busy: !ready || current !== null,
+    playing: current !== null && same(current),
+    /** Its place in the Queue, from 1; 0 when it is not in it. */
+    place: (state?.queue.findIndex(same) ?? -1) + 1,
+  };
 }
 
 /**
@@ -29,6 +51,7 @@ export function PickRow({
   onPlay,
   heir,
   testId = "song-row",
+  children,
 }: {
   song: PickSong;
   /** Where it would go; without one nothing is known about it there. */
@@ -39,21 +62,13 @@ export function PickRow({
   /** What gets the focus if the row leaves the page with it, as when its song starts. */
   heir?: () => HTMLElement | null;
   testId?: string;
+  /** Buttons of the list's own, before the ones that add the song. */
+  children?: ReactNode;
 }) {
   const row = useRef<HTMLLIElement>(null);
   useFocusHandover(row, heir);
   const [adding, setAdding] = useState(false);
-  const player = usePlayer(guildId, useUserId());
-  const state = player.status === "ready" ? player.state : null;
-  const locked = player.status === "ready" && !player.permission.canControl;
-  const current = state?.current;
-  // Not known yet: a song goes in a Queue, which is true either way.
-  const busy = player.status !== "ready" || Boolean(current);
-  // The same song from another source has another address.
-  const same = (t: { uri: string; title: string; author: string }) =>
-    t.uri === song.uri || (t.title === song.title && t.author === song.artist);
-  const playing = current ? same(current) : false;
-  const place = (state?.queue.findIndex(same) ?? -1) + 1;
+  const { locked, busy, playing, place } = useSongPlace(guildId, song);
 
   const play = async (how?: "next") => {
     // A second press while the first is on its way is not a second song.
@@ -83,8 +98,11 @@ export function PickRow({
           </small>
         </span>
       </span>
+      {children}
       {locked ? (
-        <span className="len num">{formatTime(song.durationMs)}</span>
+        song.durationMs === undefined ? null : (
+          <span className="len num">{formatTime(song.durationMs)}</span>
+        )
       ) : (
         <>
           {busy && !note ? (

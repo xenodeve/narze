@@ -38,6 +38,24 @@
   font-size: 1.375rem;
 }
 
+/* a page's title with that page's own link or tabs beside it, which add nothing to its height */
+.titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 12px;
+}
+
+.titlerow .ptitle {
+  margin: 0;
+}
+
+.titlerow > :not(.ptitle) {
+  margin-block: -8px;
+}
+
 .lead {
   margin: 12px 0 4px;
   color: var(--ink-2);
