@@ -10,4 +10,4 @@ security layers of a feature, written before its implementation plan. Status: `L
 
 | File | Status | What it specifies |
 |------|--------|-------------------|
-| _(none yet)_ | | |
+| [2026-12-23-dashboard-ux-design.md](2026-12-23-dashboard-ux-design.md) | LIVING (PRD #184, issues #185–#200) | Dashboard UX rework: mobile-first player, navigation, search, empty queue, sign-in, and the pictures kept outside the repo |
