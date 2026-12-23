@@ -1,149 +1,74 @@
-/* The timeline (#197): the time each song started, and a line that runs from cover to cover. */
-.day {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.line {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row,
-.now {
-  --time: 44px;
-  --gap: 12px;
-  display: grid;
-  gap: var(--gap);
-}
-
+/* The timeline (#197): the time each song started, and a line that runs through the covers. */
 .row {
-  --cover: 40px;
   position: relative;
-  grid-template-columns: var(--time) var(--cover) minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
+  gap: 12px;
   min-height: 64px;
-  animation: row 360ms var(--ease) both;
-}
-
-@keyframes row {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-
-/* Above and below the cover, not behind it: the plain cover is see-through. */
-.row::before,
-.row::after {
-  content: "";
-  position: absolute;
-  left: calc(var(--time) + var(--gap) + var(--cover) / 2 - 1px);
-  width: 2px;
-  height: calc(50% - var(--cover) / 2);
-  background: var(--line);
 }
 
 .row::before {
+  content: "";
+  position: absolute;
   top: 0;
-}
-
-.row::after {
   bottom: 0;
+  left: 77px;
+  width: 2px;
+  background: var(--line);
 }
 
-.time {
+.row time {
+  flex: none;
+  width: 44px;
   color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
 }
 
-/* Played already: quieter than what plays now. */
-.picture {
-  display: block;
-  width: var(--cover);
-  height: var(--cover);
-  border-radius: var(--r1);
-  background-color: var(--fill);
-  object-fit: cover;
+/* Played already: quieter than what plays now. The line stays behind the cover. */
+.row > time + * {
+  position: relative;
   filter: saturate(0.35);
 }
 
-.text {
-  display: grid;
-  min-width: 0;
-}
-
-.title,
-.meta {
-  overflow: hidden;
+.row b {
   color: var(--ink-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.title {
-  font-weight: 600;
-}
-
-.meta {
-  margin: 0;
-  font-size: 0.8125rem;
+.row :global(.ib) {
+  margin-inline: -8px -4px;
 }
 
 .now {
-  grid-template-columns: var(--time) minmax(0, 1fr);
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
 }
 
 .nowLabel {
-  margin: 0;
+  flex: none;
+  width: 44px;
+  padding-top: 2px;
   font-size: 0.8125rem;
-  font-weight: 600;
-  white-space: nowrap;
+  line-height: inherit;
 }
 
 .card {
   display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  max-width: 460px;
   min-width: 0;
+  max-width: 460px;
 }
 
-.art {
-  display: block;
+.card .art {
   width: 100%;
   height: auto;
-  max-height: 34vh;
-  aspect-ratio: 16 / 9;
+  max-height: 24vh;
+  aspect-ratio: 16 / 10;
   border-radius: var(--r3);
-  background-color: var(--fill);
-  object-fit: cover;
-}
-
-.about {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px;
-}
-
-.nowTitle {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  /* Room for Thai marks, which the clipping would cut. */
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.note {
-  margin: 0;
-  color: var(--ink-2);
 }
 
 .none,
@@ -156,27 +81,18 @@
 
 .older {
   justify-content: center;
+  padding-top: 12px;
 }
 
-/* A ghost button (DESIGN.md §Button), on a 44px target. */
-.button {
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-  transition: border-color var(--t1) var(--ease);
-}
-
-.button:active {
-  transform: translateY(1px);
-}
-
-@media (hover: hover) {
-  .button:hover {
-    border-color: var(--ink-3);
+/* A phone's list starts right under the page's title: only assistive technology is told that it is today's. */
+@media (max-width: 900px) {
+  .day[data-ago="today"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

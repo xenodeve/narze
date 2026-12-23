@@ -1,12 +1,13 @@
 "use client";
 
+import { PlusSignIcon } from "@hugeicons/core-free-icons";
 import { byDay, type GuildSong, type Track } from "@narze/shared";
 import { useEffect, useRef, useState } from "react";
-import { AddButton } from "@/components/catalog";
 import { Thinking } from "@/components/catalog/thinking";
 import { Cover } from "@/components/cover";
-import { LikeButton, libraryTrack } from "@/components/like-button";
+import { IconButton } from "@/components/icon";
 import { LoadError } from "@/components/load-error";
+import { Meta } from "@/components/now-playing/meta";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { thaiDate, thaiTime } from "@/lib/format";
@@ -41,8 +42,8 @@ function NoGuild() {
   useFocusHandover(root);
   return (
     <div ref={root} className={styles.none}>
-      <p className={styles.note}>ยังไม่ได้เลือกเซิร์ฟเวอร์ เลือกแล้วจะเห็นเพลงที่เคยเล่นในนั้น</p>
-      <button type="button" className={styles.button} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <p className="sub">ยังไม่ได้เลือกเซิร์ฟเวอร์ เลือกแล้วจะเห็นเพลงที่เคยเล่นในนั้น</p>
+      <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         เลือกเซิร์ฟเวอร์
       </button>
       <SelectServer
@@ -75,6 +76,7 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
   const wide = useWide();
   const player = usePlayer(guildId, userId);
   const playing = player.status === "ready" ? (player.state?.current ?? null) : null;
+  const locked = player.status === "ready" && !player.permission.canControl;
   const { songs, retry, older, loadOlder } = useGuildSongs(
     guildId,
     player.status === "ready" ? (playing?.uri ?? "") : undefined,
@@ -100,12 +102,12 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
       {card}
       {byDay(past, Date.now()).map((day) => (
         <section key={day.key} aria-labelledby={`day-${day.key}`} data-testid="timeline-day">
-          <h2 id={`day-${day.key}`} className={styles.day}>
+          <h2 id={`day-${day.key}`} className={`lead ${styles.day}`} data-ago={day.ago}>
             {day.ago ? DAY[day.ago] : thaiDate(day.songs[0]?.playedAt ?? 0)}
           </h2>
-          <ol className={styles.line}>
+          <ol>
             {day.songs.map((song) => (
-              <Row key={song.id} song={song} play={play} />
+              <Row key={song.id} song={song} wide={wide} play={locked ? null : play} />
             ))}
           </ol>
         </section>
@@ -113,18 +115,15 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
       {songs.next !== null ? (
         <Older state={older} load={loadOlder} />
       ) : past.length > 0 ? (
-        <p className={styles.note}>ครบแล้ว ไม่มีเพลงเก่ากว่านี้</p>
+        <p className="empty">ครบแล้ว ไม่มีเพลงเก่ากว่านี้</p>
       ) : now ? (
-        <p className={styles.note}>ยังไม่มีเพลงก่อนหน้านี้</p>
+        <p className="empty">ยังไม่มีเพลงก่อนหน้านี้</p>
       ) : (
-        <p className={styles.note}>ยังไม่มีเพลงในประวัติ พอบอทเล่นเพลง เพลงจะขึ้นที่นี่ ยกเว้นเพลงในห้องเสียงที่สมาชิกบางคนมองไม่เห็น</p>
+        <p className="empty">ยังไม่มีเพลงในประวัติ พอบอทเล่นเพลง เพลงจะขึ้นที่นี่ ยกเว้นเพลงในห้องเสียงที่สมาชิกบางคนมองไม่เห็น</p>
       )}
     </>
   );
 }
-
-const by = (author: string, person: string | undefined) =>
-  `${author || "ไม่ทราบชื่อศิลปิน"}${person ? ` · ขอโดย ${person}` : ""}`;
 
 /** The song playing now, large, at the top of the line. It is controlled from the playing bar. */
 function NowCard({ track }: { track: Track }) {
@@ -137,34 +136,60 @@ function NowCard({ track }: { track: Track }) {
       </h2>
       <div className={styles.card}>
         <Cover className={styles.art} size={460} artwork={track.artworkUrl} uri={track.uri} />
-        <div className={styles.about}>
-          <div className={styles.text}>
-            <h3 className={styles.nowTitle}>{track.title}</h3>
-            <p className={styles.meta}>{by(track.author, track.requester.name)}</p>
-          </div>
-          <LikeButton track={libraryTrack(track)} />
-        </div>
+        <Meta track={track} heading="h3" />
       </div>
     </section>
   );
 }
 
-function Row({ song, play }: { song: GuildSong; play: Play }) {
+/**
+ * One play. A wide screen has the line: the time in front and the cover on it. A phone has a row like any
+ * other list's, with the time under the title. `play` is null for a user who may only watch.
+ */
+function Row({ song, wide, play }: { song: GuildSong; wide: boolean; play: Play | null }) {
   // Added again and playing at once, it moves up into the card.
   const root = useRef<HTMLLIElement>(null);
   useFocusHandover(root);
+  const time = (
+    <time className="num" dateTime={new Date(song.playedAt).toISOString()}>
+      {thaiTime(song.playedAt)}
+    </time>
+  );
+  // No name when that person turned sharing off.
+  const who = song.requester ? `ขอโดย ${song.requester.name}` : song.author || "ไม่ทราบชื่อศิลปิน";
+  const words = (
+    <span className="tx">
+      <b>{song.title}</b>
+      <small>
+        {wide ? null : <>{time}, </>}
+        {who}
+      </small>
+    </span>
+  );
+  const cover = <Cover artwork={song.thumbnail} uri={song.uri} />;
   return (
-    <li ref={root} className={styles.row} data-testid="timeline-song">
-      <time className={`mono num ${styles.time}`} dateTime={new Date(song.playedAt).toISOString()}>
-        {thaiTime(song.playedAt)}
-      </time>
-      <Cover className={styles.picture} artwork={song.thumbnail} uri={song.uri} />
-      <span className={styles.text}>
-        <span className={styles.title}>{song.title}</span>
-        {/* No name when that person turned sharing off. */}
-        <span className={styles.meta}>{by(song.author, song.requester?.name)}</span>
-      </span>
-      <AddButton title={song.title} onClick={() => play({ title: song.title, query: song.uri })} />
+    <li ref={root} className={wide ? styles.row : "row"} data-testid="timeline-song">
+      {wide ? (
+        <>
+          {time}
+          {cover}
+          {words}
+        </>
+      ) : (
+        <span className="hit">
+          {cover}
+          {words}
+        </span>
+      )}
+      {play ? (
+        <IconButton
+          icon={PlusSignIcon}
+          line={!wide}
+          label={`เพิ่ม ${song.title} ต่อคิว`}
+          title="เพิ่มต่อคิว"
+          onClick={() => play({ title: song.title, query: song.uri })}
+        />
+      ) : null}
     </li>
   );
 }
@@ -189,11 +214,11 @@ function Older({ state, load }: { state: "idle" | "loading" | "failed"; load: ()
   return (
     <div ref={root} className={styles.older}>
       {state === "failed" ? (
-        <p role="alert" className={styles.note}>
+        <p role="alert" className="empty">
           โหลดเพลงเก่าไม่ได้
         </p>
       ) : null}
-      <button type="button" className={styles.button} onClick={() => void load()}>
+      <button type="button" className="btn slim" onClick={() => void load()}>
         {state === "loading" ? "กำลังโหลด" : state === "failed" ? "ลองอีกครั้ง" : "ดูเพลงเก่ากว่านี้"}
       </button>
     </div>

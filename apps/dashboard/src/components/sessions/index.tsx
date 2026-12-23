@@ -8,7 +8,8 @@ import { SignedIn } from "@/components/catalog/browse";
 import { Thinking } from "@/components/catalog/thinking";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
-import { formatTime } from "@/components/now-playing/seek";
+import { PickRow } from "@/components/pick-row";
+import { SearchField } from "@/components/search-field";
 import type { PlayTarget } from "@/components/select-server";
 import { Tabs } from "@/components/tabs";
 import { initial } from "@/lib/format";
@@ -31,12 +32,7 @@ function SessionGuild({ session, size }: { session: Pick<SessionSummary, "guildI
   return <GuildIcon guildId={session.guildId} name={nameOf(session)} iconUrl={iconUrl} size={size} />;
 }
 
-/** Badge (DESIGN.md): mono pill; live state is the accent. */
-const Live = () => (
-  <span className={`mono ${styles.badge}`} data-tone="live">
-    Live
-  </span>
-);
+const Live = () => <span className={`mono ${styles.live}`}>Live</span>;
 
 function Faces({ people }: { people: SessionSummary["participants"] }) {
   return (
@@ -70,16 +66,18 @@ function History({ play }: { play: (target: PlayTarget) => void }) {
   const mine = useSearchParams().get("view") === "mine";
   const router = useRouter();
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>ประวัติ</h1>
-      <Tabs
-        label="ประวัติของใคร"
-        value={mine ? "/sessions?view=mine" : "/sessions"}
-        onChange={(href) => router.replace(href, { scroll: false })}
-        items={VIEWS}
-      />
+    <>
+      <div className="titlerow">
+        <h1 className="ptitle">เล่นไปแล้ว</h1>
+        <Tabs
+          label="ประวัติของใคร"
+          value={mine ? "/sessions?view=mine" : "/sessions"}
+          onChange={(href) => router.replace(href, { scroll: false })}
+          items={VIEWS}
+        />
+      </div>
       {mine ? <SessionList /> : <GuildTimeline play={play} />}
-    </div>
+    </>
   );
 }
 
@@ -141,37 +139,29 @@ function SessionList() {
 
   return (
     <>
-      <input
-        type="search"
-        className={styles.search}
-        placeholder="ค้นหาด้วยชื่อเซิร์ฟเวอร์ คน หรือเพลง"
-        aria-label="ค้นหาเซสชัน"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <SearchField value={query} onChange={setQuery} label="ค้นหาเซสชัน" placeholder="ค้นหาด้วยชื่อเซิร์ฟเวอร์ คน หรือเพลง" />
       {sessions === null ? (
         <Thinking label="กำลังโหลดประวัติการฟัง" />
       ) : sessions === "failed" ? (
         <LoadError>โหลดประวัติไม่ได้</LoadError>
       ) : sessions.length === 0 ? (
-        <p className={styles.meta}>
+        <p className="empty">
           {query.trim() ? "ไม่มีเซสชันที่ตรงกับคำค้นนี้" : "ยังไม่มีเซสชัน พอได้ฟังเพลงกับบอทในห้องเสียง ประวัติจะขึ้นที่นี่"}
         </p>
       ) : (
-        // Row (DESIGN.md): history is a hairline-ruled list, not cards.
-        <ul className={styles.rows}>
+        <ul>
           {sessions.map((s) => (
-            <li key={s.id} className={styles.row} data-testid="session-card">
-              <Link href={`/sessions/${encodeURIComponent(s.id)}`} className={styles.rowLink}>
-                <SessionGuild session={s} size={36} />
-                <span className={styles.text}>
-                  <span className={styles.rowHead}>
-                    <span className={styles.guild}>{nameOf(s)}</span>
+            <li key={s.id} className="row" data-testid="session-card">
+              <Link href={`/sessions/${encodeURIComponent(s.id)}`} className={`hit ${styles.session}`}>
+                <SessionGuild session={s} size={44} />
+                <span className="tx">
+                  <span className={styles.name}>
+                    <b>{nameOf(s)}</b>
                     {s.isActive ? <Live /> : null}
                   </span>
-                  <span className={`mono num ${styles.meta}`}>
+                  <small className="num">
                     {when(s.startTime)} · {s.trackCount} เพลง · {sessionLength(s)}
-                  </span>
+                  </small>
                 </span>
                 <Faces people={s.participants} />
               </Link>
@@ -185,10 +175,10 @@ function SessionList() {
 
 /** Spec #88: one session — who listened and every track, each playable again in the Current Guild. */
 export function SessionPage({ id }: { id: string }) {
-  return <SignedIn>{(play) => <SessionDetail id={id} play={play} />}</SignedIn>;
+  return <SignedIn>{(play, guild) => <SessionDetail id={id} play={play} guildId={guild?.id} />}</SignedIn>;
 }
 
-function SessionDetail({ id, play }: { id: string; play: (t: { title: string; query: string }) => void }) {
+function SessionDetail({ id, play, guildId }: { id: string; play: (target: PlayTarget) => void; guildId?: string }) {
   const [session, setSession] = useState<ListeningSession | "missing" | "failed" | null>(null);
   useEffect(() => {
     void getSession(id).then((found) => setSession(found ?? "failed"));
@@ -210,43 +200,41 @@ function SessionDetail({ id, play }: { id: string; play: (t: { title: string; qu
     ),
   );
   if (session === null) return <Thinking label="กำลังโหลดเซสชัน" />;
-  if (session === "missing") return <p role="alert">ไม่พบเซสชันนี้ หรือคุณไม่ได้อยู่ในเซสชันนี้</p>;
+  if (session === "missing")
+    return (
+      <p role="alert" className="empty">
+        ไม่พบเซสชันนี้ หรือคุณไม่ได้อยู่ในเซสชันนี้
+      </p>
+    );
   if (session === "failed") return <LoadError>โหลดเซสชันไม่สำเร็จ</LoadError>;
   return (
-    <div className={styles.page}>
-      <header className={styles.detailHead}>
-        <span className={styles.headIcon}>
-          <SessionGuild session={session} size={56} />
-        </span>
-        <h1 className={styles.title}>{nameOf(session)}</h1>
-        <p className={`mono num ${styles.meta}`}>
-          {when(session.startTime)} · {session.tracks.length} เพลง · {sessionLength(session)}
-          {session.isActive ? <Live /> : null}
-        </p>
-        <Faces people={session.participants} />
-      </header>
-      <ol className={styles.tracks}>
-        {session.tracks.map((t, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a session repeats tracks; rows are plays
-          <li key={`${t.playedAt}-${i}`} className={styles.track} data-testid="session-track">
-            <span className={styles.text}>
-              <span className={styles.trackTitle}>{t.title}</span>
-              <span className={styles.meta}>
-                {t.author} · ขอโดย {t.requester.name}
-              </span>
+    <>
+      <header className={styles.head}>
+        <SessionGuild session={session} size={56} />
+        <div>
+          <h1 className={`ptitle ${styles.title}`}>{nameOf(session)}</h1>
+          <p className={`by ${styles.facts}`}>
+            <span>
+              {when(session.startTime)} · {session.tracks.length} เพลง · {sessionLength(session)}
             </span>
-            <span className={`num ${styles.meta}`}>{formatTime(t.durationMs)}</span>
-            <button
-              type="button"
-              className={styles.icon}
-              onClick={() => play({ title: t.title, query: t.uri })}
-              aria-label={`เล่น ${t.title}`}
-            >
-              ▶
-            </button>
-          </li>
+            {session.isActive ? <Live /> : null}
+          </p>
+          <Faces people={session.participants} />
+        </div>
+      </header>
+      <ol>
+        {session.tracks.map((t, i) => (
+          <PickRow
+            // biome-ignore lint/suspicious/noArrayIndexKey: a session repeats tracks; rows are plays
+            key={`${t.playedAt}-${i}`}
+            guildId={guildId}
+            song={{ ...t, artist: t.author, artwork: t.thumbnail }}
+            note={`${t.author}, ขอโดย ${t.requester.name}`}
+            onPlay={play}
+            testId="session-track"
+          />
         ))}
       </ol>
-    </div>
+    </>
   );
 }
