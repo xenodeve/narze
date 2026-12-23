@@ -20,6 +20,7 @@ decision) · 🔴 **UNTRACKED** (MD-only, no GitHub issue — highest miss-risk)
 
 | Local Redis in `docker-compose.yml` has no password — **bound to 127.0.0.1 in #114**; production still needs `requirepass`/ACLs and a private network | 🟢 local / 🟡 prod | #142 | Apply when deploying |
 | Backend e2e `beforeAll` once timed out at ~5.4 s on the first full-suite run; not reproduced in 7 runs (mitigated with a 30 s hook timeout) | 🟡 | recurrence | If it recurs, time `createApp` vs `listen` |
+| Time from adding a song to hearing it: the Bot searches first, then joining voice and loading from YouTube overlap; not measured yet (#201 covers pause and skip only) | 🔴 | — | Time each step on a real node, then file an issue for the slowest |
 
 ## Track 2 — repo operating layer
 

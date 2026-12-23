@@ -6,6 +6,16 @@
 
 ---
 
+## #201 Pause and skip stop the audio about 0.3 s sooner (2026-12-23, branch `fix/201-pause-delay`)
+
+**Goal:** a pause or skip is heard sooner (it took just under a second, the same from the Dashboard and from Discord).
+
+**Root cause:** `bufferDurationMs: 400` in `infra/lavalink/application.yml`. Lavalink queues that much audio in its native sender, and queued packets are still sent after a pause or skip.
+
+**Change:** `bufferDurationMs` is 100. If a real node stutters, raise it to 200.
+
+**Validated:** Lavalink 4.2.2 against a fake Discord voice server, from the command to the last packet of the old audio. Before: pause 395 ms, skip 394 ms. With the changed file (its plugins left out): pause 98 ms, skip 92 ms, and 20 s of playback sent all 1,000 packets. Under load (8 players) a pause took 124-130 ms, against 422-427 ms at 400. Whether 100 stutters more than 400 is not settled: the measuring script's own stalls hid the difference. From reading the code, the silence between songs may grow by up to 300 ms. No automated test reads this file. Not yet heard in a real Discord voice channel.
+
 ## #181 YouTube artwork keeps the video's 16:9 shape (2026-11-10, branch `fix/181-youtube-16x9`)
 
 **Goal:** a YouTube track's picture is a landscape rectangle, the video's own shape (developer request).

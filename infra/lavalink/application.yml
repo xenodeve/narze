@@ -29,7 +29,10 @@ lavalink:
       vimeo: false
       http: true
       local: false
-    bufferDurationMs: 400
+    # Audio queued ahead of sending. It still plays after a pause or skip, so it adds this much delay
+    # before the old audio stops (#201; it was 400). It also covers pauses of the Java process: raise it
+    # to 200 if playback stutters.
+    bufferDurationMs: 100
     frameBufferDurationMs: 5000
     trackStuckThresholdMs: 10000
     playerUpdateInterval: 5
