@@ -23,15 +23,3 @@
   margin-bottom: 16px;
   border-radius: var(--r-pill);
 }
-
-/* On a phone it follows the song page, in the page's own scroll. */
-@media (max-width: 900px) {
-  .column {
-    --gap: clamp(24px, 4vw, 48px);
-    position: static;
-    height: auto;
-    overflow: visible;
-    padding: var(--gap) var(--gutter) calc(var(--gap) + var(--dock-h));
-    border-left: 0;
-  }
-}
