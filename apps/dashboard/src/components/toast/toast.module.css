@@ -18,5 +18,7 @@
   background: var(--surface);
   box-shadow: var(--shadow-menu);
   color: var(--ink);
+  /* It may name a server, which may be one long word. */
+  overflow-wrap: anywhere;
   pointer-events: auto;
 }

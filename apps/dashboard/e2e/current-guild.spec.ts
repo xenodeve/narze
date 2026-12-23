@@ -90,6 +90,7 @@ test("every page names the current server, and it changes from the top bar witho
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/guilds/${G_A}`);
+  await expect(name(page)).toContainText("Alpha Hall");
   for (const route of ["/", "/search", "/library", "/sessions", "/settings", `/guilds/${G_A}/settings`]) {
     await page.goto(route);
     await expect(name(page), route).toContainText("Alpha Hall");

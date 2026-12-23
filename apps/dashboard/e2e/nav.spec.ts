@@ -195,6 +195,7 @@ test("the song page in the left menu is the current server's, when it is still o
   // No server opened yet: home, where one is picked.
   await expect(song).toHaveAttribute("href", "/");
   await page.goto(`/guilds/${G_PLAIN}`);
+  await expect(page.getByTestId("current-guild")).toContainText("Zen room");
   await page.goto("/search");
   await expect(song).toHaveAttribute("href", `/guilds/${G_PLAIN}`);
   await song.click();

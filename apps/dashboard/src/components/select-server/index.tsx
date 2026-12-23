@@ -69,7 +69,7 @@ export function SelectServer({
       <h2 className={styles.title}>{forSong ? "เลือกเซิร์ฟเวอร์" : "เปลี่ยนเซิร์ฟเวอร์"}</h2>
       {adding ? <p className={styles.what}>เลือกครั้งเดียว แล้ว {adding} กับเพลงต่อ ๆ ไปจะเพิ่มที่นั่น</p> : null}
       {guilds === null ? (
-        // The top bar keeps this dialog on every page: closed, it must not load or run the orb.
+        // Closed, it must not load or run the orb.
         open ? (
           <Thinking label="กำลังโหลดเซิร์ฟเวอร์" />
         ) : null

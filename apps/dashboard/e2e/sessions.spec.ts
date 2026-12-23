@@ -205,6 +205,7 @@ test("before typing, Search offers my top-played and the current server's; a cli
   await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
   await expect(page.getByTestId("top-played")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "ชาร์ตเพลง" })).toHaveCount(0);
+  await expect(page.getByTestId("current-guild")).toContainText("Session Club");
 
   await page.goto("/search");
   await expect(server.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);
