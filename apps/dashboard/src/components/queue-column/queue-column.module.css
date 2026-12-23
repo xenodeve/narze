@@ -7,7 +7,7 @@
   min-width: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  padding: 20px var(--gutter) 20px 16px;
+  padding: 20px var(--gutter);
   border-left: 1px solid var(--line);
 }
 

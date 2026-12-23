@@ -38,10 +38,12 @@ export function PauseButton({
   disabled,
   className = "",
   size = "md",
+  icon = PLAY_ICON[size],
   children,
 }: ButtonProps & {
   paused: boolean;
   size?: keyof typeof PLAY_ICON;
+  icon?: number;
   /** Beside the icon: the button's name in words, on the phone's remote (#198). */
   children?: ReactNode;
 }) {
@@ -56,7 +58,7 @@ export function PauseButton({
       aria-pressed={!paused}
       data-testid="toggle-pause"
     >
-      <Icon icon={paused ? PlayIcon : PauseIcon} size={PLAY_ICON[size]} fill />
+      <Icon icon={paused ? PlayIcon : PauseIcon} size={icon} fill />
       {children}
     </button>
   );
@@ -129,7 +131,13 @@ export function Transport({
     <div role="group" aria-label="ควบคุมการเล่น" className={styles.transport}>
       <ShuffleButton state={state} run={run} disabled={disabled} />
       <RestartButton onClick={() => void run({ action: "previous" })} disabled={disabled} />
-      <PauseButton size={size} paused={paused} onClick={togglePause} disabled={disabled} />
+      <PauseButton
+        size={size}
+        icon={size === "xl" ? 30 : 26}
+        paused={paused}
+        onClick={togglePause}
+        disabled={disabled}
+      />
       <SkipButton onClick={() => void run({ action: "skip" })} disabled={disabled} />
       <LoopButton state={state} run={run} disabled={disabled} />
     </div>

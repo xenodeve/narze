@@ -106,6 +106,10 @@
   border: 0;
 }
 
+.item:last-child > :global(.row) {
+  min-height: 64px;
+}
+
 .pos {
   width: 24px;
   color: var(--ink-2);
@@ -153,6 +157,8 @@
 
 .invite :global(.lead) {
   margin-top: 0;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 /* A long name ends in an ellipsis; what comes after it is never cut. */

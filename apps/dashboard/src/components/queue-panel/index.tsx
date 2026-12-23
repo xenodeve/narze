@@ -332,7 +332,7 @@ export function QueuePanel({
                   {canEdit ? (
                     <SwipeRow
                       direction="left"
-                      height={63}
+                      height={i === shown.length - 1 ? 64 : 63}
                       radius={0}
                       rowColor="var(--bg)"
                       drawerColor={danger}
