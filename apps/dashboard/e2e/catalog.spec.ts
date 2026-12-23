@@ -3,6 +3,8 @@ import {
   Channels,
   type CommandResult,
   DEFAULT_REDIS_URL,
+  type GuildEvent,
+  GuildEventTypes,
   PlayerCommandSchema,
   type PlayerState,
   RedisKeys,
@@ -299,11 +301,17 @@ test("play now says what it cuts before the press, and can be undone after it (#
     lastSeekAt: null,
     voiceChannelId: "93",
   };
+  // The event too: the Backend may already remember this server as having no Player (ADR-0006).
+  const tell = (type: string, data: unknown) => {
+    const event: GuildEvent = { type, guildId: G_PLAY, revision: 1, sequence: 1, ts: Date.now(), data };
+    return redis.publish(Channels.guildEvents, JSON.stringify(event));
+  };
   await redis.set(RedisKeys.playerState(G_PLAY), JSON.stringify(state));
   await redis.set(
     RedisKeys.playerSummary(G_PLAY),
     JSON.stringify({ playing: false, queueLength: 0, voiceChannelId: "93" }),
   );
+  await tell(GuildEventTypes.playerState, state);
   try {
     await onSearch(page);
     await page.getByRole("searchbox", BOX).fill("lemon");
@@ -323,8 +331,13 @@ test("play now says what it cuts before the press, and can be undone after it (#
       }),
     );
     const undo = page.getByRole("button", { name: "เลิกทำ" });
-    const box = await undo.boundingBox();
-    expect(Math.min(box?.height ?? 0, box?.width ?? 0)).toBeGreaterThanOrEqual(44);
+    // Polled: the toast is a little smaller until it has come in.
+    await expect
+      .poll(async () => {
+        const box = await undo.boundingBox();
+        return Math.min(box?.height ?? 0, box?.width ?? 0);
+      })
+      .toBeGreaterThanOrEqual(44);
     answer = { ok: true };
     await undo.click();
     await expect(page.getByText("กลับไปเล่นเพลงเดิมต่อแล้ว")).toBeVisible();
@@ -346,5 +359,6 @@ test("play now says what it cuts before the press, and can be undone after it (#
     await expect(undo).toHaveCount(0);
   } finally {
     await redis.del(RedisKeys.playerState(G_PLAY), RedisKeys.playerSummary(G_PLAY));
+    await tell(GuildEventTypes.playerGone, null);
   }
 });
