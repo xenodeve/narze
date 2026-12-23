@@ -12,9 +12,11 @@ const dayTime = new Intl.DateTimeFormat("th-TH", {
   hour: "2-digit",
   minute: "2-digit",
 });
+const time = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit" });
 /** AC4 (#111): Thai dates, Buddhist year. */
 export const thaiDate = (ms: number) => day.format(ms);
 export const thaiDateTime = (ms: number) => dayTime.format(ms);
+export const thaiTime = (ms: number) => time.format(ms);
 
 export const kb = (bytes: number) =>
   bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;

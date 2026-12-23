@@ -14,6 +14,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The pill tabs, on a 44px touch target. */
+.views > button {
+  min-height: 44px;
+}
+
 .headIcon {
   grid-row: 1 / span 3;
   align-self: start;
@@ -168,12 +173,12 @@
   min-width: 0;
 }
 
-/* Button (DESIGN.md): icon = 36 circle. */
+/* A 44px target, like every song's button. */
 .icon {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 50%;
   background: transparent;

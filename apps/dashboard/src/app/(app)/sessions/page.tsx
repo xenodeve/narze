@@ -1,5 +1,11 @@
+import { Suspense } from "react";
 import { SessionsPage } from "@/components/sessions";
 
 export default function Sessions() {
-  return <SessionsPage />;
+  // Whose history is in the URL (useSearchParams needs a boundary).
+  return (
+    <Suspense>
+      <SessionsPage />
+    </Suspense>
+  );
 }

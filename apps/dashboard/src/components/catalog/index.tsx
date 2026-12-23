@@ -63,6 +63,15 @@ function TrackSub({ track, time = false }: { track: SearchTrack; time?: boolean 
   );
 }
 
+/** The round "+" at the end of a song's row: adds it to the end of the Queue. */
+export function AddButton({ title, onClick }: { title: string; onClick: () => void }) {
+  return (
+    <button type="button" className={styles.add} onClick={onClick} aria-label={`เพิ่ม ${title} ต่อคิว`} title="เพิ่มต่อคิว">
+      <PlusIcon />
+    </button>
+  );
+}
+
 /** A song in a list: like it, play it next, or add it to the end of the Queue (#190). */
 export function SongRow({ track, onPlay }: { track: SearchTrack; onPlay: (item: PlayTarget) => void }) {
   const item = { title: track.title, query: track.uri };
@@ -83,15 +92,7 @@ export function SongRow({ track, onPlay }: { track: SearchTrack; onPlay: (item: 
       >
         เล่นถัดไป
       </button>
-      <button
-        type="button"
-        className={styles.add}
-        onClick={() => onPlay(item)}
-        aria-label={`เพิ่ม ${track.title} ต่อคิว`}
-        title="เพิ่มต่อคิว"
-      >
-        <PlusIcon />
-      </button>
+      <AddButton title={track.title} onClick={() => onPlay(item)} />
     </li>
   );
 }
