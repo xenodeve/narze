@@ -12,6 +12,8 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ["@narze/shared"],
+  // Liked songs had their own page under the Library; now the Library page is the Liked page (#185).
+  redirects: async () => [{ source: "/library/liked", destination: "/library", permanent: false }],
 };
 
 export default config;
