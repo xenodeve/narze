@@ -6,11 +6,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Account } from "@/components/account";
 import { GuildIcon } from "@/components/guild-icon";
+import { LoadError } from "@/components/load-error";
 import { QueueColumn } from "@/components/queue-column";
 import BranchedMenu from "@/components/vendor/branched-menu/BranchedMenu";
 import { VoiceControl } from "@/components/voice";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
-import { useSession } from "@/lib/session";
+import { useSession, useUserId } from "@/lib/session";
 import { useSongLayout } from "@/lib/song-layout";
 import { useGuilds } from "@/lib/use-guilds";
 import { useWide } from "@/lib/use-wide";
@@ -111,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const guildId = /^\/guilds\/([^/]+)/.exec(pathname)?.[1] ?? "";
   const router = useRouter();
-  const userId = session.status === "signed-in" ? session.userId : "";
+  const userId = useUserId();
   const guilds = useGuilds(userId);
   const current = useCurrentGuild(userId);
   // Only a server of the user's: an Admin may open any other by its address.
@@ -166,7 +167,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
                 `page` motion; a search-param change (a tab) does not replay it (#172). */}
             <div key={pathname} className={styles.page} data-testid="page">
-              {children}
+              {/* A press loads the page again, which also gets the new code after a deploy (#192). */}
+              {session.status === "failed" ? <LoadError>โหลดบัญชีของคุณไม่ได้</LoadError> : children}
             </div>
           </main>
           {/* Its place is kept while the current server is not known yet, so the page does not jump. */}

@@ -10,7 +10,7 @@ import { LoadError } from "@/components/load-error";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { thaiDate, thaiTime } from "@/lib/format";
-import { useSession } from "@/lib/session";
+import { useUserId } from "@/lib/session";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { useGuildSongs } from "@/lib/use-guild-songs";
 import { retryGuilds } from "@/lib/use-guilds";
@@ -22,8 +22,7 @@ type Play = (target: PlayTarget) => void;
 
 /** The Current Guild's side of History (#197): the songs played there, for any of its members. */
 export function GuildTimeline({ play }: { play: Play }) {
-  const session = useSession();
-  const userId = session.status === "signed-in" ? session.userId : "";
+  const userId = useUserId();
   const current = useCurrentGuild(userId);
   if (current.status === "loading") return <Thinking label="กำลังโหลดประวัติ" />;
   if (current.status === "failed") {
