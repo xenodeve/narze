@@ -474,3 +474,21 @@ test("it fits a phone and the narrow column, under the page and in the Queue she
   await expect(sheet.getByTestId("queue-row")).toHaveCount(1);
   await expect(sheet).toHaveAttribute("data-up", "true");
 });
+
+test("how long ago a song played moves on by itself while nothing else happens (#195)", async ({ page }) => {
+  // The panel's minute, made short.
+  await page.addInitScript(() => {
+    const real = window.setInterval;
+    window.setInterval = ((run: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      real(run, ms === 60_000 ? 100 : ms, ...rest)) as typeof window.setInterval;
+  });
+  await answers(page, [song("Lemon")], []);
+  await enter(page);
+  await expect(recent(page)).toHaveText([/^Lemon.*Ton เลือก เมื่อกี้$/]);
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 5 * 60_000;
+  });
+  await expect(recent(page)).toHaveText([/^Lemon.*Ton เลือก 5 นาทีก่อน$/]);
+});

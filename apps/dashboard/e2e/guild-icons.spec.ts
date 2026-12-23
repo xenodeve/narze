@@ -51,3 +51,9 @@ test("the home list and the server picker show each guild's icon; the picker lis
   await expect(rows.last()).toContainText("ล็อก");
   await expect(rows.last().getByTestId("guild-icon")).toHaveAttribute("src", icon(G_LOCKED, "aa11"));
 });
+
+test("without an icon a server shows its first letter, not a Thai leading vowel (#170)", async ({ page }) => {
+  await setFakeDiscordUser(omi, [{ id: G_OPEN, name: "เพื่อน", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Omi");
+  await expect(page.getByTestId("guild-row").getByTestId("guild-icon-monogram")).toHaveText("พ");
+});

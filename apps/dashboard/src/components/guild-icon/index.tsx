@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { initial } from "@/lib/format";
 import styles from "./guild-icon.module.css";
 
 /**
@@ -52,7 +53,7 @@ export function GuildIcon({
       data-testid={monogramTestId}
       data-guild-id={guildId}
     >
-      {Array.from(name.trim())[0]?.toUpperCase() ?? "?"}
+      {initial(name.trim()).toUpperCase()}
     </span>
   );
 }

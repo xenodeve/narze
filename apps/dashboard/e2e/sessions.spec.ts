@@ -8,6 +8,7 @@ import {
   PlayerCommandSchema,
   RedisKeys,
   sessionEvent,
+  sessionSummary,
   trackKey,
 } from "@narze/shared";
 import { expect, test } from "@playwright/test";
@@ -237,4 +238,57 @@ test("before typing, Search offers my top-played and the current server's; a cli
   const box = await heading.evaluate((el) => ({ content: el.scrollWidth, own: el.clientWidth }));
   expect(box.content).toBeLessThanOrEqual(box.own);
   expect(box.own).toBeLessThanOrEqual(320);
+});
+
+test("the sessions I listened to are those of the last search, and a failed refresh keeps them (#197)", async ({
+  page,
+}) => {
+  await setFakeDiscordUser(nok, [{ id: G, name: "Session Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Nok");
+  let connections = 0;
+  let drop: () => Promise<void> = async () => {};
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    connections += 1;
+    ws.connectToServer();
+    drop = () => ws.close();
+  });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const asked: Array<string | null> = [];
+  let failing = false;
+  await page.route(
+    (at) => at.pathname === "/api/sessions",
+    async (route) => {
+      const q = new URL(route.request().url()).searchParams.get("q");
+      asked.push(q);
+      if (failing) return route.fulfill({ status: 503 });
+      if (q === "le") await held;
+      await route.fulfill({ json: [sessionSummary(session({ id: `${G}-1`, guildName: `Found ${q}` }))] });
+    },
+  );
+  await page.goto("/sessions?view=mine");
+  const card = page.getByTestId("session-card");
+  await expect(card).toContainText("Found null");
+  const box = page.getByRole("searchbox", { name: "ค้นหาเซสชัน" });
+  await box.fill("le");
+  await expect.poll(() => asked).toContain("le");
+  await box.fill("lemon");
+  await expect(card).toContainText("Found lemon");
+  release();
+  await page.waitForTimeout(500);
+  await expect(card).toContainText("Found lemon");
+
+  // The connection drops and comes back, but the list cannot be read again.
+  failing = true;
+  const [before, seen] = [asked.length, connections];
+  await drop();
+  await expect.poll(() => connections, { timeout: 15_000 }).toBeGreaterThan(seen);
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
+  await page.waitForTimeout(500);
+  await expect(card).toContainText("Found lemon");
+  // Another search that fails says so: these rows are not its answer.
+  await box.fill("lemon tree");
+  await expect(page.getByText("โหลดประวัติไม่ได้")).toBeVisible();
 });

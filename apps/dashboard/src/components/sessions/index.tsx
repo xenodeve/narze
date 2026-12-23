@@ -12,7 +12,7 @@ import { formatTime } from "@/components/now-playing/progress";
 import type { PlayTarget } from "@/components/select-server";
 import { initial } from "@/lib/format";
 import { getSession, listSessions, sessionLength, useSessionEvents } from "@/lib/history";
-import { useSession } from "@/lib/session";
+import { useUserId } from "@/lib/session";
 import { onSocketEvents } from "@/lib/socket";
 import { useGuildIconUrl } from "@/lib/use-guilds";
 import pill from "@/styles/pill-tabs.module.css";
@@ -27,8 +27,7 @@ const summaryOf = ({ track: _, ...summary }: SessionEvent): SessionSummary => su
 
 /** The session's server, by its own icon (#170); the session keeps only the name it had then. */
 function SessionGuild({ session, size }: { session: Pick<SessionSummary, "guildId" | "guildName">; size: number }) {
-  const auth = useSession();
-  const iconUrl = useGuildIconUrl(auth.status === "signed-in" ? auth.userId : "", session.guildId);
+  const iconUrl = useGuildIconUrl(useUserId(), session.guildId);
   return <GuildIcon guildId={session.guildId} name={nameOf(session)} iconUrl={iconUrl} size={size} />;
 }
 
@@ -108,20 +107,30 @@ function SessionList() {
   const [epoch, setEpoch] = useState(0);
   // Live sessions that arrive while the list is still loading; that list may predate them.
   const early = useRef<SessionSummary[]>([]);
+  /** The search whose sessions are shown. */
+  const shown = useRef("");
   // The search runs on the server (server name, people, tracks), a moment after typing stops.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `epoch` only asks for a fresh read
   useEffect(() => {
+    let live = true;
     const timer = setTimeout(
       () => {
         void listSessions(query).then((list) => {
-          if (!list) return setSessions("failed");
+          // Overtaken by a later search.
+          if (!live) return;
+          // The same search again, after a reconnect: what it found before is still worth showing.
+          if (!list) return setSessions((now) => (Array.isArray(now) && shown.current === query ? now : "failed"));
+          shown.current = query;
           const waiting = early.current.splice(0);
           setSessions(waiting.reduce((all, s) => upsert(all, s, Boolean(query.trim())), list));
         });
       },
       query ? 250 : 0,
     );
-    return () => clearTimeout(timer);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [query, epoch]);
   useEffect(() => onSocketEvents({ [SocketEvents.sessionReady]: () => setEpoch((n) => n + 1) }), []);
   useSessionEvents(
