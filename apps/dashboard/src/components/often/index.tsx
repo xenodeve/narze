@@ -33,6 +33,10 @@ export function useOften(guildId: string | null | undefined, limit: number): Top
   return songs;
 }
 
+/** Their artists, as words to try in a search: as many as one line has room for. */
+export const artistsOf = (songs: TopSong[] | null) =>
+  [...new Set(songs?.map((s) => s.artist).filter(Boolean))].slice(0, 4);
+
 /** The songs played most (spec #84), to start from; nothing where there are none yet. */
 export function Often({ limit = 4, ...props }: OftenProps) {
   return <OftenList {...props} limit={limit} songs={useOften(props.mine ? null : props.guildId, limit)} />;

@@ -1,16 +1,3 @@
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 8px;
-  margin: 12px 0 4px;
-}
-
-.head :global(.lead) {
-  margin: 0;
-}
-
 .rows [data-move="up"] {
   /* --ok as text is under 4.5:1 on paper (#114): darkened toward ink. */
   color: color-mix(in srgb, var(--ok) 75%, var(--ink));

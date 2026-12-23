@@ -54,6 +54,10 @@
   line-height: inherit;
 }
 
+.now > :global(.idle) {
+  flex: 1;
+}
+
 .card {
   display: grid;
   flex: 1;
@@ -69,6 +73,10 @@
   max-height: 24vh;
   aspect-ratio: 16 / 10;
   border-radius: var(--r3);
+}
+
+.card :global(.marks) {
+  margin-inline: -8px -4px;
 }
 
 .none,

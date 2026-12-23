@@ -64,6 +64,23 @@
   line-height: 1.4;
 }
 
+/* a section's title with tabs at its end, or the tabs alone in its place; they add nothing to its height */
+.leadrow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 1.225rem;
+  margin: 12px 0 4px;
+}
+
+.leadrow > .lead {
+  flex: none;
+  margin: 0;
+}
+
 .sub {
   color: var(--ink-2);
   font-size: 0.9375rem;
@@ -396,6 +413,20 @@ input[type="range"]:disabled::-moz-range-thumb {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
+}
+
+/* Too many for the line, they scroll in it. The padding is where a pill still takes a press, which would be cut off. */
+.leadrow > .tabs {
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin: -14px -3px;
+  padding: 5px 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.leadrow > .tabs > * {
+  flex: none;
 }
 
 /* one song in a list */
