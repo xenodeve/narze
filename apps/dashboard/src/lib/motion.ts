@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Whether a WebGL canvas (the voice sheet's Strands, the sign-in page) may run (DESIGN.md §8): WebGL2 present, and not `?fx=0`, reduced
+ * Whether a WebGL canvas (the voice sheet's Strands) may run (DESIGN.md §8): WebGL2 present, and not `?fx=0`, reduced
  * motion, a low-memory device or Save-Data. Otherwise a still picture stands in.
  */
 export function canAnimate(): boolean {

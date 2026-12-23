@@ -1,9 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { VoicePicker } from "@/components/controls/voice-picker";
 import { usePresence } from "@/lib/use-presence";
 import { offerVoiceChannel } from "@/lib/voice-channel";
+
+// Only an owner who has something to choose needs it (#187).
+const VoicePicker = dynamic(() => import("@/components/controls/voice-picker").then((m) => m.VoicePicker), {
+  ssr: false,
+});
 
 /** An owner with no Player chooses where the Bot goes: before the first song, or when it turns out to be needed. */
 export function VoiceChoice({ guildId }: { guildId: string }) {
