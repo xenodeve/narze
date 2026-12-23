@@ -148,7 +148,8 @@ const ROUTES: Array<[string, (page: Page) => ReturnType<Page["locator"]>]> = [
   ["/library", (p) => p.getByRole("main").filter({ hasText: "Gurenge" }).filter({ hasText: "A11y list" })],
   // With the admin entry, which arrives last.
   ["/settings", (p) => p.getByRole("link", { name: "แอดมิน" })],
-  ["/sessions", (p) => p.getByTestId("session-card").first()],
+  ["/sessions", (p) => p.getByTestId("timeline-song").first()],
+  ["/sessions?view=mine", (p) => p.getByTestId("session-card").first()],
   [`/sessions/${SESSION}`, (p) => p.getByTestId("session-track").first()],
   ["/artist/a1", (p) => p.getByRole("heading", { name: "YOASOBI" })],
   ["/album/al2", (p) => p.getByRole("heading", { name: "THE BOOK" })],
@@ -189,22 +190,29 @@ test.beforeAll(async () => {
     is_active: false,
     participants: [{ ...lemon.requester, joinedAt: 1_700_000_000_000 }],
     participant_ids: [dev.id],
-    track_count: 1,
+    track_count: 2,
   });
-  await db.from("listening_session_tracks").insert({
-    session_id: SESSION,
-    seq: 0,
-    guild_id: G,
-    title: lemon.title,
-    author: lemon.author,
-    uri: lemon.uri,
-    thumbnail: null,
-    duration_ms: 200_000,
-    played_at: lemon.playedAt,
-    requester_id: lemon.requester.id,
-    requester_name: lemon.requester.name,
-    requester_avatar_url: lemon.requester.avatarUrl,
-  });
+  // The second one is recent and from a channel everyone sees, so the History timeline shows it (#197).
+  await db.from("listening_session_tracks").insert(
+    [
+      { ...lemon, visible: null },
+      { ...lemon, ...track("Gunjou"), playedAt: Date.now(), visible: true },
+    ].map((t, seq) => ({
+      session_id: SESSION,
+      seq,
+      guild_id: G,
+      title: t.title,
+      author: t.author,
+      uri: t.uri,
+      thumbnail: null,
+      duration_ms: 200_000,
+      played_at: t.playedAt,
+      requester_id: t.requester.id,
+      requester_name: t.requester.name,
+      requester_avatar_url: t.requester.avatarUrl,
+      channel_visible: t.visible,
+    })),
+  );
   await db.rpc("record_play", {
     p_guild: G,
     p_user: dev.id,

@@ -16,4 +16,5 @@ export * from "./search";
 export * from "./settings";
 export * from "./sources";
 export * from "./status";
+export * from "./timeline";
 export * from "./voice-intent";

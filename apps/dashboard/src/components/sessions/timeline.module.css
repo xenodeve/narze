@@ -1,0 +1,182 @@
+/* The timeline (#197): the time each song started, and a line that runs from cover to cover. */
+.day {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.line {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row,
+.now {
+  --time: 44px;
+  --gap: 12px;
+  display: grid;
+  gap: var(--gap);
+}
+
+.row {
+  --cover: 40px;
+  position: relative;
+  grid-template-columns: var(--time) var(--cover) minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 64px;
+  animation: row 360ms var(--ease) both;
+}
+
+@keyframes row {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Above and below the cover, not behind it: the plain cover is see-through. */
+.row::before,
+.row::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--time) + var(--gap) + var(--cover) / 2 - 1px);
+  width: 2px;
+  height: calc(50% - var(--cover) / 2);
+  background: var(--line);
+}
+
+.row::before {
+  top: 0;
+}
+
+.row::after {
+  bottom: 0;
+}
+
+.time {
+  color: var(--ink-2);
+}
+
+/* Played already: quieter than what plays now. */
+.picture {
+  display: block;
+  width: var(--cover);
+  height: var(--cover);
+  border-radius: var(--r1);
+  background-color: var(--fill);
+  object-fit: cover;
+  filter: saturate(0.35);
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+}
+
+.title,
+.meta {
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.meta {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.now {
+  grid-template-columns: var(--time) minmax(0, 1fr);
+}
+
+.nowLabel {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.card {
+  display: grid;
+  gap: 10px;
+  max-width: 460px;
+  min-width: 0;
+}
+
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 34vh;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r3);
+  background-color: var(--fill);
+  object-fit: cover;
+}
+
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.nowTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  /* Room for Thai marks, which the clipping would cut. */
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.note {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.none,
+.older {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.older {
+  justify-content: center;
+}
+
+/* A ghost button (DESIGN.md §Button), on a 44px target. */
+.button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--t1) var(--ease);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+@media (hover: hover) {
+  .button:hover {
+    border-color: var(--ink-3);
+  }
+}

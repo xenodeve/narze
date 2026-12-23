@@ -2,18 +2,22 @@
 
 import { type ListeningSession, type SessionEvent, type SessionSummary, SocketEvents } from "@narze/shared";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SignedIn } from "@/components/catalog/browse";
 import { Thinking } from "@/components/catalog/thinking";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
 import { formatTime } from "@/components/now-playing/progress";
+import type { PlayTarget } from "@/components/select-server";
 import { initial } from "@/lib/format";
 import { getSession, listSessions, sessionLength, useSessionEvents } from "@/lib/history";
 import { useSession } from "@/lib/session";
 import { onSocketEvents } from "@/lib/socket";
 import { useGuildIconUrl } from "@/lib/use-guilds";
+import pill from "@/styles/pill-tabs.module.css";
 import styles from "./sessions.module.css";
+import { GuildTimeline } from "./timeline";
 
 /** The Bot could not read the server's name when the session started. */
 const nameOf = (s: Pick<SessionSummary, "guildName">) => s.guildName || "เซิร์ฟเวอร์ที่ไม่ทราบชื่อ";
@@ -53,9 +57,39 @@ function Faces({ people }: { people: SessionSummary["participants"] }) {
   );
 }
 
-/** Spec #88: the sessions I took part in; live ones update as they play. */
+const VIEWS = [
+  { mine: false, label: "ห้องนี้", href: "/sessions" },
+  { mine: true, label: "ที่ฉันฟัง", href: "/sessions?view=mine" },
+];
+
+/** History (#197): what was played in the Current Guild, or the sessions I took part in; which one is in the URL. */
 export function SessionsPage() {
-  return <SignedIn>{() => <SessionList />}</SignedIn>;
+  return <SignedIn>{(play) => <History play={play} />}</SignedIn>;
+}
+
+function History({ play }: { play: (target: PlayTarget) => void }) {
+  const mine = useSearchParams().get("view") === "mine";
+  const router = useRouter();
+  return (
+    <div className={styles.page}>
+      <h1 className={styles.title}>ประวัติ</h1>
+      <div role="tablist" aria-label="ประวัติของใคร" className={`${pill.tabs} ${styles.views}`}>
+        {VIEWS.map((v) => (
+          <button
+            key={v.href}
+            type="button"
+            role="tab"
+            aria-selected={v.mine === mine}
+            className={pill.tab}
+            onClick={() => router.replace(v.href, { scroll: false })}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {mine ? <SessionList /> : <GuildTimeline play={play} />}
+    </div>
+  );
 }
 
 /** Puts a live session into the list (newest first); while searching, only sessions already shown. */
@@ -66,6 +100,7 @@ function upsert(list: SessionSummary[], summary: SessionSummary, searching: bool
   return [summary, ...rest].sort((a, b) => b.startTime - a.startTime);
 }
 
+/** Spec #88: the sessions I took part in; live ones update as they play. */
 function SessionList() {
   const [sessions, setSessions] = useState<SessionSummary[] | null | "failed">(null);
   const [query, setQuery] = useState("");
@@ -104,8 +139,7 @@ function SessionList() {
   );
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>ประวัติการฟัง</h1>
+    <>
       <input
         type="search"
         className={styles.search}
@@ -144,7 +178,7 @@ function SessionList() {
           ))}
         </ul>
       )}
-    </div>
+    </>
   );
 }
 

@@ -86,7 +86,13 @@ test("a session shows up live, and its detail replays a track into a server (#10
   let guildFetches = 0;
   page.on("request", (r) => r.url().includes("/api/me/guilds") && r.method() === "GET" && guildFetches++);
   await page.goto("/sessions");
-  await expect(page.getByRole("heading", { name: "ประวัติการฟัง", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ประวัติ", level: 1 })).toBeVisible();
+  // My sessions are the other side of the switch, which is in the URL (#197).
+  await page.getByRole("tab", { name: "ที่ฉันฟัง" }).click();
+  await expect(page).toHaveURL("/sessions?view=mine");
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "ที่ฉันฟัง" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText(/^ยังไม่มีเซสชัน/)).toBeVisible();
   await expect(page.getByTestId("session-card")).toHaveCount(0);
 
   // Settled: the sidebar has its list. A row that appears later reads it, and fetches nothing (#170).
@@ -164,8 +170,9 @@ test("a session shows up live, and its detail replays a track into a server (#10
   expect(received.at(-1)).toMatchObject({ guildId: G, command: { action: "play" } });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // The Bot leaves voice: the session ends live on the open list.
-  await page.goto("/sessions");
+  // The Bot leaves voice: the session ends live on the open list, which Back leads to (#197).
+  await page.goBack();
+  await expect(page).toHaveURL("/sessions?view=mine");
   await expect(page.getByTestId("session-card").getByText("Live")).toHaveCount(1);
   // As the Bot does: the row first, then the announcement (a tab that reloads reads the row).
   const ended = Date.now();
