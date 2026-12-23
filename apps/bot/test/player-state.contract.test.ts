@@ -7,6 +7,8 @@ import {
   PlayerStateSchema,
   PlayerSummarySchema,
   RedisKeys,
+  type SessionEvent,
+  SessionEventSchema,
 } from "@narze/shared";
 import Redis from "ioredis";
 import { createPlayerPublisher, type PlayerView, toPlayerState } from "../src/music/player-state";
@@ -110,6 +112,40 @@ describe("publishing a Player State (Bot→Backend contract)", () => {
       queueLength: 1,
       voiceChannelId: "77",
     });
+  });
+
+  test("a Listening Session event is published as it is given, in the shape the Backend reads (#108, #194)", async () => {
+    const session: SessionEvent = {
+      id: `${GUILD}-1`,
+      guildId: GUILD,
+      guildName: "Club",
+      channelId: "77",
+      startTime: 1,
+      endTime: null,
+      isActive: true,
+      participants: [{ ...requester, joinedAt: 1 }],
+      trackCount: 7,
+      track: {
+        title: "now",
+        author: "A",
+        uri: "https://x.test/n",
+        thumbnail: null,
+        durationMs: 1,
+        playedAt: 1,
+        requester,
+      },
+    };
+    const heard = new Promise<{ type: string; data: unknown }>((resolve) =>
+      subscriber.on("message", (_c, raw) => {
+        const event = GuildEventSchema.parse(JSON.parse(raw));
+        if (event.guildId === GUILD && event.type === GuildEventTypes.sessionUpdate) resolve(event);
+      }),
+    );
+    await subscriber.subscribe(Channels.guildEvents);
+    await createPlayerPublisher(redis).session(GuildEventTypes.sessionUpdate, session);
+    const { data } = await heard;
+    expect(data).toEqual(session);
+    expect(SessionEventSchema.strict().parse(data)).toEqual(session);
   });
 
   test("on start, states left by a previous Bot process are swept and announced as gone", async () => {

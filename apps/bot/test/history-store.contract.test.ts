@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { localSupabase } from "@narze/fake-discord/supabase-local";
-import { type ListeningSession, trackKey } from "@narze/shared";
+import { trackKey } from "@narze/shared";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseHistoryStore } from "../src/history/history-store";
+import type { PlayedTrack, SessionRecord } from "../src/history/session-recorder";
 
 const G = "926000000000000001";
 const OTHER = "926000000000000002";
@@ -12,7 +13,15 @@ const db = createClient(url, secretKey, { auth: { persistSession: false } });
 const store = createSupabaseHistoryStore(db);
 const requester = { id: U, name: "Uma", avatarUrl: null };
 
-const session = (guildId: string, id: string): ListeningSession => ({
+const idol = { title: "Idol", author: "YOASOBI", uri: "https://x.test/i", thumbnail: null, durationMs: 1, requester };
+const played = (seq: number, channelVisible: boolean | null = true): PlayedTrack => ({
+  ...idol,
+  playedAt: 1_000 + seq,
+  seq,
+  channelVisible,
+});
+
+const session = (guildId: string, id: string, pending: PlayedTrack[] = [played(0)]): SessionRecord => ({
   id,
   guildId,
   guildName: "Club",
@@ -20,17 +29,9 @@ const session = (guildId: string, id: string): ListeningSession => ({
   startTime: 1_000,
   endTime: null,
   isActive: true,
-  tracks: [
-    {
-      title: "Idol",
-      author: "YOASOBI",
-      uri: "https://x.test/i",
-      thumbnail: null,
-      durationMs: 1,
-      playedAt: 1_000,
-      requester,
-    },
-  ],
+  trackCount: (pending.at(-1)?.seq ?? -1) + 1,
+  track: null,
+  pending,
   participants: [{ ...requester, joinedAt: 1_000 }],
 });
 
@@ -49,6 +50,42 @@ describe("Listening Sessions in Supabase, as the Bot writes them (#108)", () => 
       .select("guild_name, participant_ids, track_count")
       .eq("id", `${G}-1`);
     expect(data).toEqual([{ guild_name: "Club 2", participant_ids: [U], track_count: 1 }]);
+  });
+
+  test("each started track is one row, however often its save is repeated (#194)", async () => {
+    const id = `${G}-tracks`;
+    const rows = async () =>
+      (
+        await db
+          .from("listening_session_tracks")
+          .select("seq, guild_id, title, played_at, requester_id, channel_visible")
+          .eq("session_id", id)
+          .order("seq")
+      ).data;
+    const row = (seq: number, channel_visible: boolean | null) => ({
+      seq,
+      guild_id: G,
+      title: "Idol",
+      played_at: 1_000 + seq,
+      requester_id: U,
+      channel_visible,
+    });
+    await store.save(session(G, id, [played(0, true), played(1, false)]));
+    await store.save(session(G, id, [played(0, true), played(1, false)]));
+    expect(await rows()).toEqual([row(0, true), row(1, false)]);
+
+    // The next save knows nothing of the first two, and leaves them as they were.
+    await store.save(session(G, id, [played(2, null)]));
+    expect(await rows()).toEqual([row(0, true), row(1, false), row(2, null)]);
+    // The session's own row counts them and holds no list.
+    const { data } = await db.from("listening_sessions").select("track_count, tracks").eq("id", id);
+    expect(data).toEqual([{ track_count: 3, tracks: [] }]);
+    await db.from("listening_sessions").delete().eq("id", id);
+  });
+
+  test("a save whose tracks are refused fails, so the Bot keeps and retries it (#194)", async () => {
+    await expect(store.save(session(G, `${G}-refused`, [played(-1)]))).rejects.toThrow("save session tracks");
+    await db.from("listening_sessions").delete().eq("id", `${G}-refused`);
   });
 
   test("closing on restart ends this Bot's Guilds' active rows only, with the restart time", async () => {

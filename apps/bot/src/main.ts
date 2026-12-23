@@ -45,6 +45,7 @@ import {
   perGuildDebounce,
   publicVoiceChannels,
   sendableTextChannels,
+  visibleToEveryMember,
 } from "./voice-channels";
 
 const env = process.env;
@@ -95,6 +96,10 @@ const settings = db ? createGuildSettings(createSupabaseSettingsStore(db)) : nul
 const youtube = createYouTube({ apiKey: env.YOUTUBE_API_KEY });
 const spotify = createSpotify({ clientId: env.SPOTIFY_CLIENT_ID, clientSecret: env.SPOTIFY_CLIENT_SECRET });
 const publisher = redis ? createPlayerPublisher(redis) : null;
+const voiceChannel = (guildId: string, channelId: string) => {
+  const channel = client.guilds.cache.get(guildId)?.channels.cache.get(channelId);
+  return channel?.isVoiceBased() ? channel : null;
+};
 // Listening Sessions and Play History (#108). The local file keeps unsaved sessions across a crash.
 const history = db
   ? createHistory({
@@ -103,8 +108,12 @@ const history = db
       publish: (type, session) => void publisher?.session(type, session).catch(logFailure("publish session")),
       guildName: (guildId) => client.guilds.cache.get(guildId)?.name ?? "",
       members: (guildId, channelId) => {
-        const channel = client.guilds.cache.get(guildId)?.channels.cache.get(channelId);
-        return channel?.isVoiceBased() ? listenersOf(channel) : [];
+        const channel = voiceChannel(guildId, channelId);
+        return channel ? listenersOf(channel) : [];
+      },
+      visible: (guildId, channelId) => {
+        const channel = voiceChannel(guildId, channelId);
+        return channel && visibleToEveryMember(channel);
       },
       facts: (id) => youtube.videoFacts(id),
       log: (what, error) => console.warn(`[bot] ${what}: ${error instanceof Error ? error.message : error}`),
