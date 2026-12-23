@@ -476,7 +476,7 @@ test("keyboard only: Tab reaches playback and queue controls, they show focus, a
   await tabTo(page.getByTestId("toggle-pause"));
   await page.keyboard.press("Space");
   await expect.poll(() => heard).toContain("pause");
-  await tabTo(page.getByRole("button", { name: "เล่น Idol ตอนนี้" }));
+  await tabTo(page.getByRole("button", { name: "เล่นตอนนี้ Idol" }));
   await page.keyboard.press("Enter");
   await expect.poll(() => heard).toContain("playNow");
   await bot.quit();
