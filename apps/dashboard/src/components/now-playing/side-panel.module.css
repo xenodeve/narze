@@ -18,6 +18,21 @@
   color: var(--danger);
 }
 
+/* Beside "done" after a play now (#191). */
+.undo {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 /* A tab's pane fades in when shown (#174). */
 .pane:not([hidden]) {
   animation: pane var(--t1) var(--ease) backwards;

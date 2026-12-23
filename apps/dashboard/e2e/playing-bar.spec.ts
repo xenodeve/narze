@@ -313,7 +313,7 @@ test("on a phone the bar sits on the menu and covers neither the page's end nor 
 
   await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
-  await page.getByTestId("song-row").first().getByRole("button", { name: /^เล่น / }).click();
+  await page.getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
   const toast = page.getByText(/^เพิ่ม Lemon.* แล้ว$/);
   await expect(toast).toBeVisible();
   const note = await box(toast);

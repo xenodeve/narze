@@ -25,6 +25,8 @@ Glossary for the whole repo (single-context). When a term appears in **bold**, u
 
 **Queue Revision** — monotonic integer per **Guild**, bumped by every queue mutation and carried on every queue event so clients can drop stale or out-of-order updates and refetch on a gap.
 
+**Play Now** — starting a song at once in place of the current one, which is the **Cut Song**; the **Queue** keeps its order (`/skipplay`, and "เล่นเลย" on a **Catalog** search result, #191). With the Queue looping, the Cut Song goes to its end as in any skip. **Undo** brings the Cut Song back where it was and drops the song that cut it. The **Bot** remembers one Cut Song per **Player**, in memory only (not in the **Queue Snapshot**), and gives the undo id only to whoever pressed. Undo works once, and is refused when another song plays by then or the Queue changed.
+
 **Queue Snapshot** — local JSON file per **Guild** the **Bot** writes on every published change, every 10 s and on shutdown (queue, current track, position, volume, loop, **24/7**, voice and text channel, whether an **Operator Console** session is silent; tracks keep Lavalink's `encoded`, so they play again without a new search). Default location `.data/queue-snapshots/` (`QUEUE_SNAPSHOT_DIR`). Restored ~5 s after the Lavalink node is up (**Queue Recovery**), cleared when the **Player** is destroyed (queue end without 24/7, `/leave`, kicked). Not stored in Redis or Supabase, so it works in both modes. A hard kill restores the last write, at most ~10 s old.
 
 **Player State** — the published snapshot: current track, position + sync time, paused, volume, loop mode, **24/7**, queue, **Queue Revision**, voice channel. **Invalid Player State** = a snapshot with malformed track identity (missing uri, source or requester); it is never published.
@@ -81,7 +83,7 @@ Glossary for the whole repo (single-context). When a term appears in **bold**, u
 
 ## Cross-cutting
 
-**Catalog** — the Dashboard's browse side (#105): search in four source modes (Spotify Web API by default, Spotify through Lavalink, YouTube, YouTube Music), a top result, and artist, album and YouTube channel pages. A play from the Catalog goes to the **Current Guild**. The Backend asks Lavalink's REST API for tracks (ADR-0009).
+**Catalog** — the Dashboard's browse side (#105): search in four source modes (Spotify Web API by default, Spotify through Lavalink, YouTube, YouTube Music), a best match shown first in a large card (#190), and artist, album and YouTube channel pages. A song from the Catalog goes to the **Current Guild**, at the end of the **Queue** or right after the current song; the best match can also **Play Now**. The Backend asks Lavalink's REST API for tracks (ADR-0009).
 
 **Chart** — a ranked list of songs on the Search page, before anything is typed (#109, #185): Apple Music "Top Songs" for Thailand and the United States (ADR-0010), refreshed every 3 days. Rank movement is measured against the previous update. When the source is down the last copy is shown marked as such; with none, the Dashboard says the chart cannot load. A chart song plays like a typed `title artist`.
 
@@ -128,6 +130,8 @@ Dashboard ──REST/Socket.io──▶ Backend ──Redis pub/sub──▶ Bot
 **Queue** — รายการเพลงถัดไปตามลำดับที่ **Player** เป็นเจ้าของ ลำดับยึดตามนี้ การแก้คิวทุกครั้งจะเพิ่ม **Queue Revision**
 
 **Queue Revision** — ตัวเลขที่เพิ่มขึ้นอย่างเดียวต่อ **Guild** เพิ่มทุกครั้งที่แก้คิว และแนบไปกับทุก event ของคิว ให้ฝั่ง client ทิ้งข้อมูลเก่าหรือที่มาผิดลำดับได้ และดึงใหม่ทั้งชุดเมื่อเลขกระโดด
+
+**Play Now** — การเริ่มเพลงทันทีแทนเพลงปัจจุบัน เพลงที่ถูกแทนเรียกว่า **Cut Song** ส่วน **Queue** ยังเรียงเหมือนเดิม (`/skipplay` และปุ่ม "เล่นเลย" ในผลค้นหาของ **Catalog**, #191) ถ้าวนทั้งคิวอยู่ Cut Song จะไปต่อท้ายคิวเหมือนการข้ามเพลงทั่วไป **Undo** พา Cut Song กลับมาที่ตำแหน่งเดิม และทิ้งเพลงที่มาแทน **Bot** จำ Cut Song ได้หนึ่งเพลงต่อ **Player** ในหน่วยความจำเท่านั้น (ไม่อยู่ใน **Queue Snapshot**) และให้ id สำหรับ Undo เฉพาะคนที่กด ใช้ได้ครั้งเดียว และจะถูกปฏิเสธถ้าตอนนั้นเป็นเพลงอื่นแล้วหรือคิวเปลี่ยนไป
 
 **Queue Snapshot** — ไฟล์ JSON ในเครื่องหนึ่งไฟล์ต่อ **Guild** ที่ **Bot** เขียนทุกครั้งที่ publish การเปลี่ยนแปลง ทุก 10 วินาที และตอนปิด (คิว, เพลงปัจจุบัน, ตำแหน่ง, ระดับเสียง, ลูป, **24/7**, ห้องเสียงและห้องข้อความ เพลงเก็บ `encoded` ของ Lavalink ไว้ จึงเล่นซ้ำได้โดยไม่ต้องค้นใหม่) ที่เก็บเริ่มต้นคือ `.data/queue-snapshots/` (`QUEUE_SNAPSHOT_DIR`) กู้คืนประมาณ 5 วินาทีหลัง node ของ Lavalink พร้อม (**Queue Recovery**) และลบทิ้งเมื่อ **Player** ถูกทำลาย (คิวหมดโดยไม่เปิด 24/7, `/leave` หรือถูกเตะออก) ไม่เก็บใน Redis หรือ Supabase จึงใช้ได้ทั้งสองโหมด ถ้าถูก kill ฉับพลันจะได้สิ่งที่เขียนไว้ครั้งล่าสุด เก่าไม่เกินประมาณ 10 วินาที
 
@@ -185,7 +189,7 @@ Dashboard ──REST/Socket.io──▶ Backend ──Redis pub/sub──▶ Bot
 
 ## ใช้ข้ามส่วน
 
-**Catalog** — ฝั่งเลือกดูเพลงของ Dashboard (#105): ค้นหาได้สี่แหล่ง (ค่าเริ่มต้นคือ Spotify Web API, Spotify ผ่าน Lavalink, YouTube, YouTube Music) มี top result และมีหน้าศิลปิน หน้าอัลบั้ม และหน้าช่อง YouTube การกดเล่นจาก Catalog จะเพิ่มเพลงเข้า **Current Guild** Backend ขอรายการเพลงจาก REST API ของ Lavalink (ADR-0009)
+**Catalog** — ฝั่งเลือกดูเพลงของ Dashboard (#105): ค้นหาได้สี่แหล่ง (ค่าเริ่มต้นคือ Spotify Web API, Spotify ผ่าน Lavalink, YouTube, YouTube Music) แสดงผลลัพธ์ที่ตรงที่สุดก่อนในการ์ดใหญ่ (#190) และมีหน้าศิลปิน หน้าอัลบั้ม และหน้าช่อง YouTube เพลงจาก Catalog จะเข้า **Current Guild** โดยต่อท้าย **Queue** หรือเล่นต่อจากเพลงปัจจุบัน ส่วนผลลัพธ์ที่ตรงที่สุดใช้ **Play Now** ได้ด้วย Backend ขอรายการเพลงจาก REST API ของ Lavalink (ADR-0009)
 
 **Chart** — รายการเพลงจัดอันดับในหน้าค้นหา ตอนยังไม่ได้พิมพ์อะไร (#109, #185) ใช้ "Top Songs" ของ Apple Music สำหรับไทยและสหรัฐฯ (ADR-0010) รีเฟรชทุก 3 วัน การขยับอันดับวัดเทียบกับรอบอัปเดตก่อนหน้า ถ้าแหล่งข้อมูลล่มจะแสดง copy ล่าสุดพร้อมบอกว่าเป็นของเก่า ถ้าไม่มีเลย Dashboard จะบอกว่าชาร์ตโหลดไม่ได้ กดเพลงในชาร์ตแล้วเล่นเหมือนพิมพ์ `title artist` เอง
 

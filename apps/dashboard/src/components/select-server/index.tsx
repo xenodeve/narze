@@ -6,13 +6,15 @@ import { Thinking } from "@/components/catalog/thinking";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
 import { playPermissions } from "@/lib/catalog";
-import { REASON_TH } from "@/lib/control";
+import { type PlayHow, REASON_TH } from "@/lib/control";
 import styles from "./select-server.module.css";
 
 /** A track (or link) to play from a browse page. */
 export interface PlayTarget {
   title: string;
   query: string;
+  /** Absent: the end of the Queue. */
+  how?: PlayHow;
 }
 
 /**

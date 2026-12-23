@@ -26,7 +26,7 @@ export interface PlayRequest {
   next?: boolean;
   /** /playat: 0-based index in the upcoming queue (#102). */
   position?: number;
-  /** /skipplay: play it now, dropping the current track and keeping the queue (#102). */
+  /** Play Now (/skipplay #102, the Dashboard #191): cuts the current track and keeps the queue. */
   skipplay?: boolean;
   /**
    * Operator console (#112, spec #119): this Player posts nothing to Discord for the rest of its
@@ -53,7 +53,8 @@ const within = <T>(ms: number, promise: Promise<T>): Promise<T> =>
   Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
 
 export type PlayResult =
-  | { kind: "started"; track: Track }
+  /** `undo`: it cut a song, which `undoPlayNow` brings back with this id (#191). */
+  | { kind: "started"; track: Track; undo?: string }
   | { kind: "queued"; track: Track; position: number }
   | { kind: "playlist"; playlist: AddedPlaylist; started: boolean; firstPosition: number }
   | { kind: "error"; reason: "empty" | "unsupported" | "coming-soon" | "not-found" | "failed" };
@@ -80,7 +81,7 @@ export interface MusicOptions {
   voiceRetryMs?: [number, number];
   /** #108: Listening Sessions and Play History hear every track start and the Player leaving. */
   history?: {
-    /** `recovered`: Queue Recovery restarted this track; it is not a new play. */
+    /** `recovered`: Queue Recovery or an undone play now restarted this track; it is not a new play. */
     trackStarted(guildId: string, track: Track, voiceChannelId: string | null, recovered: boolean): void;
     playerGone(guildId: string): void;
   };
@@ -106,6 +107,21 @@ const TWENTY_FOUR_SEVEN = "narze.twentyFourSeven";
 const SILENT = "narze.silent";
 /** Queue Recovery is restoring this Player; the track start that follows clears it. */
 const RECOVERING = "narze.recovering";
+/** The song the last play now cut (#191). It goes with the Player: never in the Queue Snapshot. */
+const CUT = "narze.cut";
+/** The cut song an undo is bringing back; its track start clears it. */
+const RESUMED = "narze.resumed";
+
+/** What one play now replaced, and what it left behind. */
+interface Cut {
+  id: string;
+  track: LavalinkTrack;
+  positionMs: number;
+  /** The song that cut it. */
+  by: LavalinkTrack;
+  /** The upcoming queue once `by` plays: an undo needs it unchanged. */
+  left: LavalinkTrack[];
+}
 
 /**
  * Publishing is best-effort: playback must go on when Redis is down (ADR-0003), and lavalink-client
@@ -116,6 +132,8 @@ const warn = (what: string) => (error: unknown) =>
 
 const isSilent = (player: Player) => player.get<boolean | undefined>(SILENT) === true;
 const flagsOf = (player: Player): AnnounceFlags => player.get<AnnounceFlags | undefined>(FLAGS) ?? NO_FLAGS;
+/** lavalink-client's `position` keeps counting from its last update while the Player is paused. */
+const positionOf = (player: Player) => (player.paused ? player.lastPosition : player.position);
 const addedAtOf = (track: LavalinkTrack): number | undefined =>
   (track.userData as Record<string, unknown> | undefined)?.[ADDED_AT] as number | undefined;
 
@@ -135,6 +153,8 @@ async function spotifyOembedTitle(url: string): Promise<string | null> {
 
 /** The outcome of a queue edit that names its track (#102). */
 export type QueueEdit = "ok" | "invalid-index" | "stale";
+/** The outcome of undoing a play now (#191): used, replaced or never there, or the queue moved on. */
+export type UndoResult = "ok" | "undo-gone" | "undo-changed";
 
 export function createMusic({
   lavalink,
@@ -384,10 +404,13 @@ export function createMusic({
 
   async function onTrackStart(player: Player, track: LavalinkTrack | null): Promise<void> {
     if (!track) return;
+    // The cut song goes on where it was (#191): no fresh copy from the start, and not a new play.
+    const resumed = player.get<LavalinkTrack | undefined>(RESUMED) === track;
+    player.set(RESUMED, undefined);
     const addedAt = addedAtOf(track);
     // Spec #26 — swap a stale track as soon as it starts (v5 only fixed the metadata and kept
     // playing the stale one). The first moment of the old stream can still be heard.
-    if (addedAt !== undefined && now() - addedAt > STALE_AFTER_MS && track.info.uri) {
+    if (!resumed && addedAt !== undefined && now() - addedAt > STALE_AFTER_MS && track.info.uri) {
       const fresh = await player.search({ query: track.info.uri }, track.requester);
       const replacement = fresh.tracks[0] as LavalinkTrack | undefined;
       if (replacement) {
@@ -411,7 +434,7 @@ export function createMusic({
     const announceIt = shown !== null && announceAllowed && !isSilent(player);
     // The Dashboard first; the Discord notice is a slower round trip.
     await publish(player);
-    if (shown) history?.trackStarted(player.guildId, shown, player.voiceChannelId ?? null, recovered);
+    if (shown) history?.trackStarted(player.guildId, shown, player.voiceChannelId ?? null, recovered || resumed);
     if (shown && announceIt) {
       const channel = player.get<string | undefined>(TEXT_CHANNEL) ?? player.textChannelId ?? null;
       {
@@ -604,10 +627,21 @@ export function createMusic({
       if (request.skipplay) {
         // /skipplay: the new track plays now, the current one is dropped, the queue stays (spec #7).
         // No bump here: the track start that follows is the one revision for this edit.
+        const track = player.queue.current;
+        const rest = player.queue.tracks as LavalinkTrack[];
+        const cut: Cut = {
+          id: crypto.randomUUID(),
+          track,
+          positionMs: Math.max(0, Math.round(positionOf(player))),
+          by: first,
+          // With the queue looping, the skip puts the cut song at its end.
+          left: player.repeatMode === "queue" ? [...rest, track] : [...rest],
+        };
+        player.set(CUT, cut);
         await player.queue.add(first, 0);
         player.set(FLAGS, { ...flagsOf(player), skipplay: true });
         await player.skip();
-        return { kind: "started", track: shown };
+        return { kind: "started", track: shown, undo: cut.id };
       }
       const index = at === undefined ? undefined : Math.min(at, player.queue.tracks.length);
       await player.queue.add(first, index);
@@ -755,12 +789,39 @@ export function createMusic({
       return "ok";
     },
 
+    /**
+     * Undoes a play now (#191): the song it cut goes on where it was, the song that cut it is dropped.
+     * Once per play now, and only while that song still plays over the queue it left.
+     */
+    undoPlayNow(guildId: string, id: string): Promise<UndoResult> {
+      return serial(guildId, async () => {
+        const player = existing(guildId);
+        const cut = player?.get<Cut | undefined>(CUT);
+        if (!player || cut?.id !== id) return "undo-gone";
+        const tracks = player.queue.tracks as LavalinkTrack[];
+        const same = tracks.length === cut.left.length && tracks.every((t, i) => t === cut.left[i]);
+        if (player.queue.current !== cut.by || !same) return "undo-changed";
+        player.set(CUT, undefined);
+        // The looping queue's copy at the end: it is about to be the current song again.
+        if (tracks.at(-1) === cut.track) await player.queue.splice(tracks.length - 1, 1);
+        // The track start that follows is the one revision for this edit; no notice for it.
+        player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
+        player.set(RESUMED, cut.track);
+        await player.play({ clientTrack: cut.track, position: cut.positionMs, paused: false });
+        return "ok";
+      });
+    },
+
     /** Toggles pause; null when nothing is playing. */
     async togglePause(guildId: string): Promise<{ paused: boolean; track: Track | null } | null> {
       const player = existing(guildId);
       if (!player?.queue.current) return null;
+      // lavalink-client drops the time since its last update here, and counts a pause as played.
+      const positionMs = positionOf(player);
       if (player.paused) await player.resume();
       else await player.pause();
+      player.lastPosition = positionMs;
+      player.lastPositionChange = player.paused ? null : Date.now();
       await publish(player);
       return { paused: player.paused, track: toTrack(player.queue.current) };
     },

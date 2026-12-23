@@ -123,7 +123,26 @@ describe("commands relayed from the Backend reach the engine (#101)", () => {
     });
   });
 
+  test("play now says what undoes it, once; from idle there is nothing to undo (#191)", async () => {
+    const now = (query: string, voiceChannelId: string | null = null): PlayerAction => ({
+      action: "play",
+      query,
+      next: false,
+      now: true,
+      voiceChannelId,
+    });
+    expect(await send(now("lemon", "70"))).toEqual({ id: expect.any(String), ok: true });
+    const { undo } = await send(now("idol"));
+    expect(undo).toBeString();
+    const until = Date.now() + 2000;
+    while (music.status(GUILD)?.current?.title !== "Idol" && Date.now() < until) await Bun.sleep(10);
+    expect(await send({ action: "undoPlayNow", id: undo ?? "" })).toEqual({ id: expect.any(String), ok: true });
+    expect(music.status(GUILD)?.current?.title).toBe("Lemon");
+    expect(await send({ action: "undoPlayNow", id: undo ?? "" })).toMatchObject({ ok: false, error: "undo-gone" });
+  });
+
   test("an action with no player answers no-player", async () => {
     expect(await send({ action: "skip" })).toMatchObject({ ok: false, error: "no-player" });
+    expect(await send({ action: "undoPlayNow", id: "x" })).toMatchObject({ ok: false, error: "no-player" });
   });
 });

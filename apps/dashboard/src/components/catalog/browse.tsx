@@ -1,6 +1,6 @@
 "use client";
 
-import type { SearchTrack } from "@narze/shared";
+import type { GuildSummary, SearchTrack } from "@narze/shared";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { SignInPrompt } from "@/components/account";
 import { ChartPanel } from "@/components/charts";
@@ -9,13 +9,24 @@ import { type PlayTarget, SelectServer } from "@/components/select-server";
 import { Toast, type ToastMessage, toastOf } from "@/components/toast";
 import { TopPlayedPanel } from "@/components/top-played";
 import { type AlbumPage, type ArtistPage, type ChannelPage, catalogPage } from "@/lib/catalog";
-import { playInGuild } from "@/lib/control";
+import { type PlayHow, playInGuild, undoPlayNow } from "@/lib/control";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { useSession } from "@/lib/session";
 import { retryGuilds } from "@/lib/use-guilds";
 import styles from "./browse.module.css";
 import { CardLink, CatalogSearch, SongRow } from "./index";
 import { Thinking } from "./thinking";
+
+/** What a toast says about a song going into a server: on its way, done, and what failed. */
+const SAID: Record<PlayHow, (title: string, guild: string) => [string, string, string]> = {
+  add: (title, guild) => [`กำลังเพิ่ม ${title} ใน ${guild}`, `เพิ่ม ${title} ใน ${guild} แล้ว`, `เพิ่มใน ${guild} ไม่ได้`],
+  next: (title, guild) => [
+    `กำลังเพิ่ม ${title} ใน ${guild}`,
+    `เพิ่ม ${title} เป็นเพลงถัดไปใน ${guild} แล้ว`,
+    `เพิ่มใน ${guild} ไม่ได้`,
+  ],
+  now: (title, guild) => [`กำลังเปิด ${title} ใน ${guild}`, `เล่น ${title} ใน ${guild} แล้ว`, `เล่นใน ${guild} ไม่ได้`],
+};
 
 /**
  * Browse and Library pages need a signed-in user: the catalog, the Library and the play permissions
@@ -41,15 +52,25 @@ export function SignedIn({
   const adding = useRef(new Set<string>());
   const add = useCallback(async (to: { id: string; name: string }, target: PlayTarget) => {
     // A second press while the first is on its way is not a second song.
-    if (adding.current.has(target.query)) return;
-    adding.current.add(target.query);
-    setToast(toastOf(`กำลังเพิ่ม ${target.title} ใน ${to.name}`));
-    const result = await playInGuild(to.id, target.query).finally(() => adding.current.delete(target.query));
-    setToast(
-      toastOf(
-        result.ok ? `เพิ่ม ${target.title} ใน ${to.name} แล้ว` : `เพิ่มใน ${to.name} ไม่ได้: ${result.text ?? "ลองอีกครั้ง"}`,
-      ),
-    );
+    const how = target.how ?? "add";
+    const press = `${how} ${target.query}`;
+    if (adding.current.has(press)) return;
+    adding.current.add(press);
+    const [going, done, failed] = SAID[how](target.title, to.name);
+    setToast(toastOf(going));
+    const result = await playInGuild(to.id, target.query, how).finally(() => adding.current.delete(press));
+    if (!result.ok) return setToast(toastOf(`${failed}: ${result.text ?? "ลองอีกครั้ง"}`));
+    const { undo } = result;
+    if (!undo) return setToast(toastOf(done));
+    // The button stays for a moment while its toast leaves: it works once.
+    let used = false;
+    const run = async () => {
+      if (used) return;
+      used = true;
+      setToast(toastOf("กำลังเลิกทำ"));
+      setToast(toastOf((await undoPlayNow(to.id, undo)).text));
+    };
+    setToast(toastOf(done, { label: "เลิกทำ", run: () => void run() }));
   }, []);
   // Pressed before the servers were known: it goes on by itself once they are.
   useEffect(() => {
@@ -86,18 +107,23 @@ export function SearchPage() {
       {(play) => (
         <div className={styles.page}>
           <h1 className={styles.title}>ค้นหา</h1>
-          <CatalogSearch onPlay={play} idle={<Suggestions play={play} />} />
+          <GuildSearch play={play} />
         </div>
       )}
     </SignedIn>
   );
 }
 
-/** What Search offers before anything is typed (#185). */
-function Suggestions({ play }: { play: (target: PlayTarget) => void }) {
+/** The search, which says what "play now" would cut in the Current Guild (#191). */
+function GuildSearch({ play }: { play: (target: PlayTarget) => void }) {
   const session = useSession();
   const current = useCurrentGuild(session.status === "signed-in" ? session.userId : "");
   const guild = current.status === "ready" ? current.guild : null;
+  return <CatalogSearch onPlay={play} guildId={guild?.id} idle={<Suggestions guild={guild} play={play} />} />;
+}
+
+/** What Search offers before anything is typed (#185). */
+function Suggestions({ guild, play }: { guild: GuildSummary | null; play: (target: PlayTarget) => void }) {
   return (
     <div className={styles.suggestions}>
       <TopPlayedPanel guild={guild} onPlay={play} />
@@ -137,7 +163,7 @@ function Tracks({ tracks, play }: { tracks: SearchTrack[]; play: (t: PlayTarget)
   return (
     <ol className={styles.list}>
       {tracks.map((t) => (
-        <SongRow key={`${t.id}-${t.uri}`} track={t} onPlay={(x) => play({ title: x.title, query: x.uri })} />
+        <SongRow key={`${t.id}-${t.uri}`} track={t} onPlay={play} />
       ))}
     </ol>
   );
