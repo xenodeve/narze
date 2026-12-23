@@ -9,7 +9,6 @@ import { Skeleton } from "@/components/skeleton";
 import { setQueueHidden, useQueueHidden } from "@/lib/queue-hidden";
 import { useGuildSettings } from "@/lib/settings";
 import { usePlayer } from "@/lib/use-player";
-import { useWide } from "@/lib/use-wide";
 import styles from "./now-playing.module.css";
 import { Stage, type StageLayout } from "./stage";
 import { VoiceChoice } from "./voice-choice";
@@ -18,7 +17,7 @@ import { VoiceChoice } from "./voice-choice";
 const Often = dynamic(() => import("@/components/often").then((m) => m.Often), { ssr: false });
 
 /** The song page while its Player loads (#172): the real stage's place, so nothing moves when it lands. */
-export function PlayerSkeleton({ layout = "sheet" }: { layout?: StageLayout }) {
+function PlayerSkeleton({ layout = "sheet" }: { layout?: StageLayout }) {
   return (
     <div className={layout === "sheet" ? styles.page : undefined}>
       <div
@@ -43,7 +42,7 @@ export function PlayerSkeleton({ layout = "sheet" }: { layout?: StageLayout }) {
   );
 }
 
-/** Hides and shows the Queue beside the song page (#189). There is none beside it on a phone, nor this button. */
+/** Hides and shows the Queue beside the song page (#189). */
 function QueueToggle() {
   const hidden = useQueueHidden();
   return (
@@ -55,7 +54,7 @@ function QueueToggle() {
 }
 
 /**
- * Now Playing for one Guild (#100, #101): the stage with its controls, or the Bot at rest and what to
+ * Now Playing for one Guild on a wide screen (#100, #101): the stage with its controls, or the Bot at rest and what to
  * start with. Alone in the middle of the page as `sheet`, with its Queue in the app shell (#187); the two
  * other layouts have the Queue and adding songs beside it (#199).
  */
@@ -66,9 +65,8 @@ export function NowPlaying({
 }: {
   guildId: string;
   userId: string;
-  layout?: Exclude<StageLayout, "phone">;
+  layout?: StageLayout;
 }) {
-  const wide = useWide();
   const view = usePlayer(guildId, userId);
   const [settings] = useGuildSettings(guildId);
   if (view.status === "loading") return <PlayerSkeleton layout={layout} />;
@@ -104,7 +102,7 @@ export function NowPlaying({
     <div className={styles.page}>
       {stage}
       <div className={styles.foot}>
-        {wide ? <QueueToggle /> : null}
+        <QueueToggle />
         {voiceChoice}
       </div>
     </div>

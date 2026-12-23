@@ -27,7 +27,7 @@ interface RoomListProps {
 /** The user's servers, each with the song it plays now: the left menu, the phone's switch and Home. */
 export function RoomList({ guilds, currentId, onPick }: RoomListProps) {
   return (
-    <ul className={styles.rooms}>
+    <ul>
       {guilds.map((g) => {
         const song = songOf(g);
         const row = (

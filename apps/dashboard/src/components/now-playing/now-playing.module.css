@@ -30,16 +30,6 @@
   pointer-events: none;
 }
 
-/*
- * Idle ↔ playing (#174): what fills the stage is replaced, not cut. Each side enters on DESIGN.md's
- * expand timing (420 ms, --ease-soft), the words a beat after the picture. It mounts once per phase,
- * so a new track does not replay it (the title and the picture have their own swap and crossfade).
- */
-.art,
-.ctl {
-  animation: phase var(--t-glide) var(--ease-soft) backwards;
-}
-
 /* The picture reserves its box (CLS 0) and gets nothing tinted next to it (DESIGN.md §2 rule 7). */
 .art {
   position: relative;
@@ -79,7 +69,17 @@
   min-width: 0;
 }
 
-.art + .ctl {
+/*
+ * Idle ↔ playing (#174): what fills the stage is replaced, not cut. Each side enters on DESIGN.md's
+ * expand timing (420 ms, --ease-soft), the words a beat after the picture. It mounts once per phase,
+ * so a new track does not replay it (the title and the picture have their own swap and crossfade).
+ */
+.stage > .art,
+.stage > .ctl {
+  animation: phase var(--t-glide) var(--ease-soft) backwards;
+}
+
+.stage > .art + .ctl {
   animation-delay: 60ms;
 }
 
@@ -120,19 +120,6 @@
   }
 }
 
-/* The phone's player fills the screen: the picture gives way first, and nothing in here scrolls. */
-.stage[data-layout="phone"] {
-  align-content: space-between;
-  max-width: none;
-  height: 100%;
-  padding: 0 max(var(--gutter), env(safe-area-inset-right)) calc(12px + var(--below))
-    max(var(--gutter), env(safe-area-inset-left));
-}
-
-.stage[data-layout="phone"] .art {
-  width: min(100%, max(120px, 100dvh - 480px));
-}
-
 /* While its Player loads (#172), under the picture's place. */
 .lines {
   display: grid;
@@ -170,30 +157,5 @@
     opacity: 0;
     filter: blur(4px);
     transform: translateY(8px);
-  }
-}
-
-/* A phone held sideways, or a short window: the picture moves beside the controls. */
-@media (max-height: 560px) and (min-width: 560px) {
-  .stage[data-layout="phone"][data-playing] {
-    grid-template-columns: minmax(0, 2fr) minmax(348px, 3fr);
-    column-gap: 20px;
-    align-items: center;
-  }
-
-  .stage[data-layout="phone"][data-playing] > :first-child {
-    grid-column: 1 / -1;
-  }
-
-  .stage[data-layout="phone"] .art {
-    width: min(100%, max(80px, 100dvh - 220px));
-  }
-
-  .stage[data-layout="phone"] .ctl {
-    gap: 4px;
-  }
-
-  .stage[data-layout="phone"] :global(.song) {
-    -webkit-line-clamp: 1;
   }
 }

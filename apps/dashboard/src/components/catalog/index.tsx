@@ -25,7 +25,7 @@ import { LinkPlay } from "./link-play";
 import { Thinking } from "./thinking";
 
 /** Each source says in plain words what it searches (#176): no internal names like "Lavalink". */
-export const SOURCES: Array<{ value: SearchSource; label: string; hint: string }> = [
+const SOURCES: Array<{ value: SearchSource; label: string; hint: string }> = [
   { value: "spotify-api", label: "Spotify", hint: "ค้นจาก Spotify โดยตรง ได้ทั้งเพลง ศิลปิน และอัลบั้ม" },
   { value: "spotify", label: "Spotify ผ่านบอท", hint: "ค้นเพลงจาก Spotify ผ่านบอท แล้วเล่นจากแหล่งที่บอทหาเจอ" },
   { value: "youtube", label: "YouTube", hint: "ค้นทุกคลิปบน YouTube" },

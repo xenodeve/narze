@@ -88,7 +88,7 @@ function Past({ guildId, state, locked }: { guildId: string; state: PlayerState 
         {songs.next ? "+" : ""} เพลง
       </summary>
       {past.length === 0 ? <p className="empty">ห้องนี้ยังไม่เคยเล่นเพลง</p> : null}
-      <ul className="rows">
+      <ul>
         {past.map((s) => (
           <li key={s.id} className="row">
             <span className="hit">
@@ -135,14 +135,14 @@ function Popular({ guildId }: { guildId: string }) {
   if (chart === null) return null;
   return (
     <>
-      <h3 id={id} className="lead">
+      <h2 id={id} className="lead">
         เพลงฮิตในไทยตอนนี้
-      </h3>
+      </h2>
       {chart === "unavailable" ? (
         <p className="empty">ชาร์ตนี้ยังโหลดไม่ได้ แหล่งข้อมูลไม่ตอบ ลองใหม่ภายหลัง</p>
       ) : (
         <>
-          <ol className="rows" aria-labelledby={id}>
+          <ol aria-labelledby={id}>
             {chart.entries.slice(0, CHART_SHOWN).map((entry) => (
               <PickRow
                 key={entry.rank}

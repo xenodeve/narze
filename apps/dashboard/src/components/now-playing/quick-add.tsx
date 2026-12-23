@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useId } from "react";
 import type { PlayTarget } from "@/components/select-server";
 import { SkeletonRows } from "@/components/skeleton";
 import { addSong, sayAt, useAdded } from "@/lib/add-song";
-import styles from "./side-panel.module.css";
+import styles from "./quick-add.module.css";
 
 export { ADDED } from "@/lib/add-song";
 

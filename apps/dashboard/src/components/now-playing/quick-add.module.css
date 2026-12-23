@@ -1,12 +1,3 @@
-.panel {
-  display: grid;
-  /* An implicit column takes its content's min width (325px in a 284px slot at 1024px, #114). */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-content: start;
-  min-width: 0;
-}
-
 .done {
   margin: 0 0 12px;
   /* --ok as text is under 4.5:1 on paper (#114): darkened toward ink. */
@@ -31,16 +22,4 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
-}
-
-/* A tab's pane fades in when shown (#174). */
-.pane:not([hidden]) {
-  animation: pane var(--t1) var(--ease) backwards;
-}
-
-@keyframes pane {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
 }

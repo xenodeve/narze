@@ -79,11 +79,11 @@ export function Artwork({ picture, fail }: { picture: Picture | null; fail: (src
 }
 
 /** What the song has around it, which decides its shape (now-playing.module.css). */
-export type StageLayout = "sheet" | "split" | "rooms" | "phone";
+export type StageLayout = "sheet" | "split" | "rooms";
 
 /**
- * The song and its controls, or the Bot at rest while there is none: on the song page, in the two other
- * layouts and in the phone's player. Nothing behind it but the song's own colour.
+ * The song and its controls, or the Bot at rest while there is none: on the song page and in the two other
+ * layouts of a wide screen. Nothing behind it but the song's own colour.
  */
 export function Stage({
   guildId,
@@ -92,7 +92,6 @@ export function Stage({
   voice,
   layout,
   outfit,
-  head,
   idle,
 }: {
   guildId: string;
@@ -103,8 +102,6 @@ export function Stage({
   layout: StageLayout;
   /** What the Bot wears while nothing plays. */
   outfit?: AvatarOutfit;
-  /** Over the song, in the phone's player: it says how the voice connection is. */
-  head?: ReactNode;
   /** Under the Bot at rest: what to do about it. */
   idle?: ReactNode;
 }) {
@@ -126,7 +123,6 @@ export function Stage({
       style={{ "--mood": mood } as CSSProperties}
       aria-labelledby="now-title"
     >
-      {head}
       {state && track ? (
         <>
           <Artwork picture={picture} fail={failPicture} />
@@ -142,18 +138,13 @@ export function Stage({
                 onClick={() => void notify.toggle(!notify.optedIn)}
               />
             </Meta>
-            {head ? null : <VoiceLine voice={voice} />}
+            <VoiceLine voice={voice} />
             <Seek
               key={`progress:${track.uri}`}
               state={state}
               onSeek={permission.canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
             />
-            <Controls
-              state={state}
-              permission={permission}
-              playback={playback}
-              big={layout === "sheet" || layout === "phone"}
-            />
+            <Controls state={state} permission={permission} playback={playback} big={layout === "sheet"} />
           </div>
         </>
       ) : (

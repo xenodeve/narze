@@ -27,7 +27,7 @@ export function Found({ guildId, query }: { guildId: string; query: string }) {
   }
   if (found?.tracks.length) {
     return (
-      <ul className="rows" aria-label="ผลค้นหา" aria-busy={searching || undefined}>
+      <ul aria-label="ผลค้นหา" aria-busy={searching || undefined}>
         {found.tracks.map((t) => (
           <PickRow
             key={`${t.id}-${t.uri}`}
