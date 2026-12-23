@@ -121,6 +121,8 @@ interface Cut {
   by: LavalinkTrack;
   /** The upcoming queue once `by` plays: an undo needs it unchanged. */
   left: LavalinkTrack[];
+  /** `by` could not be loaded: the queue moved on by itself, nobody changed it. */
+  failed?: boolean;
 }
 
 /**
@@ -506,6 +508,15 @@ export function createMusic({
     }
   }
 
+  /** The song a play now cut goes on where it was (#191); once per play now. */
+  async function resumeCut(player: Player, cut: Cut): Promise<void> {
+    player.set(CUT, undefined);
+    // The track start that follows is the one revision for this edit; no notice for it.
+    player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
+    player.set(RESUMED, cut.track);
+    await player.play({ clientTrack: cut.track, position: cut.positionMs, paused: false });
+  }
+
   lavalink.on("playerSocketClosed", (player, payload) => {
     onVoiceClosed(player, payload.code, payload.reason, payload.byRemote).catch(warn("voice drop"));
   });
@@ -514,9 +525,20 @@ export function createMusic({
     onTrackStart(player, track as LavalinkTrack | null).catch(warn("track start"));
   });
   // Spec #27: the queue ended. Without 24/7 the Bot leaves; with it the Player stays as an Idle Player.
-  lavalink.on("queueEnd", (player) => {
-    const ended = is247(player) ? commit(player) : player.destroy().then(() => {});
+  lavalink.on("queueEnd", (player, track, payload) => {
+    const end = () => (is247(player) ? commit(player) : player.destroy().then(() => {}));
+    const cut = player.get<Cut | undefined>(CUT);
+    // #191: the song that cut another could not be loaded, and nothing is queued: the cut song goes on.
+    const ended =
+      cut && cut.by === track && (payload as { reason?: string }).reason === "loadFailed"
+        ? resumeCut(player, cut).catch(end)
+        : end();
     ended.catch(warn("queue end"));
+  });
+  // With songs queued the next one starts right after this event, so the cut song waits for an undo.
+  lavalink.on("trackEnd", (player, track, payload) => {
+    const cut = player.get<Cut | undefined>(CUT);
+    if (cut && cut.by === track && payload.reason === "loadFailed") player.set(CUT, { ...cut, failed: true });
   });
   lavalink.on("playerDestroy", (player, reason) => {
     publisher.gone(player.guildId).catch(warn("publish player gone"));
@@ -792,7 +814,8 @@ export function createMusic({
 
     /**
      * Undoes a play now (#191): the song it cut goes on where it was, the song that cut it is dropped.
-     * Once per play now, and only while that song still plays over the queue it left.
+     * Once per play now, and only while that song still plays over the queue it left, or could not be
+     * loaded and the next one plays.
      */
     undoPlayNow(guildId: string, id: string): Promise<UndoResult> {
       return serial(guildId, async () => {
@@ -800,15 +823,15 @@ export function createMusic({
         const cut = player?.get<Cut | undefined>(CUT);
         if (!player || cut?.id !== id) return "undo-gone";
         const tracks = player.queue.tracks as LavalinkTrack[];
-        const same = tracks.length === cut.left.length && tracks.every((t, i) => t === cut.left[i]);
-        if (player.queue.current !== cut.by || !same) return "undo-changed";
-        player.set(CUT, undefined);
-        // The looping queue's copy at the end: it is about to be the current song again.
-        if (tracks.at(-1) === cut.track) await player.queue.splice(tracks.length - 1, 1);
-        // The track start that follows is the one revision for this edit; no notice for it.
-        player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
-        player.set(RESUMED, cut.track);
-        await player.play({ clientTrack: cut.track, position: cut.positionMs, paused: false });
+        const holds = (list: LavalinkTrack[]) => tracks.length === list.length && tracks.every((t, i) => t === list[i]);
+        const [next, ...after] = cut.left;
+        // A looping queue also put the failed song at its end.
+        const movedOn = cut.failed && player.queue.current === next && (holds(after) || holds([...after, cut.by]));
+        if (!movedOn && !(player.queue.current === cut.by && holds(cut.left))) return "undo-changed";
+        // Without the looping queue's copy at the end: it is about to be the current song again.
+        const queue = cut.left.at(-1) === cut.track ? cut.left.slice(0, -1) : cut.left;
+        if (!holds(queue)) await player.queue.splice(0, tracks.length, queue);
+        await resumeCut(player, cut);
         return "ok";
       });
     },
