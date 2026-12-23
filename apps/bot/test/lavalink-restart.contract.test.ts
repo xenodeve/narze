@@ -270,16 +270,20 @@ describe("Lavalink restarts under a running Bot (#209)", () => {
 
   test("a node that goes away again before the song is back still brings it back once, at its place", async () => {
     await threeGuilds();
+    let absent = 0;
     for (let i = 0; i < 8; i++) {
       fake.stop();
       await away();
+      const since = Date.now();
+      await Bun.sleep(100);
+      absent += Date.now() - since;
       await startNode();
       await connected();
     }
     await until("Lemon plays on the last node", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
     await until("the Dashboard sees it play", async () => (await stateOf(PLAYING))?.paused === false);
     expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
-    expect(fake.player(PLAYING)?.position).toBeLessThanOrEqual(lemonByNow());
+    expect(fake.player(PLAYING)?.position).toBeLessThanOrEqual(lemonByNow() - absent);
     await until("Gurenge is back", () => fake.player(PAUSED)?.track?.info.title === "Gurenge");
     await Bun.sleep(100);
     expect(bot.music.status(PAUSED)?.paused).toBe(true);
