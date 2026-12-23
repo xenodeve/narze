@@ -65,6 +65,10 @@
     border-bottom: 0;
   }
 
+  .face .now > * {
+    padding-left: 0;
+  }
+
   .results {
     grid-area: 1 / 1 / 3 / 2;
     padding-block-start: 4px;

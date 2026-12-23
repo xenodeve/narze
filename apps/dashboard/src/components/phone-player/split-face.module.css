@@ -49,8 +49,17 @@
   }
 
   .tabs {
+    min-width: 0;
     padding-left: 0;
     border-top: 0;
+  }
+
+  .tabs > * {
+    flex-wrap: nowrap;
+    margin: -5px 0;
+    padding: 5px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .half {

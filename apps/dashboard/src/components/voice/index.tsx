@@ -116,7 +116,10 @@ export function VoiceControl({ guildId }: { guildId: string }) {
     if (!open) return;
     sheet.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape") return;
+      // It may be over a dialog, which stays.
+      event.preventDefault();
+      close();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
