@@ -14,6 +14,7 @@ import { useSession } from "@/lib/session";
 import { useGuilds } from "@/lib/use-guilds";
 import styles from "./app-shell.module.css";
 import { GuildSwitch } from "./guild-switch";
+import { Landing } from "./landing";
 import { BottomNav, SideNav } from "./main-nav";
 import { Room } from "./room";
 
@@ -170,6 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {userId && room ? (
         <Room key={room} guildId={room} userId={userId} songPage={songPage} onCover={setCovered} />
       ) : null}
+      {userId ? <Landing userId={userId} pathname={pathname} /> : null}
       {session.status === "signed-in" ? <BottomNav inert={covered} /> : null}
     </div>
   );

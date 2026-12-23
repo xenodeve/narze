@@ -10,6 +10,11 @@
   pointer-events: none;
 }
 
+/* Below the song page's own top row (its status, bell and fold button), over the artwork. */
+.top {
+  inset: calc(var(--nav-h) + 96px) 0 auto;
+}
+
 .toast {
   margin: 0;
   padding: 10px 16px;

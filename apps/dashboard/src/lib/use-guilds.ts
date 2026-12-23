@@ -18,8 +18,9 @@ const LOADING: GuildsView = { status: "loading" };
 
 /**
  * One store per signed-in user (#170): every caller (the sidebar, the home list, the sessions
- * list) shares one fetch and one socket subscription. The last list is kept for the tab, so a
- * page that mounts again shows it at once while it refreshes, instead of starting empty.
+ * list) shares one fetch and one socket subscription. The app shell keeps it open while the user is
+ * signed in, so a page that mounts shows the list at once. Signing out drops it: the next sign-in
+ * must not land by where the user was in voice before (#193).
  */
 interface Store {
   view: GuildsView;
@@ -101,6 +102,7 @@ export function useGuilds(userId: string): GuildsView {
         if (store.listeners.size === 0) {
           store.stop?.();
           store.stop = null;
+          stores.delete(userId);
         }
       };
     },

@@ -50,7 +50,7 @@ async function finish(): Promise<string | null> {
     window.close();
     return null;
   }
-  const back = takeReturnUrl();
+  const back = takeReturnUrl(ok);
   if (!ok) return back;
   window.location.replace(back);
   return null;

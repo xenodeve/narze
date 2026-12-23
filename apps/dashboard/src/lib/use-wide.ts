@@ -11,11 +11,10 @@ function subscribe(listener: () => void): () => void {
   return () => query.removeEventListener("change", listener);
 }
 
-/** Whether the screen has the desktop layout; for what should not even load on a phone. */
+/** Whether the screen has the desktop layout right now. */
+export const isWide = () => !window.matchMedia(NARROW).matches;
+
+/** The same, live; for what should not even load on a phone. */
 export function useWide(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => !window.matchMedia(NARROW).matches,
-    () => false,
-  );
+  return useSyncExternalStore(subscribe, isWide, () => false);
 }

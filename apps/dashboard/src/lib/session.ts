@@ -82,6 +82,7 @@ async function refresh(): Promise<void> {
 function start(): void {
   if (started) return;
   started = true;
+  fromRoot = returnedToRoot();
   // No stored session: show signed-out at once and never load the Supabase client for it.
   if (hasStoredSession()) void refresh();
   else publish(SIGNED_OUT);
@@ -121,14 +122,48 @@ function rememberPage(): void {
   }
 }
 
-/** Where a full-page sign-in started, once; home when unknown. Never an address on another site. */
-export function takeReturnUrl(): string {
+/** sessionStorage key: a full-page sign-in from the root page just succeeded. */
+const LANDING_KEY = "narze.landing";
+
+/** Whether /auth/callback just brought this tab back to the root page, signed in. Told once. */
+function returnedToRoot(): boolean {
+  try {
+    const returned = window.sessionStorage.getItem(LANDING_KEY) !== null;
+    window.sessionStorage.removeItem(LANDING_KEY);
+    return returned;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * This tab's own sign-in, pressed on the root page, which has not led to a server yet (#193). Set at
+ * the press: once the session is published it is too late, pages have already acted on it.
+ */
+let fromRoot = false;
+
+/** Whether the user just signed in from the root page of this tab; true at most once per sign-in. */
+export function takeLanding(): boolean {
+  const due = fromRoot;
+  fromRoot = false;
+  return due;
+}
+
+/**
+ * Where a full-page sign-in started, once; home when unknown. Never an address on another site.
+ * `signedIn`: it succeeded, so coming back to the root page leads on to a server (#193).
+ */
+export function takeReturnUrl(signedIn: boolean): string {
   try {
     const path = window.sessionStorage.getItem(RETURN_KEY);
     window.sessionStorage.removeItem(RETURN_KEY);
     const url = new URL(path ?? "/", window.location.origin);
     // The checked address itself, not the stored text: `//other.example` is another site.
-    if (url.origin === window.location.origin) return url.href;
+    if (url.origin === window.location.origin) {
+      // Nothing stored: a popup cut off from its opener, and it is the opener that leads on.
+      if (signedIn && path !== null && url.pathname === "/") window.sessionStorage.setItem(LANDING_KEY, "1");
+      return url.href;
+    }
   } catch {
     // No storage, or not an address.
   }
@@ -183,7 +218,11 @@ export async function signIn(signal: AbortSignal): Promise<void> {
   const left = Math.round(window.screenX + (window.outerWidth - width) / 2);
   const top = Math.round(window.screenY + (window.outerHeight - height) / 2);
   const popup = window.open("", "narze-sign-in", `popup,width=${width},height=${height},left=${left},top=${top}`);
-  signal.addEventListener("abort", () => popup?.close());
+  fromRoot = window.location.pathname === "/";
+  signal.addEventListener("abort", () => {
+    fromRoot = false;
+    popup?.close();
+  });
   try {
     const supabase = await getSupabase();
     // Supabase Auth always adds `email` to these scopes, so the sign-in page names the email too.
@@ -212,6 +251,9 @@ export async function signIn(signal: AbortSignal): Promise<void> {
   } catch (error) {
     popup?.close();
     throw error;
+  } finally {
+    // Ended without signing in. A cancelled one said so already, and another may have started since.
+    if (!signal.aborted && view.status !== "signed-in") fromRoot = false;
   }
 }
 
