@@ -17,7 +17,8 @@
   display: flex;
 }
 
-.sheet[data-tall] {
+/* So the field stays where it is while what is found under it changes. */
+.sheet[data-tall]:has(input:not(:placeholder-shown)) {
   height: 88dvh;
 }
 
