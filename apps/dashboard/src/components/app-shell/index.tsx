@@ -20,6 +20,8 @@ import { Room } from "./room";
 
 // Its own chunk: a signed-in user never downloads the sign-in page.
 const SignIn = dynamic(() => import("@/components/sign-in").then((m) => m.SignIn));
+// Only for a page of a server that is not the user's own.
+const VisitedGuild = dynamic(() => import("./visited-guild").then((m) => m.VisitedGuild), { ssr: false });
 
 /** Marks no row: BranchedMenu takes an empty `defaultActive` as "mark the first one". */
 const NO_GUILD = "none";
@@ -133,6 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           NARZE · V7
         </Link>
         {guild ? <GuildSwitch guild={guild} onPick={change} /> : null}
+        {guildId && guilds.status === "ready" && !member ? <VisitedGuild key={guildId} guildId={guildId} /> : null}
         <span className={styles.barEnd}>
           {speakTo && session.status === "signed-in" ? <VoiceControl key={speakTo} guildId={speakTo} /> : null}
           <Account />

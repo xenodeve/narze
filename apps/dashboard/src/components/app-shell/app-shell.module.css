@@ -29,7 +29,8 @@
 
 /* On a phone the server's name takes the brand's place; the bottom menu leads home. */
 @media (max-width: 520px) {
-  .bar[data-guild] .brand {
+  .bar[data-guild] .brand,
+  .bar:has(> [data-guild-name]) .brand {
     display: none;
   }
 }

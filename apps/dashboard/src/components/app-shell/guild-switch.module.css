@@ -29,6 +29,18 @@
   transform: translateY(1px);
 }
 
+/* A server an Admin is only looking at: the same place, but nothing to press. */
+.visited {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 260px;
+  margin-right: auto;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
 .name {
   overflow: hidden;
   text-overflow: ellipsis;
