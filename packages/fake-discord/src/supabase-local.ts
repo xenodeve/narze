@@ -8,6 +8,8 @@ export interface LocalSupabase {
   url: string;
   publishableKey: string;
   secretKey: string;
+  /** Postgres itself, for what the REST API cannot show (its catalogue). */
+  dbUrl: string;
 }
 
 // Node APIs only: this also runs inside Playwright's config, which Node executes.
@@ -34,9 +36,11 @@ export function localSupabase(): LocalSupabase {
   const cached = process.env[CACHE_ENV];
   if (cached) return JSON.parse(cached) as LocalSupabase;
   const status = JSON.parse(supabaseCli("status", "-o", "json")) as Record<string, string>;
-  const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = status;
-  if (!API_URL || !PUBLISHABLE_KEY || !SECRET_KEY) throw new Error("supabase status is missing API_URL or keys");
-  const local = { url: API_URL, publishableKey: PUBLISHABLE_KEY, secretKey: SECRET_KEY };
+  const { API_URL, PUBLISHABLE_KEY, SECRET_KEY, DB_URL } = status;
+  if (!API_URL || !PUBLISHABLE_KEY || !SECRET_KEY || !DB_URL) {
+    throw new Error("supabase status is missing API_URL, DB_URL or keys");
+  }
+  const local = { url: API_URL, publishableKey: PUBLISHABLE_KEY, secretKey: SECRET_KEY, dbUrl: DB_URL };
   process.env[CACHE_ENV] = JSON.stringify(local);
   return local;
 }
