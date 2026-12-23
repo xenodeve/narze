@@ -240,9 +240,13 @@ if (redis && settings) {
  */
 let shutdown = async (code = 0): Promise<void> => process.exit(code);
 if (redis) {
-  await startCommandBus({ subscriber: subscriberOf(redis), redis, music, textChannelFor }).catch((error: Error) =>
-    console.warn(`[bot] command bus: ${error.message}`),
-  );
+  await startCommandBus({
+    subscriber: subscriberOf(redis),
+    redis,
+    music,
+    ready: lavalinkWatch.ready,
+    textChannelFor,
+  }).catch((error: Error) => console.warn(`[bot] command bus: ${error.message}`));
   // Admin reads of Discord and restart/shutdown from the Dashboard (#111).
   await startAdminQueries({
     subscriber: subscriberOf(redis),
