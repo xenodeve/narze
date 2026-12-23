@@ -38,9 +38,10 @@ export function ModePicker({
 }) {
   return (
     <BottomSheet open={open} title="เลือกโหมด" onClose={onClose}>
+      {/* A reload, as the bundler may keep a failed load for as long as the page is open. */}
       {failed ? (
         <p role="alert" className={styles.failed}>
-          เปิดโหมดนี้ไม่ได้ ลองอีกครั้ง
+          เปิดโหมดนี้ไม่ได้ โหลดหน้าใหม่แล้วลองอีกครั้ง
         </p>
       ) : null}
       <ul className={styles.choices}>

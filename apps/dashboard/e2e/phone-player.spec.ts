@@ -766,12 +766,21 @@ test("the timeline has the songs before, now, and when each song in the Queue st
 
   // 3 minutes of this song are left; the next one has 4.
   const { syncedAt } = await publish("Lemon", ["Idol", "Yoru"], { paused: false });
-  const clock = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit" });
-  // The page moves the time to its own clock, which may take it over a minute's edge.
-  const about = (minutes: number) =>
-    new RegExp(`^(${clock.format(syncedAt + minutes * 60_000)}|${clock.format(syncedAt + minutes * 60_000 + 2_000)})`);
-  await expect(next.nth(0)).toHaveText(about(3));
-  await expect(next.nth(1)).toHaveText(about(7));
+  // Written by the page itself, whose Intl and time zone may not be the test's. It also moves the time to its
+  // own clock, which may take it over a minute's edge.
+  const about = async (minutes: number) => {
+    const at = syncedAt + minutes * 60_000;
+    const written = await page.evaluate(
+      (times) => {
+        const clock = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit" });
+        return times.map((time) => clock.format(time));
+      },
+      [at, at + 2_000],
+    );
+    return new RegExp(`^(${written.join("|")})`);
+  };
+  await expect(next.nth(0)).toHaveText(await about(3));
+  await expect(next.nth(1)).toHaveText(await about(7));
   await expect(player(page).getByText("คิวหมด")).toBeVisible();
   await publish("Lemon", ["Idol", "Yoru"], { paused: false, loop: "track" });
   await expect(next.nth(0)).toHaveText(/^–/);
@@ -867,11 +876,12 @@ test("only the chosen mode's code is loaded, and one that cannot load leaves the
   await modes(page).click();
   const picker = page.getByRole("dialog", { name: "เลือกโหมด" });
   await picker.getByRole("button", { name: MODES.timeline }).click();
-  await expect(picker.getByRole("alert")).toHaveText("เปิดโหมดนี้ไม่ได้ ลองอีกครั้ง");
+  await expect(picker.getByRole("alert")).toHaveText("เปิดโหมดนี้ไม่ได้ โหลดหน้าใหม่แล้วลองอีกครั้ง");
   await expect(player(page)).toHaveAttribute("data-face", "remote");
   await page.unroute("**/_next/static/**/*.js*");
-  await picker.getByRole("button", { name: MODES.timeline }).click();
-  await expect(player(page)).toHaveAttribute("data-face", "timeline");
+  await page.reload();
+  await expect(player(page)).toHaveAttribute("data-face", "remote");
+  await choose(page, "timeline");
   expect(await loaded("timeline-next")).toBe(true);
   expect(await loaded("data-typing")).toBe(false);
 });

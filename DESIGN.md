@@ -69,7 +69,7 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
     - *Sheet* is the default described above.
     - *Remote:* pause, skip, quieter and louder as keys of at least 88px both ways. The Queue sheet is the same.
     - *Split screen:* the song and its controls above, the Queue and Search tabs below. Held sideways they are side by side.
-    - *Timeline:* the songs played before, now, and the Queue, each with the time it starts; `–` when nobody can say (one song repeats, or a length is not known). Up and remove are on each waiting song; the keys stay at the bottom.
+    - *Timeline:* the songs played before, now, and the Queue, each with the time it starts; `–` when nobody can say (one song repeats, or a length is not known). Up and remove are on each waiting song. The keys stay at the bottom; the seek bar and the volume are part of "now" and scroll with it, the one exception to the rule above.
     - *Search first:* the field at the bottom edge, what it finds above it, the song in one line on top. It rises over the phone's keyboard. A button in the top row opens the Queue sheet.
     - In split screen and timeline the Queue is on screen, so there is no Queue sheet and a swipe up does nothing. A part that scrolls keeps every up and down drag that starts in it, over a slider too.
 - Grids always use `minmax(0, …)` tracks; children get `min-width: 0`. Overflow next to sticky elements is `clip`, never `hidden`.
@@ -223,7 +223,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
     - *แผ่นเลื่อน* คือค่าเริ่มต้นตามที่อธิบายข้างบน
     - *รีโมต:* พัก ข้าม เบาลง และดังขึ้น เป็นปุ่มใหญ่อย่างน้อย 88px ทั้งกว้างและสูง แผ่นคิวเหมือนเดิม
     - *จอแบ่งครึ่ง:* เพลงกับปุ่มควบคุมอยู่ด้านบน แท็บคิวและค้นหาอยู่ด้านล่าง ถือจอแนวนอนจะอยู่ข้างกัน
-    - *เส้นเวลา:* เพลงที่เล่นไปแล้ว ตอนนี้ และคิว แต่ละเพลงมีเวลาที่เริ่ม ถ้าบอกไม่ได้จะเป็น `–` (วนเพลงเดียวอยู่ หรือไม่รู้ความยาว) เพลงที่รออยู่มีปุ่มเลื่อนขึ้นและลบ ปุ่มควบคุมอยู่ล่างจอตลอด
+    - *เส้นเวลา:* เพลงที่เล่นไปแล้ว ตอนนี้ และคิว แต่ละเพลงมีเวลาที่เริ่ม ถ้าบอกไม่ได้จะเป็น `–` (วนเพลงเดียวอยู่ หรือไม่รู้ความยาว) เพลงที่รออยู่มีปุ่มเลื่อนขึ้นและลบ ปุ่มควบคุมอยู่ล่างจอตลอด ส่วนแถบเลื่อนเวลากับเสียงเป็นส่วนหนึ่งของ "ตอนนี้" และเลื่อนไปด้วยกัน เป็นข้อยกเว้นเดียวของกฎข้างบน
     - *ค้นหานำ:* ช่องค้นหาอยู่ขอบล่าง ผลค้นหาอยู่เหนือช่อง เพลงอยู่แถวเดียวด้านบน ช่องจะขึ้นมาอยู่เหนือแป้นพิมพ์ของมือถือ ปุ่มที่แถวบนใช้เปิดแผ่นคิว
     - จอแบ่งครึ่งกับเส้นเวลามีคิวอยู่บนจอแล้ว จึงไม่มีแผ่นคิว และปัดขึ้นจะไม่เกิดอะไร ส่วนที่เลื่อนได้รับการลากขึ้นลงที่เริ่มในส่วนนั้นไว้เองทั้งหมด รวมถึงที่เริ่มบนแถบเลื่อนค่า
 - grid ใช้ track แบบ `minmax(0, …)` ทุกครั้ง และลูกของ grid ใส่ `min-width: 0` overflow ที่อยู่ติดกับของ sticky ใช้ `clip` ห้ามใช้ `hidden`
