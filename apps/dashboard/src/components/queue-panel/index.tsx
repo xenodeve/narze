@@ -8,9 +8,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Cover } from "@/components/cover";
 import { LikeButton, libraryTrack } from "@/components/like-button";
 import { formatTime } from "@/components/now-playing/progress";
-import { explain, sendCommand } from "@/lib/control";
+import { ADDED } from "@/components/now-playing/quick-add";
+import { explain, playInGuild, sendCommand } from "@/lib/control";
+import { useSession } from "@/lib/session";
 import { useTokenHex } from "@/lib/tokens";
-import type { Permission } from "@/lib/use-player";
+import { type Permission, usePlayer } from "@/lib/use-player";
 import { EmptyQueue } from "./empty-queue";
 import styles from "./queue-panel.module.css";
 
@@ -71,6 +73,10 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
   const shown = optimistic ?? queue;
   const keys = useMemo(() => keysOf(shown), [shown]);
   const canEdit = permission.canControl;
+  /** What plays, for the empty Queue's words. The same store this Queue comes from. */
+  const session = useSession();
+  const player = usePlayer(guildId, session.status === "signed-in" ? session.userId : "");
+  const state = player.status === "ready" ? player.state : null;
 
   // A new server state is the truth: drop the optimistic copy.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new revision should clear it
@@ -86,6 +92,15 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
     } else if (guess) {
       setTimeout(() => setOptimistic((current) => (current === guess ? null : current)), GUESS_TIMEOUT_MS);
     }
+  };
+
+  /** From the empty Queue's songs, in the words of the quick-add (#195). The row that comes shows it was added. */
+  const add = async (title: string, uri: string) => {
+    setMessage(null);
+    setAnnounce("");
+    const result = await playInGuild(guildId, uri);
+    if (result.ok) setAnnounce(ADDED.add(title));
+    else setMessage(result.text ?? "เพิ่มไม่สำเร็จ");
   };
 
   /** Every edit names its track: an index alone may point at another one by the time it lands. */
@@ -201,8 +216,23 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
   return (
     <section className={styles.panel} aria-labelledby="queue-title">
       <div className={styles.head}>
-        <h2 ref={heading} id="queue-title" tabIndex={-1} className={styles.title}>
-          ถัดไป <span className="num">({shown.length})</span>
+        <h2
+          ref={heading}
+          id="queue-title"
+          tabIndex={-1}
+          className={shown.length > 0 ? styles.title : `${styles.title} ${styles.invite}`}
+        >
+          {shown.length > 0 ? (
+            <>
+              ถัดไป <span className="num">({shown.length})</span>
+            </>
+          ) : !canEdit ? (
+            "ยังไม่มีเพลงต่อไป"
+          ) : state?.current ? (
+            "เพลงต่อไปเอาอะไรดี"
+          ) : (
+            "เปิดเพลงแรกกัน"
+          )}
         </h2>
         {canEdit && shown.length > 0 ? (
           <button type="button" className={styles.clear} onClick={() => setConfirming(true)}>
@@ -218,7 +248,9 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
           {message}
         </p>
       ) : null}
-      {shown.length === 0 ? <EmptyQueue /> : null}
+      {shown.length === 0 ? (
+        <EmptyQueue key={guildId} guildId={guildId} state={state} permission={permission} onAdd={add} />
+      ) : null}
       {/* Always here, so the last row folds away like any other. */}
       <ol ref={list} className={styles.list} data-testid="queue">
         {/* DESIGN.md §7 (#174): a new track drops in (`row`), a removed one folds away, a reorder

@@ -144,8 +144,10 @@ test("add, reorder by keyboard, remove and clear show the same queue in two tabs
 
   await page.getByRole("button", { name: "ล้างคิว" }).click();
   await page.getByRole("dialog", { name: "ล้างคิวทั้งหมด?" }).getByRole("button", { name: "ล้างคิว" }).click();
-  await expect(other.getByText("คิวว่าง")).toBeVisible();
-  await expect(page.getByText("คิวว่าง")).toBeVisible();
+  for (const tab of [other, page]) {
+    await expect(tab.getByRole("heading", { name: "เพลงต่อไปเอาอะไรดี" })).toBeVisible();
+    await expect(tab.getByTestId("queue-row")).toHaveCount(0);
+  }
 });
 
 test("two tabs reordering at the same time converge to the server's order", async ({ page, context }) => {
@@ -288,8 +290,9 @@ test("the Queue works from the keyboard alone, focus is never lost, and clearing
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "ล้างคิว" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("คิวว่าง")).toBeVisible();
+  await expect(page.locator("#queue-title")).toHaveText("เพลงต่อไปเอาอะไรดี");
   await expect(page.locator("#queue-title")).toBeFocused();
+  await expect(page.getByTestId("queue-row")).toHaveCount(0);
   await expect.poll(() => heard).toEqual(["clear"]);
 
   // The last song goes, and the controls with it.

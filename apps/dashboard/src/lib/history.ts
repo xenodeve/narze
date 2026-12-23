@@ -73,9 +73,18 @@ export const voiceMostPlayed = async (guildId: string) =>
 export const songSharing = async () =>
   parsed<SongSharing>(await answer(apiGet("/api/me/song-sharing")), SongSharingSchema);
 
+/** On `window` once my choice is saved: the Queue beside Settings may show my name. */
+export const SONG_SHARING_SAVED = "narze:song-sharing";
+
 /** Saves my choice; null when it was not saved. */
-export const saveSongSharing = async (change: SongSharing) =>
-  parsed<SongSharing>(await answer(apiSend("PUT", "/api/me/song-sharing", change)), SongSharingSchema);
+export async function saveSongSharing(change: SongSharing): Promise<SongSharing | null> {
+  const saved = await parsed<SongSharing>(
+    await answer(apiSend("PUT", "/api/me/song-sharing", change)),
+    SongSharingSchema,
+  );
+  if (saved) window.dispatchEvent(new Event(SONG_SHARING_SAVED));
+  return saved;
+}
 
 /** A session I am in started a track or ended (#108); the Backend sends these to participants only. */
 export function useSessionEvents(onSession: (event: SessionEvent) => void): void {

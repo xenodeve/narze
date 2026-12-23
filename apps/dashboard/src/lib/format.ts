@@ -16,5 +16,14 @@ const dayTime = new Intl.DateTimeFormat("th-TH", {
 export const thaiDate = (ms: number) => day.format(ms);
 export const thaiDateTime = (ms: number) => dayTime.format(ms);
 
+/** How long ago, in short: "เมื่อกี้", "5 นาทีก่อน", "2 ชม.ก่อน", "3 วันก่อน". */
+export function ago(ms: number, now = Date.now()): string {
+  const minutes = Math.floor((now - ms) / 60_000);
+  if (minutes < 1) return "เมื่อกี้";
+  if (minutes < 60) return `${minutes} นาทีก่อน`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} ชม.ก่อน` : `${Math.floor(hours / 24)} วันก่อน`;
+}
+
 export const kb = (bytes: number) =>
   bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
