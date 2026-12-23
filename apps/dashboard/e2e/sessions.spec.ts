@@ -153,7 +153,7 @@ test("a session shows up live, and its detail replays a track into a server (#10
   await expect(page.getByTestId("session-card").getByText("Live")).toHaveCount(0, { timeout: 2000 });
 });
 
-test("with nothing playing, the guild page offers my top-played and the server's; a click plays it (#108, AC4)", async ({
+test("before typing, Search offers my top-played and the last server's; a click plays it (#108, AC4, #185)", async ({
   page,
 }) => {
   const play = (title: string) => ({
@@ -172,13 +172,27 @@ test("with nothing playing, the guild page offers my top-played and the server's
   }
   await setFakeDiscordUser(nok, [{ id: G, name: "Session Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Nok");
-  await page.goto(`/guilds/${G}`);
+  await page.goto("/search");
   const mine = page.getByRole("region", { name: "เพลงที่คุณเล่นบ่อย" });
-  const server = page.getByRole("region", { name: "เพลงฮิตในเซิร์ฟเวอร์นี้" });
+  const server = page.getByRole("region", { name: "เพลงฮิตใน Session Club" });
   await expect(mine.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);
+  // No server opened yet, so there is no server's list to show.
+  await expect(server).toHaveCount(0);
+
+  // The idle server page leaves both to Search, and still takes a song.
+  await page.goto(`/guilds/${G}`);
+  await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
+  await expect(page.getByTestId("top-played")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "ชาร์ตเพลง" })).toHaveCount(0);
+
+  await page.goto("/search");
   await expect(server.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);
   const before = received.length;
   await mine.getByRole("button", { name: "เล่น Yoru" }).click();
+  await page
+    .getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })
+    .getByRole("button", { name: /Session Club/ })
+    .click();
   await expect.poll(() => received.length).toBeGreaterThan(before);
   expect(received.at(-1)).toMatchObject({
     guildId: G,

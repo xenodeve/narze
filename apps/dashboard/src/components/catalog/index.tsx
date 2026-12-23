@@ -2,7 +2,7 @@
 
 import type { SearchAlbum, SearchArtist, SearchResponse, SearchSource, SearchTrack } from "@narze/shared";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { LikeButton } from "@/components/like-button";
 import { formatTime } from "@/components/now-playing/progress";
 import { isSoundCloudLink, isSpotifyCollectionLink, searchCatalog, sourceBadge, useSources } from "@/lib/catalog";
@@ -88,7 +88,14 @@ function TopResult({
  * Catalog search (#105, spec #57, #85, #90): a source tab, a debounced query (250 ms), the top
  * result with its match, then songs, artists and albums. A pasted link plays as one item.
  */
-export function CatalogSearch({ onPlay }: { onPlay: (item: { title: string; query: string }) => void }) {
+export function CatalogSearch({
+  onPlay,
+  idle,
+}: {
+  onPlay: (item: { title: string; query: string }) => void;
+  /** Shown until something is typed. */
+  idle?: ReactNode;
+}) {
   const sources = useSources();
   // #157: without Spotify the Spotify tabs say "coming soon" and search opens on YouTube Music.
   const spotifyOff = sources?.spotify === false;
@@ -178,6 +185,8 @@ export function CatalogSearch({ onPlay }: { onPlay: (item: { title: string; quer
       ) : result ? (
         <Results result={result} onPlay={playTrack} />
       ) : null}
+      {/* Hidden, not removed: clearing the search shows it as it was, with nothing fetched again. */}
+      {idle ? <div hidden={text !== ""}>{idle}</div> : null}
     </div>
   );
 }

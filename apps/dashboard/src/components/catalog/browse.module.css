@@ -5,6 +5,11 @@
   min-width: 0;
 }
 
+.suggestions {
+  display: grid;
+  gap: 24px;
+}
+
 .hero {
   display: grid;
   gap: 6px;

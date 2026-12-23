@@ -6,7 +6,7 @@ import {
   Home01Icon,
   MusicNote01Icon,
   Search01Icon,
-  Settings01Icon,
+  Settings02Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
@@ -66,7 +66,8 @@ export function SideNav({ songHref, children }: { songHref: string; children: Re
         <NavLink key={page.href} {...page} />
       ))}
       <div className={styles.servers}>{children}</div>
-      <NavLink section="settings" href="/settings" label="ตั้งค่า" icon={Settings01Icon} />
+      {/* Settings02Icon: the gear BranchedMenu already loads. */}
+      <NavLink section="settings" href="/settings" label="ตั้งค่า" icon={Settings02Icon} />
     </nav>
   );
 }

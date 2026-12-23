@@ -2,7 +2,6 @@
 
 import type { TopPlayed } from "@narze/shared";
 import { useEffect, useId, useState } from "react";
-import { playInGuild } from "@/lib/control";
 import { topPlayed } from "@/lib/history";
 import styles from "./top-played.module.css";
 
@@ -32,30 +31,38 @@ function List({ title, rows, onPlay }: { title: string; rows: TopPlayed[]; onPla
   );
 }
 
-/** Spec #84: with nothing playing, my top-played and the server's, each a click away from playing here. */
-export function TopPlayedPanel({ guildId }: { guildId: string }) {
+/**
+ * Spec #84, on Search before anything is typed (#185): my top-played, and those of `guild`, the
+ * server opened last; each a click away from playing.
+ */
+export function TopPlayedPanel({
+  guild,
+  onPlay,
+}: {
+  guild: { id: string; name: string } | null;
+  onPlay: (target: { title: string; query: string }) => void;
+}) {
   const [mine, setMine] = useState<TopPlayed[]>([]);
   const [server, setServer] = useState<TopPlayed[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const guildId = guild?.id;
   useEffect(() => {
     void topPlayed({ me: true }).then((rows) => setMine(rows ?? []));
-    void topPlayed({ guildId }).then((rows) => setServer(rows ?? []));
+  }, []);
+  useEffect(() => {
+    setServer([]);
+    if (!guildId) return;
+    let current = true;
+    void topPlayed({ guildId }).then((rows) => current && setServer(rows ?? []));
+    return () => {
+      current = false;
+    };
   }, [guildId]);
-  const play = async (row: TopPlayed) => {
-    setMessage(null);
-    const result = await playInGuild(guildId, row.uri);
-    setMessage(result.ok ? `เพิ่ม ${row.title} แล้ว` : result.text);
-  };
+  const play = (row: TopPlayed) => onPlay({ title: row.title, query: row.uri });
   if (mine.length === 0 && server.length === 0) return null;
   return (
     <div className={styles.panel}>
-      <List title="เพลงที่คุณเล่นบ่อย" rows={mine} onPlay={(row) => void play(row)} />
-      <List title="เพลงฮิตในเซิร์ฟเวอร์นี้" rows={server} onPlay={(row) => void play(row)} />
-      {message ? (
-        <p role="status" aria-live="polite" className={styles.meta}>
-          {message}
-        </p>
-      ) : null}
+      <List title="เพลงที่คุณเล่นบ่อย" rows={mine} onPlay={play} />
+      <List title={`เพลงฮิตใน ${guild?.name ?? ""}`} rows={server} onPlay={play} />
     </div>
   );
 }
