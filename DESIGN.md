@@ -30,7 +30,7 @@ The full `:root` block is in the appendix and lives in code at `apps/dashboard/s
 | Dark | bg `#0b0b0d` · surface `#151518` · ink `#f1f1f3` · accent `#5aa2ff` · ok `#4cc380` · warn `#f0a640` · danger `#ff6b62` |
 | Radius | r1 8 · r2 12 · r3 16 · window 20 · stage 28 · pill 999 |
 | Motion | t1 160 · t2 320 · t3 600 · glide 420 · stagger 38 (ms) |
-| Layout | gutter `clamp(16px,3vw,32px)` · nav 60px · sidebar 240px · max 1320px |
+| Layout | gutter `clamp(16px,3vw,32px)` · nav 60px · sidebar 240px · max 1320px · bottom menu `--dock-h` 56px + safe area at ≤ 900px, else 0 |
 | Breakpoints | 520 · 700 · 900 · 1020 |
 
 `--warn` and `--danger` are Narze additions; their text contrast must be measured ≥ 4.5:1 before use as text.
@@ -43,7 +43,13 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 
 ## 4. Layout
 
-- **App shell:** 60px sticky glass top bar (guild switcher, voice-command pill, bot status, theme, account) + 240px sticky sidebar (`BranchedMenu`) + content. At ≤ 900px the sidebar becomes a sticky `<details>` accordion; at ≤ 700px the **mini player** docks to the bottom edge.
+- **App shell:** 60px sticky glass top bar (brand, voice-command pill, account) + 240px sticky left menu + content. The account pill opens Settings.
+- **Main pages (#185):** four, always one tap or click away: Home (`/`, labelled เพลง in the left menu, หน้าแรก on a phone), Search (`/search`), Liked (`/library`: liked songs, then playlists), History (`/sessions`). Settings (`/settings`) holds the account and sign-out, each server's settings, and the Admin entry for Admins.
+  - **Left menu** (> 900px): icon and label rows, then the servers (`BranchedMenu`), Settings at the foot, a 1px line on its right. The เพลง row goes to the last opened server's player.
+  - **Bottom menu** (≤ 900px): the four pages, glass, fixed to the bottom edge with a 1px line on top. Settings is reached from the account pill. Anything else that docks there, and the end of every page, clears it with `--dock-h`.
+  - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
+  - Every menu target is at least 44px.
+- **Bot status:** a card on Home only when something is wrong (Bot offline, or no connection after 5 s). A healthy Bot takes no space.
 - **Guild player page:** two columns `minmax(0,7fr) minmax(0,5fr)` — left: Now Playing stage (radius 28, artwork ≥ 240px, Aurora behind); right: Queue / Search / History tabs. Playback controls never sit inside a scroll container.
 - Grids always use `minmax(0, …)` tracks; children get `min-width: 0`. Overflow next to sticky elements is `clip`, never `hidden`.
 
@@ -72,7 +78,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 | `GuildIcon` (app) | A server's identity in every list of servers (sidebar, home list, server picker, sessions, admin): the guild's Discord icon as a rounded square, radius ¼ of its size; its first letter when it has no icon or the CDN fails (#170). |
 | `ThinkingOrb` (`thinking-orbs`) | Replaces every spinner for an in-flight AI-ish/remote step: `searching` (search), `connecting` (joining voice / resolving a URL), `weaving` (importing a playlist), `listening` (voice command capture), `composing` (building autoplay suggestions). 20px inline, 64px in sheets. |
 | `LatticeLoader` | Timed operations with an outcome: playlist import, queue restore, reconnect — shows elapsed time then done/error mark. |
-| `BranchedMenu` | Sidebar navigation (Player · Library · History · Settings · Admin sections). |
+| `BranchedMenu` | The servers in the left menu (#185); the main pages around it are plain rows. |
 | `BellToggle` | "Notify me" for now-playing announcements per guild (browser notifications). |
 | `PulseHeart` | Like a track (feeds the Liked playlist); count shows server-wide likes. |
 | `SquishSwitch` | Guild setting toggles (24/7, autoplay, announce), sized 38×22 to match Strata. |
@@ -111,7 +117,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 - [ ] `.num` on every duration, count, percentage; mono for metadata.
 - [ ] Hover effects guarded by `@media (hover: hover)`.
 - [ ] Late-loading boxes (artwork, avatars) reserve size — CLS 0.
-- [ ] 390 / 1024 / 1440px × light / dark × th / en: no horizontal overflow.
+- [ ] 320 / 390 / 1024 / 1440px × light / dark × th / en: no horizontal overflow.
 - [ ] Reduced motion and WebGL-off both render a complete page.
 - [ ] Thai copy reviewed with the `kien-thai` rules; English copy plain.
 
@@ -152,7 +158,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 | มืด | bg `#0b0b0d` · surface `#151518` · ink `#f1f1f3` · accent `#5aa2ff` · ok `#4cc380` · warn `#f0a640` · danger `#ff6b62` |
 | รัศมี | r1 8 · r2 12 · r3 16 · window 20 · stage 28 · pill 999 |
 | การเคลื่อนไหว | t1 160 · t2 320 · t3 600 · glide 420 · stagger 38 (ms) |
-| เลย์เอาต์ | gutter `clamp(16px,3vw,32px)` · nav 60px · sidebar 240px · max 1320px |
+| เลย์เอาต์ | gutter `clamp(16px,3vw,32px)` · nav 60px · sidebar 240px · max 1320px · เมนูล่าง `--dock-h` 56px + safe area เมื่อจอ ≤ 900px นอกนั้นเป็น 0 |
 | จุดเปลี่ยนจอ | 520 · 700 · 900 · 1020 |
 
 `--warn` กับ `--danger` เป็นของที่ Narze เพิ่มเอง ก่อนเอาไปใช้เป็นสีตัวอักษรต้องวัด contrast ให้ได้ ≥ 4.5:1 ก่อน
@@ -165,7 +171,13 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 
 ## 4. เลย์เอาต์
 
-- **โครงแอป:** แถบบนแบบ glass สูง 60px ติดขอบบน (ตัวสลับ guild, pill สั่งงานด้วยเสียง, สถานะบอท, ธีม, บัญชี) + sidebar กว้าง 240px ติดขอบ (`BranchedMenu`) + พื้นที่เนื้อหา พอจอ ≤ 900px sidebar จะกลายเป็น `<details>` แบบพับได้ที่ติดขอบ และพอจอ ≤ 700px **mini player** จะไปเกาะขอบล่าง
+- **โครงแอป:** แถบบนแบบ glass สูง 60px ติดขอบบน (ชื่อแบรนด์, pill สั่งงานด้วยเสียง, บัญชี) + เมนูซ้ายกว้าง 240px ติดขอบ + พื้นที่เนื้อหา กด pill บัญชีแล้วไปหน้าตั้งค่า
+- **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` เมนูซ้ายเขียนว่า เพลง บนมือถือเขียนว่า หน้าแรก), ค้นหา (`/search`), ที่ถูกใจ (`/library` มีเพลงที่ถูกใจก่อน แล้วตามด้วย playlist), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) รวมบัญชีกับปุ่มออกจากระบบ, ตั้งค่าของแต่ละเซิร์ฟเวอร์ และทางเข้าแอดมินสำหรับ Admin
+  - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อ ตามด้วยรายการเซิร์ฟเวอร์ (`BranchedMenu`) ตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ที่เปิดล่าสุด
+  - **เมนูล่าง** (≤ 900px): สี่หน้าหลัก แบบ glass ติดขอบล่าง มีเส้น 1px ด้านบน ไปหน้าตั้งค่าได้จาก pill บัญชี อะไรที่เกาะขอบล่างเพิ่ม และท้ายของทุกหน้า ต้องเว้นที่ให้เมนูนี้ด้วย `--dock-h`
+  - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
+  - ทุกปุ่มในเมนูสูงอย่างน้อย 44px
+- **สถานะบอท:** เป็นการ์ดบน Home ที่ขึ้นเฉพาะตอนมีปัญหา (บอทออฟไลน์ หรือต่อไม่ติดเกิน 5 วินาที) ถ้าบอทปกติดีจะไม่กินที่เลย
 - **หน้า player ของ guild:** สองคอลัมน์ `minmax(0,7fr) minmax(0,5fr)` ฝั่งซ้ายเป็นเวที Now Playing (รัศมี 28, ปก ≥ 240px, มี Aurora อยู่ข้างหลัง) ฝั่งขวาเป็นแท็บ Queue / Search / History ปุ่มควบคุมการเล่นห้ามอยู่ในกล่องที่ scroll ได้
 - grid ใช้ track แบบ `minmax(0, …)` ทุกครั้ง และลูกของ grid ใส่ `min-width: 0` overflow ที่อยู่ติดกับของ sticky ใช้ `clip` ห้ามใช้ `hidden`
 
@@ -194,7 +206,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | `GuildIcon` (ของแอป) | ตัวตนของเซิร์ฟเวอร์ในทุกรายการเซิร์ฟเวอร์ (sidebar, รายการหน้าแรก, หน้าต่างเลือกเซิร์ฟเวอร์, เซสชัน, admin) ใช้รูป Discord ของ guild เป็นสี่เหลี่ยมมุมโค้ง รัศมี ¼ ของขนาด ถ้าไม่มีรูปหรือ CDN โหลดไม่ขึ้นใช้ตัวอักษรแรกแทน (#170) |
 | `ThinkingOrb` (`thinking-orbs`) | ใช้แทน spinner ทุกตัวตอนรอขั้นตอนที่ไปคุยกับข้างนอก `searching` (ค้นหา), `connecting` (เข้าห้องเสียง / แปลง URL), `weaving` (นำเข้า playlist), `listening` (กำลังฟังคำสั่งเสียง), `composing` (สร้างเพลงแนะนำ autoplay) ขนาด 20px ในบรรทัด และ 64px ใน sheet |
 | `LatticeLoader` | งานที่จับเวลาและมีผลลัพธ์ เช่น นำเข้า playlist, กู้คิว, ต่อใหม่ แสดงเวลาที่ผ่านไปแล้วจบด้วยเครื่องหมายสำเร็จหรือพลาด |
-| `BranchedMenu` | เมนูใน sidebar (Player · Library · History · Settings · หมวด Admin) |
+| `BranchedMenu` | รายการเซิร์ฟเวอร์ในเมนูซ้าย (#185) ส่วนหน้าหลักรอบ ๆ เป็นแถวธรรมดา |
 | `BellToggle` | ปุ่ม "แจ้งเตือนฉัน" สำหรับประกาศเพลงที่เล่นอยู่ แยกตาม guild (ใช้การแจ้งเตือนของเบราว์เซอร์) |
 | `PulseHeart` | กดถูกใจเพลง (ไหลเข้า playlist Liked) ตัวเลขคือยอดถูกใจทั้งเซิร์ฟเวอร์ |
 | `SquishSwitch` | สวิตช์ตั้งค่า guild (24/7, autoplay, ประกาศเพลง) ปรับขนาดเป็น 38×22 ให้ตรงกับ Strata |
@@ -233,7 +245,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 - [ ] ใส่ `.num` ทุกระยะเวลา, ตัวนับ, เปอร์เซ็นต์ และใช้ mono กับ metadata
 - [ ] เอฟเฟกต์ตอนชี้เมาส์ครอบด้วย `@media (hover: hover)`
 - [ ] กล่องที่โหลดทีหลัง (ปก, avatar) จองขนาดไว้ก่อน ให้ CLS เป็น 0
-- [ ] 390 / 1024 / 1440px × สว่าง / มืด × th / en ต้องไม่มี scroll แนวนอน
+- [ ] 320 / 390 / 1024 / 1440px × สว่าง / มืด × th / en ต้องไม่มี scroll แนวนอน
 - [ ] ลดการเคลื่อนไหว และปิด WebGL ต้องได้หน้าที่ครบทั้งคู่
 - [ ] ข้อความภาษาไทยตรวจตามกฎ `kien-thai` ภาษาอังกฤษให้เรียบง่าย
 
