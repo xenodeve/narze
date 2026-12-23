@@ -140,11 +140,33 @@ const row = (s: ListeningSession) => ({
   start_time: s.startTime,
   end_time: s.endTime,
   is_active: s.isActive,
-  tracks: s.tracks,
   participants: s.participants,
   participant_ids: s.participants.map((p) => p.id),
   track_count: s.tracks.length,
 });
+/** One row per track, as the Bot writes them (#194). */
+const trackRows = (s: ListeningSession) =>
+  s.tracks.map((t, seq) => ({
+    session_id: s.id,
+    seq,
+    guild_id: s.guildId,
+    title: t.title,
+    author: t.author,
+    uri: t.uri,
+    thumbnail: t.thumbnail,
+    duration_ms: t.durationMs,
+    played_at: t.playedAt,
+    requester_id: t.requester.id,
+    requester_name: t.requester.name,
+    requester_avatar_url: t.requester.avatarUrl,
+    channel_visible: false,
+  }));
+async function insertSessions(sessions: ListeningSession[]): Promise<void> {
+  const { error } = await db.from("listening_sessions").insert(sessions.map(row));
+  if (error) throw new Error(error.message);
+  const { error: tracksError } = await db.from("listening_session_tracks").insert(sessions.flatMap(trackRows));
+  if (tracksError) throw new Error(tracksError.message);
+}
 
 async function cleanup() {
   await db.from("listening_sessions").delete().eq("guild_id", G);
@@ -178,9 +200,7 @@ beforeAll(async () => {
   url = await app.getUrl();
   for (const user of [dev, fan]) sessions[user.username] = await signIn(user);
   await cleanup();
-  await db
-    .from("listening_sessions")
-    .insert([row(listenSession(`${G}-a`, 1_700_000_000_000)), row(listenSession(`${G}-b`, 1_700_000_500_000))]);
+  await insertSessions([listenSession(`${G}-a`, 1_700_000_000_000), listenSession(`${G}-b`, 1_700_000_500_000)]);
   const play = (title: string) => ({
     trackId: trackKey(title, "YOASOBI"),
     title,
