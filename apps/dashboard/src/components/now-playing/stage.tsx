@@ -1,32 +1,29 @@
 "use client";
 
+import { Notification01Icon } from "@hugeicons/core-free-icons";
 import type { AvatarOutfit, PlayerState, Track } from "@narze/shared";
-import dynamic from "next/dynamic";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Controls } from "@/components/controls";
+import { LockReason } from "@/components/controls/parts";
 import { PlainCover, useCover } from "@/components/cover";
-import { MoodAurora } from "@/components/mood-aurora";
+import { IconButton } from "@/components/icon";
 import type { Picture } from "@/lib/art";
 import { moodFromArtwork, moodFromText } from "@/lib/mood";
 import { useNotifyChoice } from "@/lib/notifications";
 import { usePlayback } from "@/lib/use-playback";
 import type { Permission, VoiceStatus } from "@/lib/use-player";
-import { useVoiceSheetOpen } from "@/lib/voice";
 import { Idle } from "./idle";
 import { Meta } from "./meta";
 import styles from "./now-playing.module.css";
 import { Seek } from "./seek";
 import { VoiceLine } from "./voice-line";
 
-// The supplied BellToggle (DESIGN.md): "Notify me" for now-playing notifications, per Guild.
-const BellToggle = dynamic(() => import("@/components/vendor/bell-toggle/BellToggle"), { ssr: false });
-
 /**
  * The mood for a track: sampled from the picture it shows (`src`) when the host allows, else derived
  * from its title.
  */
 function useMood(track: Track | null, src: string | undefined): string {
-  const fallback = track ? moodFromText(`${track.title}${track.author}`) : "#8a8a96";
+  const fallback = track ? moodFromText(`${track.title}${track.author}`) : "transparent";
   const [mood, setMood] = useState(fallback);
   useEffect(() => {
     setMood(fallback);
@@ -64,8 +61,8 @@ function Artwork({ picture, fail }: { picture: Picture | null; fail: (src: strin
           key={layer.src}
           src={layer.src}
           alt=""
-          width={280}
-          height={280}
+          width={460}
+          height={460}
           className={styles.cover}
           style={{ objectPosition: `50% ${layer.y}%` }}
           data-top={i === layers.length - 1}
@@ -81,38 +78,35 @@ function Artwork({ picture, fail }: { picture: Picture | null; fail: (src: strin
   );
 }
 
+/** What the song has around it, which decides its shape (now-playing.module.css). */
+export type StageLayout = "sheet" | "split" | "rooms" | "phone";
+
 /**
- * The song with its controls (#188), on the song page and in the phone's player: artwork, title, seek
- * bar, transport and volume in one screen, the artwork giving way first. `before` and `after` are the
- * two ends of its top row.
+ * The song and its controls, or the Bot at rest while there is none: on the song page, in the two other
+ * layouts and in the phone's player. Nothing behind it but the song's own colour.
  */
 export function Stage({
   guildId,
   state,
   permission,
   voice,
-  phone = false,
-  covered = false,
-  canAdd = !phone,
+  layout,
   outfit,
-  before,
-  after,
+  head,
+  idle,
 }: {
   guildId: string;
   /** Null: no Player at all. */
   state: PlayerState | null;
   permission: Permission;
   voice: VoiceStatus;
-  /** Fills the phone's player; songs are added from its Queue and from Search. */
-  phone?: boolean;
-  /** Something lies over all of it. */
-  covered?: boolean;
-  /** Whether a playing song has the field that adds another under it; without a song it is always there. */
-  canAdd?: boolean;
+  layout: StageLayout;
   /** What the Bot wears while nothing plays. */
   outfit?: AvatarOutfit;
-  before: (mood: string) => ReactNode;
-  after: ReactNode;
+  /** Over the song, in the phone's player: it says how the voice connection is. */
+  head?: ReactNode;
+  /** Under the Bot at rest: what to do about it. */
+  idle?: ReactNode;
 }) {
   const notify = useNotifyChoice(guildId);
   const playback = usePlayback(guildId, state);
@@ -123,82 +117,64 @@ export function Stage({
   useEffect(() => dismiss(), [track?.uri, dismiss]);
   const [picture, failPicture] = useCover(track?.artworkUrl, track?.uri ?? "");
   const mood = useMood(track, track ? picture?.src : undefined);
-  const voiceOpen = useVoiceSheetOpen();
-  const bell = (
-    <BellToggle
-      size="md"
-      offLabel="แจ้งเตือนฉัน"
-      onLabel="จะแจ้งเตือนเมื่อเปลี่ยนเพลง"
-      badge={false}
-      pressed={notify.optedIn}
-      disabled={notify.blocked}
-      onChange={(on: boolean) => void notify.toggle(on)}
-      color="var(--ink)"
-      background="var(--fill)"
-      onColor="var(--bg)"
-      onBackground="var(--ink)"
-    />
-  );
 
   return (
     <section
-      className={track ? `${styles.stage} ${styles.playing}` : styles.stage}
-      data-phone={phone || undefined}
+      className={styles.stage}
+      data-layout={layout}
+      data-playing={track ? "" : undefined}
       style={{ "--mood": mood } as CSSProperties}
       aria-labelledby="now-title"
     >
-      {/* The voice sheet's Strands is the one animating canvas while it is open (#113). */}
-      <MoodAurora mood={mood} paused={!track || state?.paused === true || voiceOpen || covered} />
-      <div className={styles.content}>
-        <div className={styles.head}>
-          {before(mood)}
-          <div className={styles.status}>
-            {track ? <p className={styles.label}>{state?.paused ? "พักไว้" : "กำลังเล่น"}</p> : null}
-            <VoiceLine voice={voice} />
+      {head}
+      {state && track ? (
+        <>
+          <Artwork picture={picture} fail={failPicture} />
+          <div className={styles.ctl}>
+            <Meta track={track}>
+              <IconButton
+                icon={Notification01Icon}
+                label="แจ้งเตือนฉัน"
+                title={notify.optedIn ? "จะแจ้งเตือนเมื่อเปลี่ยนเพลง" : "แจ้งเตือนฉันเมื่อเปลี่ยนเพลง"}
+                fill={notify.optedIn}
+                aria-pressed={notify.optedIn}
+                disabled={notify.blocked}
+                onClick={() => void notify.toggle(!notify.optedIn)}
+              />
+            </Meta>
+            {head ? null : <VoiceLine voice={voice} />}
+            <Seek
+              key={`progress:${track.uri}`}
+              state={state}
+              onSeek={permission.canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
+            />
+            <Controls
+              state={state}
+              permission={permission}
+              playback={playback}
+              big={layout === "sheet" || layout === "phone"}
+            />
           </div>
-          {after}
+        </>
+      ) : (
+        <div className={styles.ctl}>
+          <Idle outfit={outfit} locked={!permission.canControl} />
+          {state?.recovering ? (
+            <p className="by" data-testid="recovering" role="status">
+              กำลังกู้คิวหลังบอทรีสตาร์ท…
+            </p>
+          ) : null}
+          {/* An Idle Player (spec #27): the queue ended and 24/7 keeps the Bot in voice. */}
+          {state && !state.recovering && state.twentyFourSeven && state.voiceChannelId ? (
+            <p className="by" data-testid="idle-247">
+              24/7 · บอทรออยู่ในห้องเสียง
+            </p>
+          ) : null}
+          <VoiceLine voice={voice} />
+          {permission.canControl ? null : <LockReason permission={permission} testId="control-reason" />}
+          {idle}
         </div>
-        {state && track ? (
-          <>
-            <div className={`${styles.frame} ${styles.phase}`}>
-              <Artwork picture={picture} fail={failPicture} />
-            </div>
-            <div className={`${styles.meta} ${styles.phase}`}>
-              <Meta track={track}>{bell}</Meta>
-              <Seek
-                key={`progress:${track.uri}`}
-                state={state}
-                onSeek={permission.canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
-              />
-              <Controls
-                guildId={guildId}
-                state={state}
-                permission={permission}
-                playback={playback}
-                canAdd={canAdd}
-                big
-              />
-            </div>
-          </>
-        ) : (
-          <div className={`${styles.idle} ${styles.phase}`}>
-            {state?.recovering ? (
-              <p className={styles.label} data-testid="recovering" role="status">
-                กำลังกู้คิวหลังบอทรีสตาร์ท…
-              </p>
-            ) : null}
-            {/* An Idle Player (spec #27): the queue ended and 24/7 keeps the Bot in voice. */}
-            {state && !state.recovering && state.twentyFourSeven && state.voiceChannelId ? (
-              <p className={styles.label} data-testid="idle-247">
-                24/7 · บอทรออยู่ในห้องเสียง
-              </p>
-            ) : null}
-            <Idle outfit={outfit} locked={!permission.canControl} />
-            <Controls guildId={guildId} state={null} permission={permission} playback={playback} canAdd />
-            <div className={styles.bell}>{bell}</div>
-          </div>
-        )}
-      </div>
+      )}
     </section>
   );
 }

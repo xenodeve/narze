@@ -1,14 +1,8 @@
+/* As far apart as what is above them. */
 .controls {
   display: grid;
-  gap: 14px;
-  margin-top: 18px;
-}
-
-/* The five buttons, the volume under them (#188). */
-.keys {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
 }
 
 .transport,
@@ -36,29 +30,6 @@
   text-align: end;
 }
 
-.add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.field {
-  flex: 1 1 220px;
-  height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-
-@media (hover: hover) {
-  .field:hover:not(:disabled) {
-    border-color: var(--ink-3);
-  }
-}
-
 /* Why there are no buttons to press. */
 .lock {
   display: flex;
@@ -67,10 +38,6 @@
   border: 1px solid var(--line);
   border-radius: var(--r2);
   font-size: 0.9375rem;
-}
-
-.lock :global(.ico) {
-  margin-top: 2px;
 }
 
 .lock[data-small] {

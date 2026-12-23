@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { Finder } from "@/components/finder";
 import { LoadError } from "@/components/load-error";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
 import { useQueueHidden } from "@/lib/queue-hidden";
@@ -8,19 +9,10 @@ import { retryPlayer, usePlayer } from "@/lib/use-player";
 import { useWide } from "@/lib/use-wide";
 import styles from "./queue-column.module.css";
 
-const SidePanel = dynamic(() => import("@/components/now-playing/side-panel").then((m) => m.SidePanel), {
+const QueuePanel = dynamic(() => import("@/components/queue-panel").then((m) => m.QueuePanel), {
   ssr: false,
-  loading: QueueSkeleton,
+  loading: () => <SkeletonRows rows={3} />,
 });
-
-function QueueSkeleton() {
-  return (
-    <div className={styles.skeleton} role="status" aria-busy="true" aria-label="กำลังโหลดคิว" data-testid="skeleton-side">
-      <Skeleton className={styles.tabs} />
-      <SkeletonRows rows={3} />
-    </div>
-  );
-}
 
 interface QueueColumnProps {
   /** Empty while the Current Guild is not known yet: the column keeps its place. */
@@ -30,9 +22,10 @@ interface QueueColumnProps {
 }
 
 /**
- * The Queue of one Guild, beside every page of a wide screen (#187, DESIGN.md §4). In the app shell,
- * so it stays as it is while pages change. The song page can hide it (#189). On a phone it is under the song page only, while nothing
- * plays: the player has its own (#188). It does not load anywhere else.
+ * The Queue of one Guild, beside every page of a wide screen (#187, DESIGN.md §4), under the field that adds
+ * to it (#207). In the app shell, so it stays as it is while pages change. The song page can hide it (#189).
+ * On a phone it is under the song page only, while nothing plays: the player has its own (#188). It does not
+ * load anywhere else.
  */
 export function QueueColumn(props: QueueColumnProps) {
   const wide = useWide();
@@ -46,7 +39,7 @@ function Column({ guildId, userId, page, wide }: QueueColumnProps & { wide: bool
   if (view.status === "forbidden" || (view.status === "failed" && page === "song")) return null;
   if (!wide && view.status === "ready" && view.state?.current) return null;
   return (
-    // Hidden, not removed: what was typed in its Search tab is there when it comes back.
+    // Hidden, not removed: what was typed in its field is there when it comes back.
     <aside
       className={styles.column}
       hidden={hidden}
@@ -55,12 +48,24 @@ function Column({ guildId, userId, page, wide }: QueueColumnProps & { wide: bool
       data-testid="queue-column"
     >
       {view.status === "loading" ? (
-        <QueueSkeleton />
+        <div role="status" aria-busy="true" aria-label="กำลังโหลดคิว" data-testid="skeleton-side">
+          {page === "search" ? null : <Skeleton className={styles.waiting} />}
+          <SkeletonRows rows={3} />
+        </div>
       ) : view.status === "failed" ? (
         <LoadError onRetry={() => retryPlayer(guildId, userId)}>โหลดคิวไม่ได้</LoadError>
       ) : (
-        // Another Guild starts afresh: no search, tab or unsent edit of the last one.
-        <SidePanel key={guildId} guildId={guildId} player={view} queueOnly={page === "search"} />
+        // Another Guild starts afresh: no search nor unsent edit of the last one.
+        <Finder
+          key={guildId}
+          guildId={guildId}
+          label="เพิ่มเพลง ค้นหาหรือวางลิงก์"
+          locked={!view.permission.canControl}
+          searchable={page !== "search"}
+          className={styles.field}
+        >
+          <QueuePanel guildId={guildId} player={view} />
+        </Finder>
       )}
     </aside>
   );
