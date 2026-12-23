@@ -100,6 +100,21 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       if (channel === Channels.botCommandResults) this.relay.receive(message);
     });
     await this.subscriber.subscribe(Channels.guildEvents, Channels.botCommandResults);
+    this.subscriber.on("ready", () => void this.catchUp().catch(report("catch up")));
+  }
+
+  /**
+   * Redis was away and is back (#209). ioredis subscribes again by itself, but what was published in
+   * between is lost: the Hot Cache starts over, and every signed-in tab reads again as after its own
+   * reconnect.
+   */
+  private async catchUp(): Promise<void> {
+    // Answered once the channels are really back, so no event falls between this and the reads.
+    await this.subscriber.subscribe(Channels.guildEvents, Channels.botCommandResults);
+    this.players.forget();
+    for (const client of this.server.sockets.sockets.values()) {
+      if ((client.data as SessionData).guilds) client.emit(SocketEvents.sessionReady);
+    }
   }
 
   /** Refuses a bad token during the handshake, so the client gets `connect_error` and no socket. */
