@@ -2,7 +2,7 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInButton, signInHere, signInThroughPopup, signOut } from "./support";
+import { atDiscord, signInButton, signInHere, signInThroughPopup, signOut } from "./support";
 
 const G_USED = "959000000000000001";
 const G_VOICE = "959000000000000002";
@@ -154,6 +154,36 @@ test("a full-page sign-in from the root page lands too, once (#193)", async ({ p
   await expect(reason(page)).toHaveText(BY_VOICE);
   await page.goto("/");
   await staysHome(page);
+});
+
+test("a popup that looks closed long before it signs in, as Discord's own pages make it, still lands (#192, #193)", async ({
+  page,
+}) => {
+  await joins(G_VOICE);
+  let release: () => void = () => {};
+  const answered = new Promise<void>((r) => {
+    release = r;
+  });
+  // Discord's opener policy cuts the popup off from this page, and the user takes a while there.
+  await atDiscord(page, async (route) => {
+    if (route.request().url().includes("&cut=1")) {
+      await answered;
+      return route.continue();
+    }
+    await route.fulfill({
+      contentType: "text/html",
+      headers: { "cross-origin-opener-policy": "same-origin-allow-popups" },
+      body: "<script>location.replace(location.href + '&cut=1')</script>",
+    });
+  });
+  await page.goto("/");
+  await signInButton(page).click();
+  await expect(page.getByText("รอคุณยืนยันใน Discord")).toBeVisible();
+  // This page takes the popup for closed and offers the button again, with no session yet.
+  await expect(signInButton(page)).toBeVisible();
+  release();
+  await expect(page).toHaveURL(`/guilds/${G_VOICE}`, { timeout: 15_000 });
+  await expect(reason(page)).toHaveText(BY_VOICE);
 });
 
 test("in voice in two servers at once, which only a late report can say: one of them opens (#193)", async ({

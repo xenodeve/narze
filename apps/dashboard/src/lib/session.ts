@@ -89,6 +89,7 @@ function start(): void {
   results = openResults();
   results.addEventListener("message", (event: MessageEvent<SignInResult>) => {
     if (event.data === "signed-in") void refresh();
+    else fromRoot = false;
   });
 }
 
@@ -138,7 +139,8 @@ function returnedToRoot(): boolean {
 
 /**
  * This tab's own sign-in, pressed on the root page, which has not led to a server yet (#193). Set at
- * the press: once the session is published it is too late, pages have already acted on it.
+ * the press: once the session is published it is too late, pages have already acted on it. A popup
+ * that only looks closed keeps it: one that Discord cut off from this page may still sign in (#192).
  */
 let fromRoot = false;
 
@@ -249,11 +251,10 @@ export async function signIn(signal: AbortSignal): Promise<void> {
     if (signal.aborted) await supabase.auth.signOut({ scope: "local" });
     else await refresh();
   } catch (error) {
+    // A cancelled one said so already, and another may have started since.
+    if (!signal.aborted) fromRoot = false;
     popup?.close();
     throw error;
-  } finally {
-    // Ended without signing in. A cancelled one said so already, and another may have started since.
-    if (!signal.aborted && view.status !== "signed-in") fromRoot = false;
   }
 }
 
