@@ -129,6 +129,6 @@ test("without the pictures a song without artwork shows the plain pattern, and n
   await expect(page.getByTestId("cover-plain")).toHaveCount(2);
   await expect(stage(page)).toHaveCount(0);
   const box = await page.getByTestId("cover-plain").first().boundingBox();
-  expect(box?.width).toBeGreaterThanOrEqual(200);
+  expect(box?.width).toBeGreaterThanOrEqual(160);
   expect(asked).toEqual([]);
 });

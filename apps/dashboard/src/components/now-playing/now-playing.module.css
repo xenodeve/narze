@@ -1,108 +1,55 @@
-/* Guild player page (DESIGN.md §4): the stage; what is beside it belongs to the app shell or the layout (#199). */
+/* The song page of a wide screen: the song in the middle, with nothing around it but its own glow. */
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  min-width: 0;
 }
 
 .stage {
   position: relative;
   isolation: isolate;
-  container: stage / inline-size;
-  overflow: hidden;
-  min-height: 360px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-stage);
-  background: var(--surface);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  max-width: 460px;
+  margin-inline: auto;
+  padding-bottom: 12px;
   transition: --mood 800ms var(--ease-soft);
 }
 
-/* The stage skeleton is as tall as an idle stage, so the page does not jump when it lands (#172). */
-.loading {
-  min-height: min(640px, 78vh);
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: -20px calc(var(--gutter) * -1) 0;
+  z-index: -1;
+  background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--mood) 16%, transparent), transparent);
+  pointer-events: none;
 }
 
 /*
- * A song and all its controls fit one screen (#188): the height is the screen's, and the artwork
- * takes what the controls leave. Nothing in here scrolls.
+ * Idle ↔ playing (#174): what fills the stage is replaced, not cut. Each side enters on DESIGN.md's
+ * expand timing (420 ms, --ease-soft), the words a beat after the picture. It mounts once per phase,
+ * so a new track does not replay it (the title and the picture have their own swap and crossfade).
  */
-.playing {
-  container-type: size;
-  min-height: 0;
-  height: var(--stage-h, clamp(520px, calc(100dvh - var(--nav-h) - 40px - var(--above, 0px)), 860px));
+.art,
+.ctl {
+  animation: phase var(--t-glide) var(--ease-soft) backwards;
 }
 
-/* In the phone's player: the player is the surface. */
-.stage[data-phone] {
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-
-.stageFill {
-  position: absolute;
-  inset: 0;
-  border-radius: 0;
-}
-
-.content {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  padding: clamp(16px, 3cqw, 28px);
-}
-
-.playing .content {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  height: 100%;
-  padding-top: 16px;
-}
-
-.stage[data-phone] .content {
-  /* --below: what of the screen's safe area is left under it (phone-player). */
-  padding: 8px max(var(--gutter), env(safe-area-inset-right)) calc(12px + var(--below))
-    max(var(--gutter), env(safe-area-inset-left));
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-}
-
-.status {
-  flex: 1;
-  min-width: 0;
-}
-
-/* Where the artwork may be: its box is a square of the smaller side. */
-.frame {
-  container: frame / size;
-  display: grid;
-  place-items: center;
-  min-height: 0;
-}
-
-/* Artwork reserves its box (CLS 0) and gets nothing tinted next to it (DESIGN.md §2 rule 7). */
+/* The picture reserves its box (CLS 0) and gets nothing tinted next to it (DESIGN.md §2 rule 7). */
 .art {
   position: relative;
-  width: min(100cqw, 100cqh, 480px);
+  justify-self: center;
+  /* A short window takes it from the picture, so that all the controls stay on the screen (#188). */
+  width: min(100%, 42dvh, max(120px, 100dvh - 426px - var(--above, 0px)));
   aspect-ratio: 1;
-  border-radius: var(--r3);
   overflow: hidden;
+  border-radius: var(--r3);
   background: var(--fill);
-  box-shadow: var(--shadow-window);
-}
-
-/* No room left for a picture worth looking at. */
-@container frame (max-height: 48px) {
-  .art {
-    display: none;
-  }
 }
 
 .artEmpty {
@@ -115,6 +62,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
   opacity: 0;
   transition: opacity var(--t-glide) var(--ease-soft);
@@ -124,131 +72,97 @@
   opacity: 1;
 }
 
-.meta {
+.ctl {
   display: grid;
-  gap: 8px;
-  justify-self: center;
-  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   min-width: 0;
-  max-width: 460px;
 }
 
-/* The bell alone: its words are its name, for assistive technology. */
-.meta :global(.bell-toggle__say) {
-  display: none;
+.art + .ctl {
+  animation-delay: 60ms;
 }
 
-.label {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  font-weight: 500;
+/* Split screen: its column is narrow. */
+.stage[data-layout="split"] .art {
+  width: 100%;
+  max-height: 24dvh;
+  aspect-ratio: 16 / 10;
 }
 
-.status .label {
-  line-height: 1.5;
+.stage:is([data-layout="split"], [data-layout="rooms"]) .ctl {
+  gap: 12px;
 }
 
-.idle {
+.stage[data-layout="split"]:not([data-playing]) {
+  padding: 16px var(--gutter) 12px;
+}
+
+/* All rooms: the picture beside the controls, so that the Queue under them is in view. */
+.stage[data-layout="rooms"] {
+  max-width: none;
+}
+
+.stage[data-layout="rooms"][data-playing] {
+  grid-template-columns: minmax(180px, 250px) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+
+.stage[data-layout="rooms"] .art {
+  width: 100%;
+}
+
+@media (max-width: 1000px) {
+  .stage[data-layout="rooms"][data-playing] {
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+/* The phone's player fills the screen: the picture gives way first, and nothing in here scrolls. */
+.stage[data-layout="phone"] {
+  align-content: space-between;
+  max-width: none;
+  height: 100%;
+  padding: 0 max(var(--gutter), env(safe-area-inset-right)) calc(12px + var(--below))
+    max(var(--gutter), env(safe-area-inset-left));
+}
+
+.stage[data-layout="phone"] .art {
+  width: min(100%, max(120px, 100dvh - 480px));
+}
+
+/* While its Player loads (#172), under the picture's place. */
+.lines {
   display: grid;
-  gap: 8px;
-  max-width: 30em;
+  gap: 12px;
 }
 
-.avatar {
-  flex: none;
-  width: 40px;
-  height: 40px;
+/* As high as the controls and the button under them, so that the picture does not move. */
+.page .lines {
+  align-content: start;
+  height: 332px;
 }
 
-.notice {
-  margin: 0;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-2);
+.lines > * {
+  height: 20px;
 }
 
-.bell {
+.lines > :first-child {
+  width: 60%;
+}
+
+.lines > :last-child {
+  width: 35%;
+}
+
+/* What the page has under the song. */
+.foot {
   display: flex;
-  margin-top: 12px;
-}
-
-.settingsLink {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  min-height: 44px;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
-.queueToggle {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.8125rem;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.queueToggle:active {
-  transform: translateY(1px);
-}
-
-@media (hover: hover) {
-  .queueToggle:hover {
-    background: var(--fill);
-  }
-}
-
-@media (max-width: 900px) {
-  .queueToggle {
-    display: none;
-  }
-}
-
-/* Beside the Queue on a small desktop the button is its icon; the word stays its name. */
-@container stage (max-width: 480px) {
-  .queueToggle {
-    width: 44px;
-    padding: 0;
-  }
-
-  .queueToggle span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
-@container stage (max-width: 340px) {
-  .avatar {
-    display: none;
-  }
-}
-
-/*
- * Idle ↔ playing (#174): the stage's content is replaced, not cut. Each side enters on DESIGN.md's
- * expand timing (420 ms, --ease-soft), the meta a beat after the artwork. It mounts once per phase,
- * so a new track does not replay it (the title and artwork have their own swap and crossfade).
- */
-.phase {
-  animation: phase var(--t-glide) var(--ease-soft) backwards;
-}
-
-.meta.phase {
-  animation-delay: 60ms;
 }
 
 @keyframes phase {
@@ -259,51 +173,27 @@
   }
 }
 
-/* Short: who asked for it gives way to the controls. */
-@container stage (max-height: 540px) {
-  .playing .meta :global(.by) {
-    display: none;
-  }
-}
-
-/*
- * A phone held sideways, or a short window: the artwork moves beside the controls, and the volume
- * beside the transport.
- */
-@container stage (max-height: 540px) and (min-width: 500px) {
-  .playing .content {
-    /* Not under what the five buttons and the volume need. */
+/* A phone held sideways, or a short window: the picture moves beside the controls. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .stage[data-layout="phone"][data-playing] {
     grid-template-columns: minmax(0, 2fr) minmax(348px, 3fr);
-    grid-template-rows: auto minmax(0, 1fr);
     column-gap: 20px;
-    row-gap: 4px;
-  }
-
-  .playing .head {
-    grid-area: 1 / 2;
-  }
-
-  .playing .frame {
-    grid-area: 1 / 1 / 3 / 2;
-  }
-
-  .playing .meta {
-    grid-area: 2 / 2;
-    align-self: center;
-    gap: 4px;
-  }
-
-  .playing .meta :global(.song) {
-    -webkit-line-clamp: 1;
-  }
-
-  .playing .meta [data-keys] {
-    grid-template-columns: minmax(244px, 1fr) minmax(0, 160px);
     align-items: center;
   }
 
-  /* The slider alone, so it is long enough to drag. */
-  .playing .meta [data-keys] label > :is(:global(.ico), :global(.num)) {
-    display: none;
+  .stage[data-layout="phone"][data-playing] > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .stage[data-layout="phone"] .art {
+    width: min(100%, max(80px, 100dvh - 220px));
+  }
+
+  .stage[data-layout="phone"] .ctl {
+    gap: 4px;
+  }
+
+  .stage[data-layout="phone"] :global(.song) {
+    -webkit-line-clamp: 1;
   }
 }

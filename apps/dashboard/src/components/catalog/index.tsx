@@ -2,7 +2,7 @@
 
 import type { SearchAlbum, SearchArtist, SearchResponse, SearchSource, SearchTrack } from "@narze/shared";
 import Link from "next/link";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Cover } from "@/components/cover";
 import { LikeButton } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
@@ -11,12 +11,14 @@ import { SearchField } from "@/components/search-field";
 import type { PlayTarget } from "@/components/select-server";
 import { Tabs } from "@/components/tabs";
 import { VoiceControl } from "@/components/voice";
-import { isSoundCloudLink, isSpotifyCollectionLink, searchCatalog, sourceBadge, useSources } from "@/lib/catalog";
+import { sourceBadge, useSources } from "@/lib/catalog";
 import { REASON_TH } from "@/lib/control";
 import { initial } from "@/lib/format";
 import { useUserId } from "@/lib/session";
+import { isLink, useCatalogSearch } from "@/lib/use-catalog-search";
 import { usePlayer } from "@/lib/use-player";
 import styles from "./catalog.module.css";
+import { LinkPlay } from "./link-play";
 import { Thinking } from "./thinking";
 
 /** Each source says in plain words what it searches (#176): no internal names like "Lavalink". */
@@ -26,10 +28,6 @@ export const SOURCES: Array<{ value: SearchSource; label: string; hint: string }
   { value: "youtube", label: "YouTube", hint: "ค้นทุกคลิปบน YouTube" },
   { value: "youtubemusic", label: "YouTube Music", hint: "ค้นเพลงบน YouTube Music" },
 ];
-
-/** Spec #85: a YouTube/Spotify playlist link plays as one item ("Play Playlist"). */
-const isPlaylistLink = (text: string) => /^https?:\/\/\S+(list=|\/playlist\/|\/album\/)/i.test(text.trim());
-const isLink = (text: string) => /^https?:\/\//i.test(text.trim());
 
 /** Where an artist card goes: Spotify artists have a page, YouTube channels theirs. */
 const artistHref = (a: SearchArtist) => (a.youtubeUrl ? `/channel/${a.id}` : `/artist/${a.id}`);
@@ -257,38 +255,9 @@ export function CatalogSearch({
   const source: SearchSource = picked ?? (spotifyOff ? "youtubemusic" : "spotify-api");
   const soon = (s: SearchSource) => spotifyOff && (s === "spotify" || s === "spotify-api");
   const [query, setQuery] = useState("");
-  const [result, setResult] = useState<SearchResponse | null | "failed">(null);
-  const [searching, setSearching] = useState(false);
-  // Bumped by "ลองอีกครั้ง": runs the same search again.
-  const [attempt, setAttempt] = useState(0);
-
-  // An older search is aborted, so its answer, however late, never replaces a newer one's (#190).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` exists only to run this again
-  useEffect(() => {
-    const text = query.trim();
-    if (!text || isLink(text)) {
-      setResult(null);
-      setSearching(false);
-      return;
-    }
-    const abort = new AbortController();
-    setSearching(true);
-    const timer = setTimeout(() => {
-      void searchCatalog(text, source, abort.signal).then((found) => {
-        if (abort.signal.aborted) return;
-        setResult(found ?? "failed");
-        setSearching(false);
-      });
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      abort.abort();
-    };
-  }, [query, source, attempt]);
+  const { found, none, failed, searching, retry } = useCatalogSearch(query, source);
 
   const text = query.trim();
-  // Results stay up while the next search runs; with none to keep, the wait takes their place.
-  const found = result !== null && result !== "failed" && !isEmpty(result) ? result : null;
 
   return (
     <div className={styles.search} data-field-last={fieldLast || undefined}>
@@ -315,18 +284,8 @@ export function CatalogSearch({
         }))}
       />
 
-      {isLink(text) && isSoundCloudLink(text) && sources?.soundcloud !== true ? (
-        <p role="status" className={styles.note}>
-          SoundCloud รองรับเร็ว ๆ นี้
-        </p>
-      ) : isLink(text) && spotifyOff && isSpotifyCollectionLink(text) ? (
-        <p role="status" className={styles.note}>
-          Spotify รองรับเร็ว ๆ นี้ ตอนนี้วางลิงก์เพลงเดี่ยวของ Spotify ได้
-        </p>
-      ) : isLink(text) ? (
-        <button type="button" className={styles.primary} onClick={() => onPlay({ title: text, query: text })}>
-          {isPlaylistLink(text) ? "เล่น Playlist นี้" : "เล่นลิงก์นี้"}
-        </button>
+      {isLink(text) ? (
+        <LinkPlay link={text} onPlay={onPlay} />
       ) : found ? (
         <Results result={found} guildId={guildId} onPlay={onPlay} />
       ) : searching ? (
@@ -336,11 +295,11 @@ export function CatalogSearch({
             กำลังค้นหา
           </p>
         </div>
-      ) : result === "failed" ? (
-        <LoadError onRetry={() => setAttempt((n) => n + 1)}>ค้นหาไม่สำเร็จ</LoadError>
-      ) : result ? (
+      ) : failed ? (
+        <LoadError onRetry={retry}>ค้นหาไม่สำเร็จ</LoadError>
+      ) : none ? (
         <p role="status" className={styles.none}>
-          ไม่พบ “{result.query}” ลองคำอื่น หรือเปลี่ยนแหล่งเพลงด้านบน
+          ไม่พบ “{none.query}” ลองคำอื่น หรือเปลี่ยนแหล่งเพลงด้านบน
         </p>
       ) : null}
       {/* Hidden, not removed: clearing the search shows it as it was, with nothing fetched again. */}
@@ -348,8 +307,6 @@ export function CatalogSearch({
     </div>
   );
 }
-
-const isEmpty = (r: SearchResponse) => r.tracks.length === 0 && r.artists.length === 0 && r.albums.length === 0;
 
 function Results({
   result,

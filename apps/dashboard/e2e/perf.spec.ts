@@ -68,11 +68,11 @@ async function measure(page: Page, label: string) {
   await page.goto(`/guilds/${G}`);
   await expect(page.getByRole("heading", { name: "Lemon" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  // Interactions: the pause toggle and a tab change, each a real click through the UI.
+  // Interactions: the pause toggle and hiding the Queue, each a real click through the UI.
   await page.getByTestId("toggle-pause").click();
-  // A real change: the side panel switches from the queue to the Search tab.
-  await page.getByRole("tab", { name: "ค้นหา" }).click();
-  await expect(page.getByRole("tab", { name: "ค้นหา" })).toHaveAttribute("aria-selected", "true");
+  // A real change: the song takes the Queue's room.
+  await page.getByRole("button", { name: "ซ่อนคิว" }).click();
+  await expect(page.getByRole("button", { name: "เปิดคิว" })).toBeVisible();
   await page.waitForTimeout(500);
   const perf = (await page.evaluate(() => (window as unknown as { __perf: Record<string, number> }).__perf)) as {
     lcp: number;
@@ -115,7 +115,7 @@ test("player page initial JS, signed in, cold cache, as sent (gzip from next sta
   const page = await context.newPage();
   await setFakeDiscordUser(dev, [{ id: G, name: "Perf Room", icon: null, owner: true }]);
   await signInThroughPopup(page, "Devi");
-  // Signed in, then an empty cache: the player route's own chunks (the Aurora, the controls) count.
+  // Signed in, then an empty cache: the player route's own chunks count.
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.clearBrowserCache");

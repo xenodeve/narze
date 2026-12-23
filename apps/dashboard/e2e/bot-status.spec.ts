@@ -52,15 +52,20 @@ test("a wide song page says when the Bot is offline and keeps no space for it ot
     await expect(status).toContainText("บอทออฟไลน์");
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
     await expect(status).toHaveCount(0);
 
     await page.setViewportSize({ width: 1440, height: 900 });
     bot = startBot();
-    await expect(status).toBeEmpty({ timeout: 10_000 });
-    await page.getByTestId("page").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-    // 24px under the 60px top bar, as if the card had never been there.
-    expect((await page.locator("main section").first().boundingBox())?.y).toBeCloseTo(84, 0);
+    // Longer than below: the first start of the Bot in a run can take over 10 s.
+    await expect(status).toBeEmpty({ timeout: 20_000 });
+    // The song starts where its page does, as if the card had never been there.
+    const above = await status.evaluate(
+      (el) =>
+        (el.nextElementSibling?.getBoundingClientRect().top ?? 0) -
+        (el.parentElement?.getBoundingClientRect().top ?? 0),
+    );
+    expect(above).toBeCloseTo(0, 0);
   } finally {
     if (bot) await stopBot(bot);
     await redis.srem(RedisKeys.botGuilds, G);
@@ -124,7 +129,8 @@ test.describe("Bot status on home", () => {
 
   test("coming back to home on the same connection still knows the Bot is offline (#185)", async ({ page }) => {
     await page.goto("/settings");
-    const home = page.getByRole("link", { name: "NARZE · V7" });
+    // With no server, the song page's link is the way home.
+    const home = page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพลง" });
     const status = page.getByRole("status", { name: "สถานะบอท" });
     await home.click();
     await expect(status).toContainText("บอทออฟไลน์");

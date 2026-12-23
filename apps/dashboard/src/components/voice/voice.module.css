@@ -1,9 +1,11 @@
-/* Voice Commands (#113): a sheet at the top of the screen while listening, on Strata tokens. */
+/*
+ * Voice Commands (#113): a sheet while listening, on Strata tokens. On a wide screen it hangs from the field
+ * its button is in, so that the button can be pressed again; on a phone it is at the top of the screen.
+ */
 .sheet {
   position: fixed;
   top: calc(var(--nav-h) + 8px);
-  /* The right end of the shell, above the Queue's own search field. */
-  right: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)), env(safe-area-inset-right));
+  right: max(var(--gutter), env(safe-area-inset-right));
   z-index: 20;
   display: grid;
   gap: 10px;
@@ -17,6 +19,16 @@
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-window);
+}
+
+@media (min-width: 901px) {
+  .sheet {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: min(380px, 100%);
+    max-height: none;
+  }
 }
 
 .stage {

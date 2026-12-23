@@ -11,16 +11,13 @@
   border-left: 1px solid var(--line);
 }
 
-.skeleton {
-  display: grid;
-  align-content: start;
-  gap: 4px;
+.field {
+  margin-bottom: 8px;
 }
 
-.tabs {
-  width: 128px;
-  height: 32px;
-  margin-bottom: 16px;
+.waiting {
+  height: 48px;
+  margin-bottom: 8px;
   border-radius: var(--r-pill);
 }
 

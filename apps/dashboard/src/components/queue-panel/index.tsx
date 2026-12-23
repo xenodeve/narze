@@ -283,10 +283,10 @@ export function QueuePanel({
                         type="button"
                         className="hit"
                         data-act="play"
-                        aria-label={`เล่น ${track.title} ตอนนี้`}
                         title="เล่นเพลงนี้ตอนนี้"
                         onClick={() => void edit({ action: "playNow", index: i, uri: track.uri }, null)}
                       >
+                        <span className="sr-only">เล่นตอนนี้ </span>
                         {song}
                       </button>
                     </>

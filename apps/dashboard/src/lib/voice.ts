@@ -130,8 +130,7 @@ export function useSpeech(onFinal: (text: string) => void) {
   return { listening, heard, problem, start, stop, abort };
 }
 
-// Whether the voice sheet is open: the player page pauses its Aurora meanwhile, so only one canvas
-// animates (DESIGN.md: at most one continuously animating canvas per view).
+// Whether the voice sheet is open: Back and Escape are its own then, not the phone player's.
 let sheetOpen = false;
 const listeners = new Set<() => void>();
 export function setVoiceSheetOpen(open: boolean): void {

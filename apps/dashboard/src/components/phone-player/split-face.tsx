@@ -20,13 +20,12 @@ export default function SplitFace({ guildId, player, state, track, before, after
       <div className={styles.top}>
         {/* The controls under it say what went wrong, with the bar too. */}
         <Song state={state} track={track} message={null} run={permission.canControl ? run : undefined} />
-        <Controls guildId={guildId} state={state} permission={permission} playback={playback} canAdd={false} />
+        <Controls state={state} permission={permission} playback={playback} />
       </div>
       <div className={styles.half} data-own-scroll>
         <SidePanel
           guildId={guildId}
           player={player}
-          queueOnly={false}
           idle={(play) => <GuildSuggestions guildId={guildId} play={play} />}
         />
       </div>

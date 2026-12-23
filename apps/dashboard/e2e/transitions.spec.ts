@@ -1,21 +1,48 @@
 import { setFakeDiscordUser } from "@narze/fake-discord";
-import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
+import { DEFAULT_REDIS_URL, type PlayerState, RedisKeys } from "@narze/shared";
 import { expect, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup, stubDiscordCdn } from "./support";
 
 const G_ONE = "947000000000000001";
 const G_TWO = "947000000000000002";
+/** A song plays in it. */
+const G_LOUD = "947000000000000003";
 const pia = { id: "497000000000000001", username: "pia", globalName: "Pia" };
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
 const MENU = 'nav[aria-label="เซิร์ฟเวอร์ของคุณ"] > *';
 
 test.beforeAll(async () => {
-  await redis.sadd(RedisKeys.botGuilds, G_ONE, G_TWO);
+  await redis.sadd(RedisKeys.botGuilds, G_ONE, G_TWO, G_LOUD);
+  const state: PlayerState = {
+    guildId: G_LOUD,
+    current: {
+      uri: "https://music.youtube.com/watch?v=lemon",
+      source: "youtubemusic",
+      title: "Lemon",
+      author: "Narze Test",
+      durationMs: 200_000,
+      artworkUrl: null,
+      requester: { id: pia.id, name: "Pia", avatarUrl: null },
+    },
+    positionMs: 0,
+    syncedAt: Date.now(),
+    paused: true,
+    volume: 15,
+    loop: "off",
+    twentyFourSeven: false,
+    queue: [],
+    revision: 1,
+    epoch: `transitions-e2e-${Date.now()}`,
+    lastSeekAt: null,
+    voiceChannelId: "94",
+  };
+  await redis.set(RedisKeys.playerState(G_LOUD), JSON.stringify(state));
 });
 
 test.afterAll(async () => {
-  await redis.srem(RedisKeys.botGuilds, G_ONE, G_TWO);
+  await redis.srem(RedisKeys.botGuilds, G_ONE, G_TWO, G_LOUD);
+  await redis.del(RedisKeys.playerState(G_LOUD));
   await redis.quit();
 });
 
@@ -24,6 +51,7 @@ test.beforeEach(async ({ page }) => {
   await setFakeDiscordUser(pia, [
     { id: G_ONE, name: "First Floor", icon: "f1", owner: false },
     { id: G_TWO, name: "Second Floor", icon: "f2", owner: false },
+    { id: G_LOUD, name: "Loud Floor", icon: "f3", owner: false },
   ]);
   await signInThroughPopup(page, "Pia");
 });
@@ -98,7 +126,7 @@ test("while the player loads, the skeleton already has the page's two columns (#
     await held;
     await route.continue();
   });
-  await page.goto(`/guilds/${G_ONE}`);
+  await page.goto(`/guilds/${G_LOUD}`);
   const skeleton = page.getByTestId("player-skeleton");
   await expect(skeleton).toBeVisible();
   await expect(skeleton.getByTestId("skeleton-stage")).toBeVisible();
@@ -110,8 +138,12 @@ test("while the player loads, the skeleton already has the page's two columns (#
   const stage = await skeleton.getByTestId("skeleton-stage").boundingBox();
   release();
   await expect(skeleton).toHaveCount(0);
-  // The real stage takes the skeleton's place: same left edge and width.
-  const real = await page.locator("main section").first().boundingBox();
+  // The real picture takes the skeleton's place: same left edge and width.
+  const real = await page
+    .getByTestId("now-artwork")
+    .or(page.locator('[data-playing] [data-testid="cover-plain"]'))
+    .first()
+    .boundingBox();
   expect(Math.abs((real?.x ?? 0) - (stage?.x ?? 0))).toBeLessThan(2);
   expect(Math.abs((real?.width ?? 0) - (stage?.width ?? 0))).toBeLessThan(2);
 });

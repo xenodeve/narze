@@ -71,7 +71,9 @@ function apply(cmd: PlayerCommand): boolean {
   // Like the Bot: an edit naming a track that is no longer at that index is refused (#102).
   if ("uri" in c && "index" in c && model.queue[c.index]?.uri !== c.uri) return false;
   if (c.action === "move" && model.queue[c.from]?.uri !== c.uri) return false;
-  if (c.action === "play") model.queue = c.next ? [track(c.query), ...model.queue] : [...model.queue, track(c.query)];
+  // A link's last part is its song's title here.
+  const added = track("query" in c ? (c.query.split("/").at(-1) ?? "") : "");
+  if (c.action === "play") model.queue = c.next ? [added, ...model.queue] : [...model.queue, added];
   else if (c.action === "move") {
     const next = moveTrack(model.queue, c.from, c.to);
     if (!next) return false;
@@ -127,11 +129,14 @@ test("add, reorder by keyboard, remove and clear show the same queue in two tabs
   const other = await context.newPage();
   await other.goto(`/guilds/${GUILD}`);
 
+  const field = page.getByRole("searchbox", { name: "เพิ่มเพลง ค้นหาหรือวางลิงก์" });
   for (const title of ["Idol", "Gurenge", "Pretender"]) {
-    await page.getByLabel("ชื่อเพลงหรือลิงก์").fill(title);
-    await page.getByRole("button", { name: "เพิ่มคิว" }).click();
+    await field.fill(`https://youtu.be/${title}`);
+    await page.getByRole("button", { name: "เล่นลิงก์นี้" }).click();
     await expect(other.getByTestId("queue-row").last()).toContainText(title);
   }
+  // The field empty again, the Queue is back under it.
+  await field.fill("");
 
   // Keyboard-only reorder, announced to screen readers.
   await page.getByRole("button", { name: /ย้าย Pretender/ }).focus();
@@ -242,21 +247,19 @@ test("the Queue works from the keyboard alone, focus is never lost, and clearing
   await expect(page.getByTestId("now-title")).toHaveText("K1");
   await expect(button("ข้าม")).toBeFocused();
 
-  // Added with Enter in the field, then with the button, which the empty field turns off.
-  const field = page.getByLabel("ชื่อเพลงหรือลิงก์");
+  // A pasted link is added with its button; emptying the field brings the Queue back under it.
+  const field = page.getByRole("searchbox", { name: "เพิ่มเพลง ค้นหาหรือวางลิงก์" });
   await field.focus();
-  await page.keyboard.type("K4");
-  await page.keyboard.press("Enter");
-  await expect(rows(page)).toHaveText(["K2", "K3", "K4"]);
-  await expect(field).toBeFocused();
-  await expect(field).toHaveValue("");
-  await page.keyboard.type("K5");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await expect(button("เพิ่มคิว")).toBeFocused();
-  await page.keyboard.press("Enter");
+  for (const title of ["K4", "K5"]) {
+    await page.keyboard.type(`https://youtu.be/${title}`);
+    await press("เล่นลิงก์นี้");
+    await expect(rows(page).last()).toHaveText(title);
+    await expect(button("เล่นลิงก์นี้")).toBeFocused();
+    await press("ล้างคำค้น");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("");
+  }
   await expect(rows(page)).toHaveText(["K2", "K3", "K4", "K5"]);
-  await expect(field).toBeFocused();
 
   await button(/^ย้าย K5/).focus();
   await page.keyboard.press("ArrowUp");
@@ -275,9 +278,9 @@ test("the Queue works from the keyboard alone, focus is never lost, and clearing
   await press("ลบ K4 ออกจากคิว");
   await expect(rows(page)).toHaveText(["K2", "K5"]);
   await expect(button("ลบ K5 ออกจากคิว")).toBeFocused();
-  await press("เล่น K2 ตอนนี้");
+  await press(/^เล่นตอนนี้ K2/);
   await expect(rows(page)).toHaveText(["K5"]);
-  await expect(button("เล่น K5 ตอนนี้")).toBeFocused();
+  await expect(button(/^เล่นตอนนี้ K5/)).toBeFocused();
 
   heard.length = 0;
   await press("ล้างคิว");
@@ -346,7 +349,7 @@ test.describe("on a touch screen", () => {
     await expect(page.locator(".swipe-row")).toHaveCount(3);
     heard.length = 0;
 
-    const song = page.getByRole("button", { name: "เล่น T2 ตอนนี้" });
+    const song = page.getByRole("button", { name: "เล่นตอนนี้ T2" });
     const box = await song.boundingBox();
     if (!box) throw new Error("no layout");
     const [x, y] = [box.x + box.width - 10, box.y + box.height / 2];
@@ -361,7 +364,7 @@ test.describe("on a touch screen", () => {
     await expect(rows(page)).toHaveText(["T1", "T3"]);
     await expect.poll(() => heard).toEqual(["remove"]);
 
-    await page.getByRole("button", { name: "เล่น T3 ตอนนี้" }).tap();
+    await page.getByRole("button", { name: "เล่นตอนนี้ T3" }).tap();
     await expect(page.getByTestId("now-title")).toHaveText("T3");
     expect(heard).toEqual(["remove", "playNow"]);
   });

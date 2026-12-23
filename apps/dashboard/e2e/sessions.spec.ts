@@ -14,7 +14,7 @@ import {
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { guildIconUrl, signInThroughPopup, stubDiscordCdn } from "./support";
+import { currentGuild, guildIconUrl, signInThroughPopup, stubDiscordCdn } from "./support";
 
 const G = "940000000000000001";
 const nok = { id: "490000000000000208", username: "nok108", globalName: "Nok" };
@@ -240,10 +240,10 @@ test("before typing, Search offers my top-played and the current server's; a cli
 
   // The idle server page leaves both to Search, and still takes a song.
   await page.goto(`/guilds/${G}`);
-  await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "เพิ่มเพลง ค้นหาหรือวางลิงก์" })).toBeVisible();
   await expect(page.getByTestId("top-played")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "ชาร์ตเพลง" })).toHaveCount(0);
-  await expect(page.getByTestId("current-guild")).toContainText("Session Club");
+  await expect(currentGuild(page)).toContainText("Session Club");
 
   await page.goto("/search");
   await expect(server.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);

@@ -54,8 +54,8 @@
   padding: 20px var(--gutter) calc(20px + var(--dock-h));
 }
 
-.visited {
-  margin-bottom: 12px;
+.visited:not(:empty) {
+  margin-bottom: 20px;
 }
 
 @media (max-width: 900px) {

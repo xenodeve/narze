@@ -4,6 +4,7 @@ import type { ControlAck, ControlReason, ControlRequest, PlayerAction } from "@n
 import { SocketEvents } from "@narze/shared/channels";
 import { currentAccessToken } from "./session";
 import { getSocket } from "./socket";
+import { voiceChannelOf } from "./voice-channel";
 
 export type { ControlAck };
 
@@ -71,13 +72,15 @@ export async function playInGuild(
   query: string,
   how: PlayHow = "add",
 ): Promise<{ ok: boolean; text: string | null; undo?: string }> {
-  const ack = await sendCommand(guildId, {
-    action: "play",
-    query,
-    next: how === "next",
-    now: how === "now",
-    voiceChannelId: null,
-  });
+  const send = (voiceChannelId: string | null) =>
+    sendCommand(guildId, { action: "play", query, next: how === "next", now: how === "now", voiceChannelId });
+  const chooser = voiceChannelOf(guildId);
+  let ack = await send(chooser?.chosen ?? null);
+  // Neither the Bot nor the user is in voice: an owner says where it should go, and the song goes there.
+  if (!ack.ok && ack.error === "voice-channel-required") {
+    const channel = await chooser?.ask();
+    if (channel) ack = await send(channel);
+  }
   return ack.ok ? { ok: true, text: null, undo: ack.undo } : { ok: false, text: explain(ack) };
 }
 

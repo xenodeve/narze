@@ -105,6 +105,7 @@ test("the Bot Owner changes the Music Channel and the outfit; other tabs and eve
   await page.getByRole("button", { name: "บันทึกชุด" }).click();
   await expect(other.getByTestId("outfit-preview")).toHaveAttribute("data-hat", "crown", { timeout: 2000 });
 
+  // It sits on the song page while nothing plays.
   await page.goto(`/guilds/${G_SET}`);
   await expect(page.getByTestId("now-avatar")).toHaveAttribute("data-hat", "crown");
   await expect(page.getByTestId("now-avatar")).toHaveAttribute("data-type", "cat");
@@ -143,7 +144,7 @@ test("now-playing notifications fire on a track change only while opted in and a
   await expect(page.getByTestId("now-title")).toHaveText("First");
   expect(await shown()).toBe(0);
 
-  // A toggle keeps one name and reports its state through aria-pressed (the supplied BellToggle).
+  // A toggle keeps one name and reports its state through aria-pressed (#106).
   const bell = page.getByRole("button", { name: "แจ้งเตือนฉัน" });
   await expect(bell).toHaveAttribute("aria-pressed", "false");
   await bell.click();

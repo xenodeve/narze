@@ -333,7 +333,6 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
                   player={player}
                   state={state}
                   track={track}
-                  covered={up && dragging !== "queue"}
                   before={
                     <button
                       type="button"

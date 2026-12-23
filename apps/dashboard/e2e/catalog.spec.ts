@@ -111,17 +111,14 @@ test("YouTube Music mode searches through Lavalink and marks the source (#105, s
   await expect(page.getByTestId("song-row")).toHaveText([/Flower.*YT Music/]);
 });
 
-test("the guild page's Search tab adds straight into that server, no server picker (#105, spec #85)", async ({
-  page,
-}) => {
+test("the field over the Queue adds straight into that server, no server picker (#105, spec #85)", async ({ page }) => {
   received.length = 0;
   await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Hana");
   await page.goto(`/guilds/${G_PLAY}`);
-  await page.getByRole("tab", { name: "ค้นหา" }).click();
-  await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("idol");
-  // The Search tab's results only.
-  await page.getByRole("tabpanel").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
+  const column = page.getByTestId("queue-column");
+  await column.getByRole("searchbox").fill("idol");
+  await column.getByRole("button", { name: "เล่น Idol", exact: true }).click();
   await expect(page.getByText("เพิ่ม Idol แล้ว")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(received).toContainEqual(
@@ -386,26 +383,24 @@ test("play now says what it cuts before the press, and can be undone after it (#
 
 const menu = (page: Page) => page.getByRole("navigation", { name: "เมนูหลัก" });
 
-test("beside the Queue, a second press while the first is on its way is not a second song (#191)", async ({ page }) => {
+test("over the Queue, a second press while the first is on its way is not a second song (#191)", async ({ page }) => {
   await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Hana");
   await page.goto(`/guilds/${G_PLAY}`);
-  await page.getByRole("tab", { name: "ค้นหา" }).click();
-  const pane = page.getByRole("tabpanel");
-  await pane.getByRole("tab", { name: "YouTube Music" }).click();
-  await pane.getByRole("searchbox", BOX).fill("lemon");
-  const playNow = pane.getByRole("button", { name: "เล่นเลย" });
+  const column = page.getByTestId("queue-column");
+  await column.getByRole("searchbox").fill("idol");
+  const play = column.getByRole("button", { name: "เล่น Idol", exact: true });
   received.length = 0;
-  answer = { ok: true, undo: "u1" };
+  answer = { ok: true };
   const release = hold();
-  await playNow.click();
-  await expect(pane.getByText("กำลังเปิด Lemon")).toBeVisible();
-  await playNow.click();
+  await play.click();
+  await expect(column.getByTestId("song-row")).toContainText("กำลังเพิ่ม");
+  // Forced: the button says it is not to be pressed now.
+  await play.click({ force: true });
   await page.waitForTimeout(500);
   expect(received).toHaveLength(1);
   release();
-  await expect(pane.getByText("เล่น Lemon แล้ว")).toBeVisible();
-  await expect(pane.getByRole("button", { name: "เลิกทำ" })).toBeVisible();
+  await expect(page.getByText("เพิ่ม Idol แล้ว")).toBeVisible();
 });
 
 test("what became of a song, and its undo, follow the user to the next page (#190, #191)", async ({ page }) => {
@@ -438,25 +433,6 @@ test("what became of a song, and its undo, follow the user to the next page (#19
   await expect(page).toHaveURL("/library");
   release();
   await expect(page.getByText("เล่นใน Play Club ไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
-});
-
-test("an undo offered inside split screen is still there after leaving it (#191, #199)", async ({ page }) => {
-  await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
-  await signInThroughPopup(page, "Hana");
-  await page.evaluate(() => window.localStorage.setItem("narze.songLayout", "split"));
-  await page.goto(`/guilds/${G_PLAY}`);
-  const add = page.getByRole("region", { name: "เพิ่มเพลง" });
-  await add.getByRole("tab", { name: "YouTube Music" }).click();
-  await add.getByRole("searchbox", BOX).fill("lemon");
-  answer = { ok: true, undo: "u1" };
-  await add.getByRole("button", { name: "เล่นเลย" }).click();
-  const undo = page.getByRole("button", { name: "เลิกทำ" });
-  // Said once, beside the search.
-  await expect(add.getByRole("button", { name: "เลิกทำ" })).toBeVisible();
-  await expect(undo).toHaveCount(1);
-  await menu(page).getByRole("link", { name: "ที่ถูกใจ" }).click();
-  await expect(page).toHaveURL("/library");
-  await expect(undo).toBeVisible();
 });
 
 test("signing out takes the undo with it: the next user is not offered it (#191)", async ({ page }) => {

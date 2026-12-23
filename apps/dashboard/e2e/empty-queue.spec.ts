@@ -241,7 +241,7 @@ test("an empty Queue invites with the songs of the people here and the recent on
   for (const never of ["คิวว่าง", "ถัดไป", "Secret", "Kim"]) await expect(column(page)).not.toContainText(never);
 
   // Nothing plays: it starts at once, and is no longer something to pick.
-  await page.getByRole("button", { name: "เล่น Lemon", exact: true }).focus();
+  await column(page).getByRole("button", { name: "เล่น Lemon", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("now-title")).toHaveText("Lemon");
   expect(received.map((c) => c.command)).toMatchObject([{ action: "play", query: uriOf("Lemon"), next: false }]);
@@ -324,13 +324,13 @@ test("nothing is asked for while the Queue has a song or cannot be seen (#195)",
   await page.waitForTimeout(500);
   expect(asked).toBe(0);
 
-  const tab = (name: string) => column(page).getByRole("tab", { name });
+  const box = column(page).getByRole("searchbox");
   let n = 0;
   for (const [hide, show] of [
-    [() => tab("ค้นหา").click(), () => tab("คิว").click()],
+    [() => box.fill("https://"), () => box.fill("")],
     [
       () => page.getByRole("button", { name: "ซ่อนคิว" }).click(),
-      () => page.getByRole("button", { name: "แสดงคิว" }).click(),
+      () => page.getByRole("button", { name: "เปิดคิว" }).click(),
     ],
   ] as const) {
     await hide();
@@ -390,9 +390,12 @@ test("a refused song says why and can be pressed again (#195)", async ({ page })
   await answers(page, [song("Lemon", { requester: null, playedAt: Date.now() - 26 * 3_600_000 })], [most("Idol")]);
   await enter(page);
   refusal = "voice-channel-required";
-  const lemon = page.getByRole("button", { name: "เล่น Lemon", exact: true });
+  const lemon = column(page).getByRole("button", { name: "เล่น Lemon", exact: true });
   await lemon.focus();
   await page.keyboard.press("Enter");
+  // An owner is asked where the Bot should go; they would rather not say.
+  await expect(page.getByRole("dialog", { name: "เลือกห้องเสียง" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(column(page).getByRole("alert")).toHaveText("เข้าห้องเสียงก่อน บอทจะเข้าห้องเดียวกับคุณ");
   await expect(lemon).toBeFocused();
   await expect(recent(page)).toHaveText([/^Lemon.*เล่น 1 วันก่อน$/]);

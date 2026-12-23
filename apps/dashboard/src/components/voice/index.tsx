@@ -53,8 +53,8 @@ type Outcome = { tone: "ok" | "refused" | "unknown" | "sending"; text: string };
 const KEEP = new Set(["tap", "release", "key"]);
 
 /**
- * Spec #113: the VoicePill starts listening; the sheet shows Strands while listening (the Aurora
- * pauses), the live words, and what happened. Voice is never the only path: every command has a
+ * Spec #113: the VoicePill starts listening; the sheet shows Strands while listening, the live
+ * words, and what happened. Voice is never the only path: every command has a
  * button, and a browser without speech recognition says so.
  */
 export function VoiceControl({ guildId }: { guildId: string }) {

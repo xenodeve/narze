@@ -9,8 +9,6 @@ export interface FaceProps {
   player: Extract<PlayerView, { status: "ready" }>;
   state: PlayerState;
   track: Track;
-  /** The Queue lies over all of it. */
-  covered: boolean;
   /** The two ends of its top row. */
   before: ReactNode;
   after: ReactNode;

@@ -329,7 +329,9 @@ input[type="range"]:disabled::-moz-range-thumb {
 }
 
 .field input::placeholder {
+  overflow: hidden;
   color: var(--ink-2);
+  text-overflow: ellipsis;
   opacity: 1;
 }
 

@@ -2,50 +2,96 @@
 
 import type { GuildSummary, PlayerState } from "@narze/shared";
 import Link from "next/link";
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { LockReason, PauseButton, SkipButton } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
+import { Finder } from "@/components/finder";
 import { GuildIcon } from "@/components/guild-icon";
 import { LoadError } from "@/components/load-error";
 import { NowPlaying } from "@/components/now-playing";
 import { Hair } from "@/components/now-playing/seek";
-import { SidePanel } from "@/components/now-playing/side-panel";
+import { Often } from "@/components/often";
+import { QueuePanel } from "@/components/queue-panel";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
+import { Tabs } from "@/components/tabs";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { retryGuilds, useGuilds } from "@/lib/use-guilds";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
-import { type Permission, retryPlayer, usePlayer } from "@/lib/use-player";
+import { type Permission, type PlayerView, retryPlayer, usePlayer } from "@/lib/use-player";
 import { retryPlayingGuilds, usePlayingGuilds } from "@/lib/use-playing-guilds";
-import styles from "./rooms.module.css";
+import styles from "./layouts.module.css";
 
 /**
- * All rooms (#199, DESIGN.md §4): every server of the user's where the Bot has a song, each with its own
+ * All rooms (#199, DESIGN.md §4): every server of the user's, those with a song first, each with its own
  * pause and skip. With `guildId`, that server's song and Queue are beside the list.
  */
 export function Rooms({ userId, guildId }: { userId: string; guildId?: string }) {
   const picked = guildId !== undefined;
   return (
-    <div className={picked ? `${styles.rooms} ${styles.picked}` : styles.rooms} data-testid="rooms">
-      <div className={styles.side}>
-        {picked ? null : <h1 className={styles.title}>รวมห้อง</h1>}
+    <div className={picked ? styles.rooms : undefined} data-testid="rooms">
+      <div className={styles.column}>
+        {picked ? null : <h1 className="ptitle">รวมห้อง</h1>}
         <RoomList userId={userId} guildId={guildId} />
       </div>
-      {picked ? <PickedRoom guildId={guildId} userId={userId} /> : null}
+      {picked ? <PickedRoom key={guildId} guildId={guildId} userId={userId} /> : null}
     </div>
   );
 }
 
 function PickedRoom({ guildId, userId }: { guildId: string; userId: string }) {
   const player = usePlayer(guildId, userId);
+  const guilds = useGuilds(userId);
+  const name = guilds.status === "ready" ? guilds.guilds.find((g) => g.id === guildId)?.name : undefined;
   return (
-    <div className={styles.room}>
-      <NowPlaying guildId={guildId} userId={userId} alone={false} />
-      {player.status === "ready" ? (
-        <aside aria-label="คิวเพลง">
-          <SidePanel guildId={guildId} player={player} queueOnly={false} />
-        </aside>
-      ) : null}
+    <div className={styles.column}>
+      {name ? <h2 className="ptitle">{name}</h2> : null}
+      <NowPlaying guildId={guildId} userId={userId} layout="rooms" />
+      {player.status === "ready" ? <Under guildId={guildId} player={player} /> : null}
     </div>
+  );
+}
+
+/** The Queue, or adding songs: what an empty room opens on. */
+function Under({ guildId, player }: { guildId: string; player: Extract<PlayerView, { status: "ready" }> }) {
+  const { state, permission } = player;
+  const [picked, setPicked] = useState<"queue" | "add" | null>(null);
+  const idle = !state?.current;
+  // A song that starts brings the Queue back, unless they are choosing the next one.
+  const tab = picked ?? (idle ? "add" : "queue");
+  // It mounts the first time it is shown, then stays: switching back keeps what was typed.
+  const [opened, setOpened] = useState(tab === "add");
+  useEffect(() => {
+    if (tab === "add") setOpened(true);
+  }, [tab]);
+  const locked = !permission.canControl;
+  return (
+    <aside className={styles.under} aria-label="คิวเพลง">
+      <Tabs
+        label="คิวหรือเพิ่มเพลง"
+        value={tab}
+        onChange={setPicked}
+        className={styles.tabs}
+        items={[
+          { value: "queue", label: `คิว ${state?.queue.length ?? 0}` },
+          { value: "add", label: "เพิ่มเพลง" },
+        ]}
+      />
+      <div hidden={tab !== "queue"}>
+        <QueuePanel guildId={guildId} player={player} />
+      </div>
+      {opened || tab === "add" ? (
+        <div className={styles.stack} hidden={tab !== "add"}>
+          <Finder
+            guildId={guildId}
+            label="ค้นหาเพลงหรือวางลิงก์"
+            locked={locked}
+            under={locked ? <LockReason permission={permission} /> : null}
+          >
+            <Often guildId={guildId} />
+          </Finder>
+        </div>
+      ) : null}
+    </aside>
   );
 }
 
@@ -68,129 +114,127 @@ function RoomList({ userId, guildId }: { userId: string; guildId?: string }) {
     );
   }
   if (guilds.guilds.length === 0) {
-    return <p className={styles.note}>ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน</p>;
+    return <p className="empty">ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน</p>;
   }
   // In the order of the server list, so a card stays where it is when another room starts.
   const busy = guilds.guilds.filter((g) => playing.ids.has(g.id));
   const idle = guilds.guilds.filter((g) => !playing.ids.has(g.id));
   return (
     <>
-      <section aria-labelledby={`${id}-busy`}>
-        <h2 id={`${id}-busy`} className={styles.heading}>
-          กำลังเล่น <span className="num">{busy.length}</span> ห้อง
-        </h2>
-        {busy.length === 0 ? (
-          <p className={styles.note}>ตอนนี้ยังไม่มีห้องไหนเปิดเพลง เลือกเซิร์ฟเวอร์แล้วเพิ่มเพลงแรกได้เลย</p>
-        ) : (
-          <ul className={styles.cards}>
-            {busy.map((guild) => (
-              <RoomCard key={guild.id} guild={guild} userId={userId} selected={guild.id === guildId} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <h3 id={`${id}-busy`} className="lead">
+        กำลังเล่น {busy.length} ห้อง
+      </h3>
+      {busy.length === 0 ? (
+        <p className="empty">ตอนนี้ยังไม่มีห้องไหนเปิดเพลง เลือกเซิร์ฟเวอร์แล้วเพิ่มเพลงแรกได้เลย</p>
+      ) : (
+        <ul aria-labelledby={`${id}-busy`}>
+          {busy.map((guild) => (
+            <PlayingRoom key={guild.id} guild={guild} userId={userId} selected={guild.id === guildId} />
+          ))}
+        </ul>
+      )}
       {idle.length > 0 ? (
-        <section aria-labelledby={`${id}-idle`}>
-          <h2 id={`${id}-idle`} className={styles.heading}>
+        <>
+          <h3 id={`${id}-idle`} className="lead">
             ยังว่าง
-          </h2>
-          <ul className={styles.idle}>
+          </h3>
+          <ul aria-labelledby={`${id}-idle`}>
             {idle.map((guild) => (
-              <li key={guild.id}>
-                <Link
-                  className={styles.idleRow}
-                  href={`/guilds/${guild.id}`}
-                  prefetch={false}
-                  aria-current={guild.id === guildId ? "page" : undefined}
-                >
-                  <GuildIcon guildId={guild.id} name={guild.name} iconUrl={guild.iconUrl} size={28} />
-                  <span className={styles.name}>{guild.name}</span>
-                </Link>
+              <li key={guild.id} className={styles.card} data-selected={guild.id === guildId || undefined}>
+                <Room guild={guild} selected={guild.id === guildId}>
+                  <small className="sub">{guild.badge === "view-only" ? "ว่าง ดูได้อย่างเดียว" : "ว่าง เปิดเพลงได้เลย"}</small>
+                </Room>
               </li>
             ))}
           </ul>
-        </section>
+        </>
       ) : null}
     </>
   );
 }
 
-/** One room. A press on the card opens it; its two buttons act on its own server only. */
-function RoomCard({ guild, userId, selected }: { guild: GuildSummary; userId: string; selected: boolean }) {
+/** A server's name with what is under it, which together open the server. */
+function Room({ guild, selected, children }: { guild: GuildSummary; selected: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      className={styles.open}
+      href={`/guilds/${guild.id}`}
+      prefetch={false}
+      aria-current={selected ? "page" : undefined}
+    >
+      <span className={styles.name}>
+        <GuildIcon guildId={guild.id} name={guild.name} iconUrl={guild.iconUrl} size={28} />
+        <b>{guild.name}</b>
+      </span>
+      {children}
+    </Link>
+  );
+}
+
+/** A room with a song. Its two buttons act on its own server only. */
+function PlayingRoom({ guild, userId, selected }: { guild: GuildSummary; userId: string; selected: boolean }) {
   const player = usePlayer(guild.id, userId);
-  const id = useId();
   const root = useRef<HTMLLIElement>(null);
   useFocusHandover(root);
   // No longer a server of theirs.
   if (player.status === "forbidden") return null;
   return (
     <li ref={root} className={styles.card} data-selected={selected || undefined} data-testid="room-card">
-      <fieldset className={styles.group} aria-labelledby={id}>
-        <Link
-          className={styles.server}
-          href={`/guilds/${guild.id}`}
-          prefetch={false}
-          aria-current={selected ? "page" : undefined}
-        >
-          <GuildIcon guildId={guild.id} name={guild.name} iconUrl={guild.iconUrl} size={28} />
-          <span id={id} className={styles.name}>
-            {guild.name}
-          </span>
-        </Link>
-        {player.status === "failed" ? (
-          <div className={styles.retry}>
+      {player.status === "ready" && player.state?.current ? (
+        <RoomSong guild={guild} selected={selected} state={player.state} permission={player.permission} />
+      ) : (
+        <>
+          <Room guild={guild} selected={selected}>
+            {player.status === "loading" ? <Skeleton className={styles.waiting} /> : null}
+          </Room>
+          {player.status === "failed" ? (
             <LoadError onRetry={() => retryPlayer(guild.id, userId)}>โหลดสถานะเพลงไม่ได้</LoadError>
-          </div>
-        ) : player.status === "loading" ? (
-          <Skeleton className={styles.loading} />
-        ) : player.state ? (
-          <RoomSong guildId={guild.id} state={player.state} permission={player.permission} />
-        ) : null}
-      </fieldset>
+          ) : null}
+        </>
+      )}
     </li>
   );
 }
 
-function RoomSong({ guildId, state, permission }: { guildId: string; state: PlayerState; permission: Permission }) {
-  const { paused, message, run, togglePause, dismiss } = usePlayback(guildId, state);
+function RoomSong({
+  guild,
+  selected,
+  state,
+  permission,
+}: {
+  guild: GuildSummary;
+  selected: boolean;
+  state: PlayerState;
+  permission: Permission;
+}) {
+  const { paused, message, run, togglePause, dismiss } = usePlayback(guild.id, state);
   usePassingMessage(message, dismiss);
   const track = state.current;
   // It just ended: the list drops the card.
   if (!track) return null;
   return (
     <>
-      <div className={styles.song}>
-        <span className={styles.art} aria-hidden="true">
-          <Cover className={styles.picture} size={44} artwork={track.artworkUrl} uri={track.uri} />
+      <Room guild={guild} selected={selected}>
+        <span className={styles.song}>
+          <Cover artwork={track.artworkUrl} uri={track.uri} />
+          <span className="tx">
+            <b>{track.title}</b>
+            {message ? (
+              <small role="alert" className={styles.message} data-testid="control-message">
+                {message}
+              </small>
+            ) : (
+              <small>{permission.canControl ? `อีก ${state.queue.length} เพลงในคิว` : "ดูได้อย่างเดียว"}</small>
+            )}
+          </span>
         </span>
-        <div className={styles.text}>
-          <p className={styles.track}>{track.title}</p>
-          {message ? (
-            <p role="alert" className={styles.message} data-testid="control-message">
-              {message}
-            </p>
-          ) : permission.canControl ? (
-            <p className={styles.meta}>
-              {paused ? "พักไว้ · " : ""}
-              {state.queue.length > 0 ? (
-                <>
-                  อีก <span className="num">{state.queue.length}</span> เพลงในคิว
-                </>
-              ) : (
-                "ไม่มีเพลงต่อ"
-              )}
-            </p>
-          ) : (
-            <LockReason small permission={permission} testId="control-reason" />
-          )}
-        </div>
-        {permission.canControl ? (
-          <div className={styles.controls}>
-            <PauseButton size="sm" paused={paused} onClick={togglePause} />
-            <SkipButton onClick={() => void run({ action: "skip" })} />
-          </div>
-        ) : null}
-      </div>
+      </Room>
+      {permission.canControl ? (
+        <fieldset className={styles.keys} aria-label={guild.name}>
+          <PauseButton size="md" icon={20} paused={paused} onClick={togglePause} />
+          <SkipButton onClick={() => void run({ action: "skip" })} />
+        </fieldset>
+      ) : null}
       <Hair key={track.uri} state={state} />
     </>
   );

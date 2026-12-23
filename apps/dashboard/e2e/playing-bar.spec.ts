@@ -251,9 +251,8 @@ test("the song page hides and shows the Queue, and keeps the choice; other pages
 }) => {
   await enter(page);
   const hide = page.getByRole("button", { name: "ซ่อนคิว" });
-  const show = page.getByRole("button", { name: "แสดงคิว" });
-  await queue(page).getByRole("tab", { name: "ค้นหา" }).click();
-  const box = queue(page).getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
+  const show = page.getByRole("button", { name: "เปิดคิว" });
+  const box = queue(page).getByRole("searchbox");
   await box.fill("lemon");
   const width = async () => (await page.getByRole("main").boundingBox())?.width ?? 0;
   const beside = await width();

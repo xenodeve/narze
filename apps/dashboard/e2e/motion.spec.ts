@@ -96,22 +96,19 @@ test.beforeEach(async ({ page }) => {
   await signInThroughPopup(page, "Rae");
 });
 
-test("tabs keep the search and do not replay the queue's entrance; a dialog fades out, not cut (#174)", async ({
+test("clearing the search does not replay the queue's entrance; a dialog fades out, not cut (#174)", async ({
   page,
 }) => {
   await page.goto(`/guilds/${G_PLAY}`);
   await expect(page.getByTestId("queue-row")).toHaveCount(2);
-  await page.getByRole("tab", { name: "ค้นหา" }).click();
-  const box = page.getByRole("tabpanel").getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
+  const box = page.getByTestId("queue-column").getByRole("searchbox");
   await box.fill("yoasobi");
-  await page.getByRole("tab", { name: "คิว" }).click();
-  await page.waitForTimeout(50);
+  await expect(page.getByTestId("queue-row").first()).toBeHidden();
+  await page.getByRole("button", { name: "ล้างคำค้น" }).click();
+  await expect(page.getByTestId("queue-row").first()).toBeVisible();
   // Coming back to the queue does not re-run every row's entrance.
   expect(await running(page, '[data-testid="queue-row"]')).toBe(0);
-  await page.getByRole("tab", { name: "ค้นหา" }).click();
-  await expect(box).toHaveValue("yoasobi");
 
-  await page.getByRole("tab", { name: "คิว" }).click();
   await page.getByRole("button", { name: "ล้างคิว" }).click();
   const confirm = page.getByRole("dialog", { name: "ล้างคิวทั้งหมด?" });
   await expect(confirm).toBeVisible();
@@ -127,7 +124,7 @@ test("an idle stage enters with the phase motion; a library toast floats and lea
   page,
 }) => {
   await page.goto(`/guilds/${G_IDLE}`);
-  const idle = page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" }).locator("..");
+  const idle = page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" }).locator("../../..");
   await expect(idle).toHaveCSS("animation-name", /phase/);
 
   // A dialog that unmounts when closed (the voice-channel picker) still fades out first.

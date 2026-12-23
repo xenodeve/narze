@@ -132,7 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               currentId={guild?.id}
               pathId={guildId}
               // All rooms is that list already.
-              rooms={pathname !== "/rooms"}
+              rooms={!(ownLayout && layout === "rooms") && pathname !== "/rooms"}
             />
           ) : null}
           {/* Takes focus from whatever leaves with it (use-focus-handover). */}
@@ -159,8 +159,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Room key={room} guildId={room} userId={userId} songPage={songPage || ownLayout} onCover={setCovered} />
       ) : null}
       {userId ? <Landing userId={userId} pathname={pathname} /> : null}
-      {/* Clear of the controls at the bottom of the song's page and of the phone's player. */}
-      {userId ? <AddedToast key={userId} top={songPage || ownLayout || covered} /> : null}
+      {/* On a phone, clear of the controls at the bottom of the player. */}
+      {userId ? <AddedToast key={userId} top={!wide && (songPage || covered)} /> : null}
       {session.status === "signed-in" ? <BottomNav inert={covered} /> : null}
     </div>
   );

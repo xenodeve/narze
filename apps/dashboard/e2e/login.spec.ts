@@ -297,7 +297,7 @@ test("signing in from a server's link stays on that server (#192)", async ({ pag
   await page.goto(`/guilds/${G}`);
   await signInButton(page).click();
   await expect(page.getByTestId("account-name")).toHaveText("May");
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(page).toHaveURL(`/guilds/${G}`);
 });
 

@@ -233,15 +233,15 @@ test("all rooms: each room is live and its buttons act on its own server only", 
       [G_ONE, "skip"],
     ]);
 
-  // No Control Permission: the reason, and no button that does nothing.
-  await expect(card(page, "Locked Hall").getByRole("status")).toHaveText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้");
+  // No Control Permission: it says so, and has no button that does nothing.
+  await expect(card(page, "Locked Hall")).toContainText("ดูได้อย่างเดียว");
   await expect(card(page, "Locked Hall").getByRole("button")).toHaveCount(0);
 
   // A paused room stays in the list, after a reload too.
   await publish(G_TWO, "Gurenge", { paused: true });
-  await expect(card(page, "Second Hall")).toContainText("พักไว้");
+  await expect(card(page, "Second Hall").getByRole("button", { name: "เล่นต่อ", exact: true })).toBeVisible();
   await page.reload();
-  await expect(card(page, "Second Hall")).toContainText("พักไว้");
+  await expect(card(page, "Second Hall").getByRole("button", { name: "เล่นต่อ", exact: true })).toBeVisible();
 
   ok = false;
   await card(page, "First Hall").getByRole("button", { name: "ข้าม", exact: true }).click();
@@ -253,12 +253,12 @@ test("all rooms with nothing playing; a room enters when its song starts and lea
   await signIn(page);
   await page.goto("/rooms");
   await expect(page.getByText("ตอนนี้ยังไม่มีห้องไหนเปิดเพลง")).toBeVisible();
-  const idle = page.getByRole("region", { name: "ยังว่าง" });
+  const idle = page.getByRole("list", { name: "ยังว่าง" });
   await expect(idle.getByRole("link")).toHaveCount(4);
 
   await publish(G_ONE, "Lemon");
   await expect(card(page, "First Hall")).toContainText("Lemon");
-  await expect(idle.getByRole("link", { name: "First Hall" })).toHaveCount(0);
+  await expect(idle.getByRole("link", { name: /First Hall/ })).toHaveCount(0);
   await publish(G_TWO, "Gurenge");
   await expect(page.getByTestId("room-card")).toHaveCount(2);
   // 24/7 keeps the Player after the last song; otherwise it is destroyed. Both leave.
@@ -280,11 +280,14 @@ test("a press on a room shows its song and one Queue beside the list, and makes 
   await card(page, "Second Hall").getByRole("link").click();
   await expect(page).toHaveURL(`/guilds/${G_TWO}`);
   await expect(page.getByTestId("now-title")).toHaveText("Gurenge");
-  await expect(page.getByTestId("current-guild")).toContainText("Second Hall");
   await expect(card(page, "Second Hall").getByRole("link")).toHaveAttribute("aria-current", "page");
   await expect(card(page, "First Hall")).toContainText("Lemon");
   await expect(page.locator("#queue-title")).toHaveCount(1);
   await expect(page.getByTestId("queue-row")).toHaveCount(1);
+  // The list is the menu's own there, and the address of all rooms opens on the current server.
+  await expect(page.getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" })).toHaveCount(0);
+  await page.goto("/rooms");
+  await expect(page.getByTestId("now-title")).toHaveText("Gurenge");
 });
 
 test("all rooms lists only the user's own servers, for an Admin too", async ({ page }) => {
