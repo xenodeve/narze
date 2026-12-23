@@ -3,8 +3,10 @@
 import type { Track } from "@narze/shared";
 import dynamic from "next/dynamic";
 import { lazy, Suspense, useEffect } from "react";
+import { loadFace } from "@/components/phone-player/faces";
 import { Skeleton } from "@/components/skeleton";
 import { useTrackNotifications } from "@/lib/notifications";
+import { readPhoneMode } from "@/lib/phone-mode";
 import { dropPlayerEntry } from "@/lib/player-history";
 import { usePlayer } from "@/lib/use-player";
 import { useWide } from "@/lib/use-wide";
@@ -12,8 +14,12 @@ import styles from "./room.module.css";
 
 // Not on the song page, so that page does not load it (#140).
 const PlayingBar = dynamic(() => import("@/components/playing-bar").then((m) => m.PlayingBar), { ssr: false });
-// Not next/dynamic: what stands in for it while it loads depends on the page.
-const PhonePlayer = lazy(() => import("@/components/phone-player").then((m) => ({ default: m.PhonePlayer })));
+// Not next/dynamic: what stands in for it while it loads depends on the page. With the code of the mode this
+// browser keeps (#198), at the same time.
+const PhonePlayer = lazy(async () => {
+  const [player] = await Promise.all([import("@/components/phone-player"), loadFace(readPhoneMode())]);
+  return { default: player.PhonePlayer };
+});
 
 /** Mounted once the Player is known, so the song already playing then is not news. */
 function TrackNotifier({ guildId, track }: { guildId: string; track: Track | null }) {
