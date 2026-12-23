@@ -19,6 +19,19 @@
 > ---
 > ```
 
+## 2026-12-23 — A Guild's played songs, for all of its members (feature) — #195, #196, #197
+
+**Scope:** `supabase/migrations/20261223110000_guild_songs.sql`, `supabase/migrations/20261223120000_guild_most_played.sql`, `apps/backend/src/history/*`, `apps/backend/src/me/me.controller.ts`, `apps/bot/src/history/session-recorder.ts`, `apps/bot/src/main.ts`, Settings page · **Type:** new data shown to members, new per-user setting · **Tests:** written, not run (the redesign is tested once, at the end); typecheck and lint pass
+
+**What & where:** `GET /api/guilds/:id/songs` (pages by cursor), `GET /api/guilds/:id/voice-most-played`, `GET`/`PUT /api/me/song-sharing`. **Why:** the empty Queue and the History timeline (#184). **Before → After:** a finished song was visible to its Listening Session's participants → to every member of the Guild, unless the voice channel was hidden or unknown; the person is left out when they turned sharing off. A song reached the database up to 5 minutes late → as it starts, which is one small save per song. **Performance Δ:** not measured.
+**Quality:** the privacy rules are in the SQL view `guild_songs` and its two functions only. The Bot also publishes its voice channel list again when a channel or @everyone changes, so a channel made private leaves the list at once.
+
+**Deploy order:** (1) #194's steps; (2) apply both migrations. The first one records its own time in `guild_songs_start`: songs from before that moment are never shown; (3) deploy the Backend and Dashboard, which need the migrations; the Bot can be deployed before or after.
+
+**Validation:** Not run: the migrations, the tests, a live Bot. **Risk / rollback:** the older Backend and Bot work on the migrated database; the new column, tables, view and functions can stay unused. **Links:** #195, #196, #197, #184.
+
+---
+
 ## 2026-12-23 — Each song of a Listening Session is its own row (refactor) — #194
 
 **Scope:** `supabase/migrations/20261223100000_session_tracks.sql`, `apps/bot/src/history/*`, `apps/bot/src/voice-channels.ts`, `apps/backend/src/history/history-store.ts` · **Type:** storage change, nothing changes for users · **Tests:** unit, contract and Backend tests in the PR; E2E fixtures changed, E2E not run in this change's own worktree

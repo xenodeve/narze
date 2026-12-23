@@ -44,7 +44,7 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 ## 4. Layout
 
 - **App shell:** 60px sticky glass top bar (brand, voice-command pill, account) + 240px sticky left menu + content. The account pill opens Settings.
-- **Main pages (#185):** four, always one tap or click away: Home (`/`, labelled เพลง in the left menu, หน้าแรก on a phone), Search (`/search`), Liked (`/library`: liked songs, then playlists), History (`/sessions`). Settings (`/settings`) holds the account and sign-out, each server's settings, and the Admin entry for Admins.
+- **Main pages (#185):** four, always one tap or click away: Home (`/`, labelled เพลง in the left menu, หน้าแรก on a phone), Search (`/search`), Liked (`/library`: liked songs, then playlists), History (`/sessions`). Settings (`/settings`) holds the account and sign-out, whether others see which songs I played (#195), each server's settings, and the Admin entry for Admins.
   - **Left menu** (> 900px): icon and label rows, then the servers (`BranchedMenu`), Settings at the foot, a 1px line on its right. The เพลง row goes to the last opened server's player.
   - **Bottom menu** (≤ 900px): the four pages, glass, fixed to the bottom edge with a 1px line on top. Settings is reached from the account pill. Anything else that docks there, and the end of every page, clears it with `--dock-h`.
   - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
@@ -81,7 +81,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 | `BranchedMenu` | The servers in the left menu (#185); the main pages around it are plain rows. |
 | `BellToggle` | "Notify me" for now-playing announcements per guild (browser notifications). |
 | `PulseHeart` | Like a track (feeds the Liked playlist); count shows server-wide likes. |
-| `SquishSwitch` | Guild setting toggles (24/7, autoplay, announce), sized 38×22 to match Strata. |
+| `SquishSwitch` | Guild setting toggles (24/7, autoplay, announce) and song sharing in Settings (#195), sized 38×22 to match Strata. Its words are part of the target. |
 | `SwipeRow` | Queue rows on touch: swipe left → Remove (commit) / Play next. Keyboard path stays (row menu). |
 | `VoicePill` | Voice commands in the top bar ("เล่นเพลง …", "ข้าม", "หยุด", "เสียง 40"). |
 | `SloshGauge` | Expanded-player volume (interactive) and admin CPU / memory meters (read-only). |
@@ -172,7 +172,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 ## 4. เลย์เอาต์
 
 - **โครงแอป:** แถบบนแบบ glass สูง 60px ติดขอบบน (ชื่อแบรนด์, pill สั่งงานด้วยเสียง, บัญชี) + เมนูซ้ายกว้าง 240px ติดขอบ + พื้นที่เนื้อหา กด pill บัญชีแล้วไปหน้าตั้งค่า
-- **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` เมนูซ้ายเขียนว่า เพลง บนมือถือเขียนว่า หน้าแรก), ค้นหา (`/search`), ที่ถูกใจ (`/library` มีเพลงที่ถูกใจก่อน แล้วตามด้วย playlist), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) รวมบัญชีกับปุ่มออกจากระบบ, ตั้งค่าของแต่ละเซิร์ฟเวอร์ และทางเข้าแอดมินสำหรับ Admin
+- **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` เมนูซ้ายเขียนว่า เพลง บนมือถือเขียนว่า หน้าแรก), ค้นหา (`/search`), ที่ถูกใจ (`/library` มีเพลงที่ถูกใจก่อน แล้วตามด้วย playlist), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) รวมบัญชีกับปุ่มออกจากระบบ, ให้คนอื่นเห็นเพลงที่ฉันเปิดหรือไม่ (#195), ตั้งค่าของแต่ละเซิร์ฟเวอร์ และทางเข้าแอดมินสำหรับ Admin
   - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อ ตามด้วยรายการเซิร์ฟเวอร์ (`BranchedMenu`) ตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ที่เปิดล่าสุด
   - **เมนูล่าง** (≤ 900px): สี่หน้าหลัก แบบ glass ติดขอบล่าง มีเส้น 1px ด้านบน ไปหน้าตั้งค่าได้จาก pill บัญชี อะไรที่เกาะขอบล่างเพิ่ม และท้ายของทุกหน้า ต้องเว้นที่ให้เมนูนี้ด้วย `--dock-h`
   - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
@@ -209,7 +209,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | `BranchedMenu` | รายการเซิร์ฟเวอร์ในเมนูซ้าย (#185) ส่วนหน้าหลักรอบ ๆ เป็นแถวธรรมดา |
 | `BellToggle` | ปุ่ม "แจ้งเตือนฉัน" สำหรับประกาศเพลงที่เล่นอยู่ แยกตาม guild (ใช้การแจ้งเตือนของเบราว์เซอร์) |
 | `PulseHeart` | กดถูกใจเพลง (ไหลเข้า playlist Liked) ตัวเลขคือยอดถูกใจทั้งเซิร์ฟเวอร์ |
-| `SquishSwitch` | สวิตช์ตั้งค่า guild (24/7, autoplay, ประกาศเพลง) ปรับขนาดเป็น 38×22 ให้ตรงกับ Strata |
+| `SquishSwitch` | สวิตช์ตั้งค่า guild (24/7, autoplay, ประกาศเพลง) และการแชร์เพลงในหน้าตั้งค่า (#195) ปรับขนาดเป็น 38×22 ให้ตรงกับ Strata กดที่ข้อความของสวิตช์ได้ด้วย |
 | `SwipeRow` | แถวคิวบนจอสัมผัส ปัดซ้ายเพื่อลบ / เล่นถัดไป ส่วนทางคีย์บอร์ดยังมีเมนูของแถวให้ใช้ |
 | `VoicePill` | สั่งงานด้วยเสียงจากแถบบน ("เล่นเพลง …", "ข้าม", "หยุด", "เสียง 40") |
 | `SloshGauge` | ปรับเสียงตอนขยาย player (กดเลื่อนได้) และมาตรวัด CPU / memory ในหน้า admin (ดูอย่างเดียว) |
