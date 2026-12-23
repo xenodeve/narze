@@ -50,7 +50,13 @@ export default function SearchFace({ guildId, player, state, track, before, afte
         </p>
       ) : null}
       <div className={styles.results} data-own-scroll>
-        <QuickAdd guildId={guildId} fieldLast idle={(play) => <Suggestions guildId={guildId} play={play} />} />
+        <QuickAdd
+          guildId={guildId}
+          fieldLast
+          // The search says why nothing can be added too, and that is above already.
+          top={permission.canControl}
+          idle={(play) => <Suggestions guildId={guildId} play={play} />}
+        />
       </div>
     </div>
   );
