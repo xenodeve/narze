@@ -2,10 +2,11 @@
 
 import type { PlayerState, Track } from "@narze/shared";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { LockIcon, PauseButton, SkipButton, Volume } from "@/components/controls/parts";
 import { Progress } from "@/components/now-playing/progress";
 import { REASON_TH } from "@/lib/control";
+import { useFocusHandover } from "@/lib/use-focus-handover";
 import { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import styles from "./playing-bar.module.css";
@@ -40,8 +41,12 @@ export function PlayingBar({
     return () => clearTimeout(timer);
   }, [message, dismiss]);
 
+  const root = useRef<HTMLElement>(null);
+  useFocusHandover(root);
+
   return (
     <section
+      ref={root}
       className={styles.bar}
       aria-label="เพลงที่กำลังเล่น"
       inert={covered}

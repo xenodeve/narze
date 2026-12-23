@@ -139,7 +139,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {session.status === "signed-in" ? (
           <Sidebar userId={session.userId} currentId={guild?.id} pathId={guildId} />
         ) : null}
-        <main className={styles.content} inert={covered}>
+        {/* Takes focus from whatever leaves with it (use-focus-handover). */}
+        <main className={styles.content} tabIndex={-1} inert={covered}>
           {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
               `page` motion; a search-param change (a tab) does not replay it (#172). */}
           <div key={pathname} className={styles.page} data-testid="page">

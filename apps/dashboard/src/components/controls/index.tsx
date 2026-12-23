@@ -1,18 +1,17 @@
 "use client";
 
-import { RefreshIcon, RepeatIcon, RepeatOne01Icon, ShuffleIcon } from "@hugeicons/core-free-icons";
+import { RefreshIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerAction, PlayerState } from "@narze/shared";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type ControlAck, REASON_TH } from "@/lib/control";
+import { useFocusHandover } from "@/lib/use-focus-handover";
 import { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import { usePresence } from "@/lib/use-presence";
 import styles from "./controls.module.css";
-import { LockIcon, PauseButton, SkipButton, Volume } from "./parts";
+import { LockIcon, LoopButton, PauseButton, ShuffleButton, SkipButton, Volume } from "./parts";
 import { VoicePicker } from "./voice-picker";
-
-const LOOP_LABEL = { off: "วนซ้ำ: ปิด", track: "วนซ้ำ: เพลงนี้", queue: "วนซ้ำ: ทั้งคิว" } as const;
 
 interface ControlsProps {
   guildId: string;
@@ -27,11 +26,11 @@ export function Controls({ guildId, state, permission, canAdd }: ControlsProps) 
   const { paused, message, run, togglePause } = usePlayback(guildId, state);
   const disabled = !permission.canControl;
   const playing = Boolean(state?.current);
-  const loop = state?.loop ?? "off";
-  const short = (state?.queue.length ?? 0) < 2;
+  const root = useRef<HTMLDivElement>(null);
+  useFocusHandover(root);
 
   return (
-    <div className={styles.controls} data-testid="controls" data-can-control={permission.canControl}>
+    <div ref={root} className={styles.controls} data-testid="controls" data-can-control={permission.canControl}>
       {disabled ? (
         <p className={styles.lock} role="status" data-testid="control-reason">
           <LockIcon />
@@ -43,16 +42,7 @@ export function Controls({ guildId, state, permission, canAdd }: ControlsProps) 
         <fieldset className={styles.transport}>
           <legend className="sr-only">ควบคุมการเล่น</legend>
           <div className={styles.row}>
-            <button
-              type="button"
-              className={styles.icon}
-              onClick={() => void run({ action: "shuffle" })}
-              disabled={disabled || short}
-              aria-label="สลับคิว"
-              title={short ? "สลับได้เมื่อคิวมีอย่างน้อย 2 เพลง" : "สลับลำดับคิว"}
-            >
-              <HugeiconsIcon icon={ShuffleIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-            </button>
+            <ShuffleButton state={state} run={run} disabled={disabled} />
             {/* ↺, not |◀: it restarts this track; there is no previous one (spec #107). */}
             <button
               type="button"
@@ -66,22 +56,7 @@ export function Controls({ guildId, state, permission, canAdd }: ControlsProps) 
             </button>
             <PauseButton paused={paused} onClick={togglePause} disabled={disabled} />
             <SkipButton onClick={() => void run({ action: "skip" })} disabled={disabled} />
-            <button
-              type="button"
-              className={styles.icon}
-              onClick={() => void run({ action: "loop", mode: null })}
-              disabled={disabled}
-              aria-pressed={loop !== "off"}
-              aria-label={LOOP_LABEL[loop]}
-              title={LOOP_LABEL[loop]}
-            >
-              <HugeiconsIcon
-                icon={loop === "track" ? RepeatOne01Icon : RepeatIcon}
-                size={20}
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </button>
+            <LoopButton state={state} run={run} disabled={disabled} />
           </div>
           <Volume state={state} run={run} disabled={disabled} />
         </fieldset>
@@ -121,13 +96,20 @@ function AddTrack({
   // Stays mounted while it fades out (#174).
   const picker = usePresence(picking);
   const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const field = useRef<HTMLInputElement>(null);
 
   const submit = async (next: boolean, voiceChannelId: string | null = target?.id ?? null) => {
-    if (!query.trim()) return;
+    if (busy || !query.trim()) return;
     setBusy(true);
     const ack = await run({ action: "play", query, next, voiceChannelId });
     setBusy(false);
-    if (ack.ok) setQuery("");
+    if (ack.ok) {
+      setQuery("");
+      // An empty field turns the buttons off. From a keyboard, focus goes on to the next song's name; a
+      // tap keeps the on-screen keyboard away.
+      if (form.current?.querySelector("button:focus-visible")) field.current?.focus();
+    }
     // The Bot is not in voice and neither is the user: let them choose where it should go (spec #86).
     else if (ack.error === "voice-channel-required") setPicking({ next });
   };
@@ -135,6 +117,7 @@ function AddTrack({
   return (
     <>
       <form
+        ref={form}
         className={styles.add}
         onSubmit={(e) => {
           e.preventDefault();
@@ -149,24 +132,33 @@ function AddTrack({
         <label className="sr-only" htmlFor="add-query">
           ชื่อเพลงหรือลิงก์
         </label>
+        {/* While a song is on its way nothing here turns off, which would drop the focus (#189). */}
         <input
+          ref={field}
           id="add-query"
           className={styles.field}
           value={query}
           onChange={(e) => setQuery(e.currentTarget.value)}
           placeholder="ชื่อเพลง หรือวางลิงก์"
-          disabled={disabled || busy}
+          disabled={disabled}
+          readOnly={busy}
           autoComplete="off"
         />
         <button
           type="button"
           className={styles.pill}
-          disabled={disabled || busy || !query.trim()}
+          disabled={disabled || !query.trim()}
+          aria-disabled={busy || undefined}
           onClick={() => void submit(true)}
         >
           เล่นต่อจากนี้
         </button>
-        <button type="submit" className={styles.primaryPill} disabled={disabled || busy || !query.trim()}>
+        <button
+          type="submit"
+          className={styles.primaryPill}
+          disabled={disabled || !query.trim()}
+          aria-disabled={busy || undefined}
+        >
           เพิ่มคิว
         </button>
       </form>

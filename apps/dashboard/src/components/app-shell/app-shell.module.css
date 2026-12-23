@@ -81,6 +81,10 @@
   padding-bottom: calc(clamp(24px, 4vw, 48px) + var(--dock-h));
 }
 
+.content:focus-visible {
+  outline: none;
+}
+
 .body[data-sidebar="none"] .content {
   grid-column: 1;
 }

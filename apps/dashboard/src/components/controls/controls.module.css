@@ -44,7 +44,7 @@
   transform: translateY(1px);
 }
 
-:is(.icon, .primary, .pill, .primaryPill):disabled {
+:is(.icon, .primary, .pill, .primaryPill):is(:disabled, [aria-disabled="true"]) {
   opacity: 0.4;
   cursor: not-allowed;
 }

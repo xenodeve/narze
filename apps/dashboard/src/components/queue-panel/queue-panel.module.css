@@ -25,6 +25,7 @@
 .clear,
 .cancel,
 .danger {
+  position: relative;
   height: 32px;
   padding: 0 12px;
   border: 1px solid var(--line);
@@ -38,6 +39,13 @@
     background-color var(--t1) var(--ease),
     border-color var(--t1) var(--ease),
     color var(--t1) var(--ease);
+}
+
+/* 32px to look at, 44px to press. */
+:is(.clear, .cancel, .danger)::after {
+  content: "";
+  position: absolute;
+  inset: -7px -4px;
 }
 
 .danger {
@@ -60,6 +68,10 @@
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--line);
+}
+
+.list:empty {
+  border-top: 0;
 }
 
 /* Enter, exit and reorder motion is in the component (motion/react, #174): a CSS entrance here
@@ -119,7 +131,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 24px;
+  width: 28px;
   height: 36px;
   border: 0;
   border-radius: var(--r1);

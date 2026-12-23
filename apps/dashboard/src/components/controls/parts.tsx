@@ -1,5 +1,7 @@
 "use client";
 
+import { RepeatIcon, RepeatOne01Icon, ShuffleIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerAction, PlayerState } from "@narze/shared";
 import { useEffect, useRef, useState } from "react";
 import type { ControlAck } from "@/lib/control";
@@ -54,6 +56,53 @@ export function SkipButton({ onClick, disabled, className }: ButtonProps) {
       <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
         <path d="M12 3v10M3 3.5 10 8l-7 4.5z" fill="currentColor" />
       </svg>
+    </button>
+  );
+}
+
+interface QueueButtonProps {
+  state: PlayerState | null;
+  run: (command: PlayerAction) => Promise<ControlAck>;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function ShuffleButton({ state, run, disabled, className }: QueueButtonProps) {
+  const short = (state?.queue.length ?? 0) < 2;
+  return (
+    <button
+      type="button"
+      className={join(styles.icon, className)}
+      onClick={() => void run({ action: "shuffle" })}
+      disabled={disabled || short}
+      aria-label="สลับคิว"
+      title={short ? "สลับได้เมื่อคิวมีอย่างน้อย 2 เพลง" : "สลับลำดับคิว"}
+    >
+      <HugeiconsIcon icon={ShuffleIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  );
+}
+
+const LOOP_LABEL = { off: "วนซ้ำ: ปิด", track: "วนซ้ำ: เพลงนี้", queue: "วนซ้ำ: ทั้งคิว" } as const;
+
+export function LoopButton({ state, run, disabled, className }: QueueButtonProps) {
+  const loop = state?.loop ?? "off";
+  return (
+    <button
+      type="button"
+      className={join(styles.icon, className)}
+      onClick={() => void run({ action: "loop", mode: null })}
+      disabled={disabled}
+      aria-pressed={loop !== "off"}
+      aria-label={LOOP_LABEL[loop]}
+      title={LOOP_LABEL[loop]}
+    >
+      <HugeiconsIcon
+        icon={loop === "track" ? RepeatOne01Icon : RepeatIcon}
+        size={20}
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
     </button>
   );
 }

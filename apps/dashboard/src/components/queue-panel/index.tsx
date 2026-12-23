@@ -10,6 +10,7 @@ import { formatTime } from "@/components/now-playing/progress";
 import { explain, sendCommand } from "@/lib/control";
 import { useTokenHex } from "@/lib/tokens";
 import type { Permission } from "@/lib/use-player";
+import { EmptyQueue } from "./empty-queue";
 import styles from "./queue-panel.module.css";
 
 /** DESIGN.md §7: `row` 360 ms in from −6px, a reorder glides 320 ms, both on `--ease`. */
@@ -90,12 +91,17 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
   const removeTrack = (index: number) =>
     void edit({ action: "remove", index, uri: shown[index]?.uri ?? "" }, removeAt(shown, index));
 
-  const move = (from: number, to: number) => {
+  /** The row whose handle takes focus once the list is drawn again: a track moved with the arrow keys. */
+  const landing = useRef<string | null>(null);
+
+  const move = (from: number, to: number, byKey = false) => {
     const next = moveTrack(shown, from, to);
     if (!next || to === from || to === from + 1) return;
     void edit({ action: "move", from, to, uri: shown[from]?.uri ?? "" }, next);
     const landed = to > from ? to : to + 1;
     setAnnounce(`ย้าย ${shown[from]?.title ?? ""} ไปลำดับที่ ${landed}`);
+    // By where it landed: a track that is in the Queue twice trades keys with the other one.
+    if (byKey) landing.current = keysOf(next)[landed - 1] ?? null;
   };
 
   /** Ends a drag in progress (also on unmount, so no listener outlives the panel). */
@@ -154,25 +160,47 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
   const onHandleKey = (index: number) => (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowUp" && index > 0) {
       e.preventDefault();
-      move(index, index - 1);
+      move(index, index - 1, true);
     } else if (e.key === "ArrowDown" && index < shown.length - 1) {
       e.preventDefault();
-      move(index, index + 2);
+      move(index, index + 2, true);
     }
   };
 
-  // Keep keyboard focus on the moved track's handle after the list re-renders.
-  const focusKey = useRef<string | null>(null);
+  const rowOf = (key: string | undefined) =>
+    key === undefined ? null : list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
   useEffect(() => {
-    if (!focusKey.current) return;
-    list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey.current)}"] [data-handle]`)?.focus();
-    focusKey.current = null;
+    if (!landing.current) return;
+    rowOf(landing.current)?.querySelector<HTMLElement>('[data-act="move"]')?.focus();
+    landing.current = null;
   });
+
+  // Focus stays in the Queue when its row leaves it (removed, played, or gone in another tab): the row
+  // that took the place gets it, on the same button. The old row is still in the DOM, folding away.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const before = useRef(keys);
+  const cleared = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of rows can take the focus away
+  useEffect(() => {
+    const was = before.current;
+    before.current = keys;
+    const held = document.activeElement as HTMLElement | null;
+    const left = held?.closest<HTMLElement>("[data-row]");
+    if (left && list.current?.contains(left) && !keys.includes(left.dataset.key ?? "")) {
+      const at = Math.max(0, Math.min(was.indexOf(left.dataset.key ?? ""), keys.length - 1));
+      const row = rowOf(keys[at]);
+      const same = held?.dataset.act ? row?.querySelector<HTMLElement>(`[data-act="${held.dataset.act}"]`) : null;
+      (same ?? row?.querySelector("button") ?? heading.current)?.focus();
+    }
+    // The button that asked to clear it left with the last row.
+    if (cleared.current && keys.length === 0) heading.current?.focus();
+    cleared.current = false;
+  }, [keys]);
 
   return (
     <section className={styles.panel} aria-labelledby="queue-title">
       <div className={styles.head}>
-        <h2 id="queue-title" className={styles.title}>
+        <h2 ref={heading} id="queue-title" tabIndex={-1} className={styles.title}>
           ถัดไป <span className="num">({shown.length})</span>
         </h2>
         {canEdit && shown.length > 0 ? (
@@ -189,147 +217,140 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
           {message}
         </p>
       ) : null}
-      {shown.length === 0 ? (
-        <p className={styles.empty}>คิวว่าง</p>
-      ) : (
-        <ol ref={list} className={styles.list} data-testid="queue">
-          {/* DESIGN.md §7 (#174): a new track drops in (`row`), a removed one folds away, a reorder
+      {shown.length === 0 ? <EmptyQueue /> : null}
+      {/* Always here, so the last row folds away like any other. */}
+      <ol ref={list} className={styles.list} data-testid="queue">
+        {/* DESIGN.md §7 (#174): a new track drops in (`row`), a removed one folds away, a reorder
               glides (`layout`, 320 ms). initial={false}: rows already there do not replay on mount. */}
-          <MotionConfig reducedMotion="user">
-            <AnimatePresence initial={false}>
-              {shown.map((track, i) => {
-                const key = keys[i] ?? String(i);
-                const row = (
-                  <div className={styles.row}>
-                    {canEdit ? (
+        <MotionConfig reducedMotion="user">
+          <AnimatePresence initial={false}>
+            {shown.map((track, i) => {
+              const key = keys[i] ?? String(i);
+              const row = (
+                <div className={styles.row}>
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      className={styles.handle}
+                      data-act="move"
+                      aria-label={`ย้าย ${track.title} (ลำดับที่ ${i + 1}) ใช้ลูกศรขึ้นลง`}
+                      onPointerDown={startDrag(i)}
+                      onKeyDown={onHandleKey(i)}
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
+                        <path d="M5 4h6M5 8h6M5 12h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  ) : null}
+                  {/* biome-ignore lint/suspicious/noArrayIndexKey: re-mounting on a new position replays the digit pop */}
+                  <span key={`${key}-${i}`} className={`num ${styles.index}`}>
+                    {i + 1}
+                  </span>
+                  <span className={styles.art} aria-hidden="true">
+                    {track.artworkUrl ? (
+                      // biome-ignore lint/performance/noImgElement: 40px cover from YouTube/Spotify CDNs
+                      <img src={track.artworkUrl} alt="" width={40} height={40} loading="lazy" />
+                    ) : (
+                      <span className={styles.artEmpty}>{Array.from(track.title)[0] ?? "♪"}</span>
+                    )}
+                    {track.requester.avatarUrl ? (
+                      // biome-ignore lint/performance/noImgElement: 16px Discord avatar badge
+                      <img className={styles.badge} src={track.requester.avatarUrl} alt="" width={16} height={16} />
+                    ) : (
+                      <span className={styles.badge}>{Array.from(track.requester.name)[0] ?? "?"}</span>
+                    )}
+                  </span>
+                  <span className={styles.text}>
+                    <span className={styles.trackTitle}>{track.title}</span>
+                    <span className={styles.trackAuthor}>
+                      <span className={`num ${styles.inlineTime}`}>{formatTime(track.durationMs)} · </span>
+                      {track.author} · ขอโดย {track.requester.name}
+                    </span>
+                  </span>
+                  <span className={`num ${styles.time}`}>{formatTime(track.durationMs)}</span>
+                  <span onPointerDown={keepFromSwipe}>
+                    <LikeButton track={libraryTrack(track)} size={28} />
+                  </span>
+                  {canEdit ? (
+                    <span className={styles.actions}>
                       <button
                         type="button"
-                        className={styles.handle}
-                        data-handle
-                        aria-label={`ย้าย ${track.title} (ลำดับที่ ${i + 1}) ใช้ลูกศรขึ้นลง`}
-                        onPointerDown={startDrag(i)}
-                        onKeyDown={(e) => {
-                          focusKey.current = key;
-                          onHandleKey(i)(e);
-                        }}
+                        className={styles.action}
+                        data-act="play"
+                        onPointerDown={keepFromSwipe}
+                        aria-label={`เล่น ${track.title} ตอนนี้`}
+                        title="เล่นตอนนี้"
+                        onClick={() => void edit({ action: "playNow", index: i, uri: track.uri }, null)}
                       >
                         <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                          <path d="M5 4h6M5 8h6M5 12h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                          <path d="M5 3l8 5-8 5z" fill="currentColor" />
                         </svg>
                       </button>
-                    ) : null}
-                    {/* biome-ignore lint/suspicious/noArrayIndexKey: re-mounting on a new position replays the digit pop */}
-                    <span key={`${key}-${i}`} className={`num ${styles.index}`}>
-                      {i + 1}
-                    </span>
-                    <span className={styles.art} aria-hidden="true">
-                      {track.artworkUrl ? (
-                        // biome-ignore lint/performance/noImgElement: 40px cover from YouTube/Spotify CDNs
-                        <img src={track.artworkUrl} alt="" width={40} height={40} loading="lazy" />
-                      ) : (
-                        <span className={styles.artEmpty}>{Array.from(track.title)[0] ?? "♪"}</span>
-                      )}
-                      {track.requester.avatarUrl ? (
-                        // biome-ignore lint/performance/noImgElement: 16px Discord avatar badge
-                        <img className={styles.badge} src={track.requester.avatarUrl} alt="" width={16} height={16} />
-                      ) : (
-                        <span className={styles.badge}>{Array.from(track.requester.name)[0] ?? "?"}</span>
-                      )}
-                    </span>
-                    <span className={styles.text}>
-                      <span className={styles.trackTitle}>{track.title}</span>
-                      <span className={styles.trackAuthor}>
-                        <span className={`num ${styles.inlineTime}`}>{formatTime(track.durationMs)} · </span>
-                        {track.author} · ขอโดย {track.requester.name}
-                      </span>
-                    </span>
-                    <span className={`num ${styles.time}`}>{formatTime(track.durationMs)}</span>
-                    <span onPointerDown={keepFromSwipe}>
-                      <LikeButton track={libraryTrack(track)} size={28} />
-                    </span>
-                    {canEdit ? (
-                      <span className={styles.actions}>
-                        <button
-                          type="button"
-                          className={styles.action}
-                          onPointerDown={keepFromSwipe}
-                          aria-label={`เล่น ${track.title} ตอนนี้`}
-                          title="เล่นตอนนี้"
-                          onClick={() => void edit({ action: "playNow", index: i, uri: track.uri }, null)}
-                        >
-                          <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                            <path d="M5 3l8 5-8 5z" fill="currentColor" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.action}
-                          onPointerDown={keepFromSwipe}
-                          aria-label={`ลบ ${track.title} ออกจากคิว`}
-                          title="ลบออกจากคิว"
-                          onClick={() => removeTrack(i)}
-                        >
-                          <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                            <path
-                              d="M4 4l8 8M12 4l-8 8"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        </button>
-                      </span>
-                    ) : null}
-                  </div>
-                );
-                return (
-                  <motion.li
-                    key={key}
-                    layout="position"
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, height: 0, transition: EXIT }}
-                    transition={ROW}
-                    data-row
-                    data-key={key}
-                    data-testid="queue-row"
-                    data-jumping={jumping === i ? "" : undefined}
-                    data-dragging={drag?.from === i ? "" : undefined}
-                    data-drop-before={drag && drag.to === i && drag.to !== drag.from ? "" : undefined}
-                    className={styles.item}
-                  >
-                    {canEdit ? (
-                      <SwipeRow
-                        direction="left"
-                        height={60}
-                        radius={0}
-                        rowColor="var(--bg)"
-                        drawerColor={danger}
-                        actionColor={danger}
-                        textColor="var(--ink)"
-                        label={track.title}
-                        actions={[{ id: "remove", label: "ลบ" }]}
-                        onCommit={() => removeTrack(i)}
+                      <button
+                        type="button"
+                        className={styles.action}
+                        data-act="remove"
+                        onPointerDown={keepFromSwipe}
+                        aria-label={`ลบ ${track.title} ออกจากคิว`}
+                        title="ลบออกจากคิว"
+                        onClick={() => removeTrack(i)}
                       >
-                        {row}
-                      </SwipeRow>
-                    ) : (
-                      row
-                    )}
-                  </motion.li>
-                );
-              })}
-            </AnimatePresence>
-          </MotionConfig>
-          {drag && drag.to === shown.length ? <li className={styles.dropEnd} aria-hidden="true" /> : null}
-        </ol>
-      )}
+                        <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
+                          <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
+              );
+              return (
+                <motion.li
+                  key={key}
+                  layout="position"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, height: 0, transition: EXIT }}
+                  transition={ROW}
+                  data-row
+                  data-key={key}
+                  data-testid="queue-row"
+                  data-jumping={jumping === i ? "" : undefined}
+                  data-dragging={drag?.from === i ? "" : undefined}
+                  data-drop-before={drag && drag.to === i && drag.to !== drag.from ? "" : undefined}
+                  className={styles.item}
+                >
+                  {canEdit ? (
+                    <SwipeRow
+                      direction="left"
+                      height={60}
+                      radius={0}
+                      rowColor="var(--bg)"
+                      drawerColor={danger}
+                      actionColor={danger}
+                      textColor="var(--ink)"
+                      label={track.title}
+                      actions={[{ id: "remove", label: "ลบ" }]}
+                      onCommit={() => removeTrack(i)}
+                    >
+                      {row}
+                    </SwipeRow>
+                  ) : (
+                    row
+                  )}
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </MotionConfig>
+        {drag && drag.to === shown.length ? <li className={styles.dropEnd} aria-hidden="true" /> : null}
+      </ol>
       <ClearConfirm
         open={confirming}
         count={shown.length}
         onClose={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
+          cleared.current = true;
           void edit({ action: "clear" }, []);
         }}
       />
