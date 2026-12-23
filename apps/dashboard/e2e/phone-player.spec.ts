@@ -542,6 +542,9 @@ test("the bell and Voice Command work in it, also over another page (#188)", asy
   await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
   const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
   const speak = add.getByRole("button", { name: "สั่งด้วยเสียง" }).or(add.getByTestId("voice-unsupported"));
+  await expect(speak).toBeVisible();
+  // Past the slide.
+  await page.waitForTimeout(500);
   await expectReachable(speak, "voice");
   await add.getByRole("button", { name: "ปิด" }).click();
   await expect(add).toHaveCount(0);
