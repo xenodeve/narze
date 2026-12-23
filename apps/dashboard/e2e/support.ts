@@ -26,12 +26,16 @@ export async function signInThroughPopup(page: Page, name: string): Promise<void
   await expect(page.getByTestId("account-name")).toHaveText(name);
 }
 
-/** What says which server is the current one (#207): the marked row of a wide screen's left menu, a phone's top bar. */
+/**
+ * What says which server is the current one (#207): the marked row of a wide screen's left menu, a phone's
+ * top bar, or the top row of the open player that covers it.
+ */
 export const currentGuild = (page: Page) =>
   page
     .getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" })
     .locator('[aria-current="true"]')
-    .or(page.getByTestId("current-guild"));
+    .or(page.getByTestId("current-guild"))
+    .last();
 
 /** Signs out from Settings (#185), by clicks alone: the tab never reloads. */
 export async function signOut(page: Page): Promise<void> {

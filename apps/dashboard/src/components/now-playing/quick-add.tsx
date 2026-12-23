@@ -22,11 +22,9 @@ const CatalogSearch = dynamic(() => import("@/components/catalog").then((m) => m
 export function QuickAdd({
   guildId,
   idle,
-  fieldLast,
 }: {
   guildId: string;
   idle?: (play: (item: PlayTarget) => void) => ReactNode;
-  fieldLast?: boolean;
 }) {
   const place = useId();
   useEffect(() => sayAt(place), [place]);
@@ -45,7 +43,7 @@ export function QuickAdd({
           ) : null}
         </p>
       ) : null}
-      <CatalogSearch guildId={guildId} onPlay={add} idle={idle?.(add)} fieldLast={fieldLast} />
+      <CatalogSearch guildId={guildId} onPlay={add} idle={idle?.(add)} />
     </>
   );
 }

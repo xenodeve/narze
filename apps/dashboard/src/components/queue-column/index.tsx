@@ -6,7 +6,6 @@ import { LoadError } from "@/components/load-error";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
 import { useQueueHidden } from "@/lib/queue-hidden";
 import { retryPlayer, usePlayer } from "@/lib/use-player";
-import { useWide } from "@/lib/use-wide";
 import styles from "./queue-column.module.css";
 
 const QueuePanel = dynamic(() => import("@/components/queue-panel").then((m) => m.QueuePanel), {
@@ -24,20 +23,13 @@ interface QueueColumnProps {
 /**
  * The Queue of one Guild, beside every page of a wide screen (#187, DESIGN.md §4), under the field that adds
  * to it (#207). In the app shell, so it stays as it is while pages change. The song page can hide it (#189).
- * On a phone it is under the song page only, while nothing plays: the player has its own (#188). It does not
- * load anywhere else.
+ * A phone has none: the player has its own Queue (#188).
  */
-export function QueueColumn(props: QueueColumnProps) {
-  const wide = useWide();
-  return wide || props.page === "song" ? <Column {...props} wide={wide} /> : null;
-}
-
-function Column({ guildId, userId, page, wide }: QueueColumnProps & { wide: boolean }) {
+export function QueueColumn({ guildId, userId, page }: QueueColumnProps) {
   const view = usePlayer(guildId, userId);
-  const hidden = useQueueHidden() && wide && page === "song";
+  const hidden = useQueueHidden() && page === "song";
   // Not this user's server: its page says so. A failed load says so once, on the song page itself.
   if (view.status === "forbidden" || (view.status === "failed" && page === "song")) return null;
-  if (!wide && view.status === "ready" && view.state?.current) return null;
   return (
     // Hidden, not removed: what was typed in its field is there when it comes back.
     <aside

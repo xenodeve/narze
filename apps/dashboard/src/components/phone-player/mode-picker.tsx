@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  Layout2RowIcon,
+  LayoutTwoRowIcon,
   MusicNote01Icon,
   RemoteControlIcon,
   Search01Icon,
   Tick02Icon,
   TimelineListIcon,
 } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { Icon } from "@/components/icon";
 import { Sheet } from "@/components/sheet";
 import { PHONE_MODES, type PhoneMode } from "@/lib/phone-mode";
 import styles from "./phone-player.module.css";
@@ -16,7 +16,7 @@ import styles from "./phone-player.module.css";
 const ABOUT: Record<PhoneMode, { name: string; what: string; icon: typeof Search01Icon }> = {
   sheet: { name: "แผ่นเลื่อน", what: "ปกเพลงใหญ่ ดึงคิวขึ้นจากล่างจอ", icon: MusicNote01Icon },
   remote: { name: "รีโมต", what: "ปุ่มใหญ่ กดระหว่างเล่นเกม", icon: RemoteControlIcon },
-  split: { name: "จอแบ่งครึ่ง", what: "คุมเพลงด้านบน คิวและค้นหาด้านล่าง", icon: Layout2RowIcon },
+  split: { name: "จอแบ่งครึ่ง", what: "คุมเพลงด้านบน คิวและชาร์ตด้านล่าง", icon: LayoutTwoRowIcon },
   timeline: { name: "เส้นเวลา", what: "เห็นว่าแต่ละเพลงเริ่มกี่โมง", icon: TimelineListIcon },
   search: { name: "ค้นหานำ", what: "ช่องค้นหาอยู่ล่างจอตลอด", icon: Search01Icon },
 };
@@ -40,7 +40,7 @@ export function ModePicker({
     <Sheet open={open} title="เลือกโหมด" onClose={onClose}>
       {/* A reload, as the bundler may keep a failed load for as long as the page is open. */}
       {failed ? (
-        <p role="alert" className={styles.failed}>
+        <p role="alert" className={styles.message}>
           เปิดโหมดนี้ไม่ได้ โหลดหน้าใหม่แล้วลองอีกครั้ง
         </p>
       ) : null}
@@ -55,14 +55,12 @@ export function ModePicker({
                 aria-current={mode === value || undefined}
                 onClick={() => onPick(value)}
               >
-                <HugeiconsIcon icon={icon} size={24} strokeWidth={1.75} aria-hidden="true" />
-                <span className={styles.words}>
+                <Icon icon={icon} size={24} />
+                <span className="tx">
                   <b>{name}</b>
                   <small>{what}</small>
                 </span>
-                {mode === value ? (
-                  <HugeiconsIcon icon={Tick02Icon} size={20} strokeWidth={1.75} aria-hidden="true" />
-                ) : null}
+                {mode === value ? <Icon icon={Tick02Icon} /> : null}
               </button>
             </li>
           );

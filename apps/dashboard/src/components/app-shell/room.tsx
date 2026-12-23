@@ -2,7 +2,8 @@
 
 import type { Track } from "@narze/shared";
 import dynamic from "next/dynamic";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { loadFace } from "@/components/phone-player/faces";
 import { Skeleton } from "@/components/skeleton";
 import { useTrackNotifications } from "@/lib/notifications";
@@ -35,6 +36,8 @@ interface RoomProps {
   guildId: string;
   userId: string;
   songPage: boolean;
+  /** Its name, for the top row of the phone's player. */
+  server: ReactNode;
   /** Told whether the phone's player lies over the page. */
   onCover: (covered: boolean) => void;
 }
@@ -44,7 +47,7 @@ interface RoomProps {
  * subscription outlives every page; it notifies of new songs and shows the playing bar, which on a
  * phone unfolds into the whole player (#188).
  */
-export function Room({ guildId, userId, songPage, onCover }: RoomProps) {
+export function Room({ guildId, userId, songPage, server, onCover }: RoomProps) {
   const view = usePlayer(guildId, userId);
   const wide = useWide();
   const track = view.status === "ready" ? (view.state?.current ?? null) : null;
@@ -60,6 +63,13 @@ export function Room({ guildId, userId, songPage, onCover }: RoomProps) {
   // Here, not in the player, so the last song can end while the next one is being picked.
   const [adding, setAdding] = useState(false);
   const sheet = usePresence(adding ? true : null).value;
+  // It belongs to the page it was opened over: Back takes both away.
+  const pathname = usePathname();
+  const [page, setPage] = useState(pathname);
+  if (page !== pathname) {
+    setPage(pathname);
+    setAdding(false);
+  }
 
   if (view.status !== "ready") return null;
   const { state, permission } = view;
@@ -82,6 +92,7 @@ export function Room({ guildId, userId, songPage, onCover }: RoomProps) {
             state={state}
             track={track}
             songPage={songPage}
+            server={server}
             onCover={onCover}
             setAdding={setAdding}
           />

@@ -419,7 +419,7 @@ test("without Control Permission the songs can be seen, with what to do first an
   await expect(page.getByTestId("empty-queue")).toContainText("เข้าห้องเสียงเดียวกับบอทแล้วมาเลือกเพลงกัน");
 });
 
-test("it fits a phone and the narrow column, under the page and in the Queue sheet (#195, #196)", async ({ page }) => {
+test("it fits the narrow column, and a phone in the Queue sheet (#195, #196)", async ({ page }) => {
   test.setTimeout(90_000);
   const long = "ชื่อที่ยาวมากจนไม่น่าจะพอดีกับแถวเดียวบนจอเล็ก ".repeat(3);
   const someone = { ...asTon, name: long };
@@ -465,7 +465,7 @@ test("it fits a phone and the narrow column, under the page and in the Queue she
       ).toEqual([]);
     }
   };
-  for (const width of [320, 390, 901, 1024, 1440]) {
+  for (const width of [901, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await picks.last().scrollIntoViewIfNeeded();
     await fits(`${width}`);
@@ -481,6 +481,9 @@ test("it fits a phone and the narrow column, under the page and in the Queue she
   // Past the slide, which axe would measure halfway.
   await page.waitForTimeout(600);
   await fits("sheet");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fits("sheet, 390");
+  await page.setViewportSize({ width: 320, height: 568 });
   await axe("sheet");
   await sheet.getByRole("button", { name: /^เพิ่ม Recent/ }).click();
   await expect(sheet.getByTestId("queue-row")).toHaveCount(1);

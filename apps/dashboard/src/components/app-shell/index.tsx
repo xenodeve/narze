@@ -67,8 +67,8 @@ function Sidebar({
  * of a wide screen; on a phone (≤ 900px) the menu is at the bottom, and a top bar names the server. The
  * (app) layout renders it once, so it lives across page changes (#168). A server's page makes that
  * server the tab's Current Guild (#186), marked in the menu on every page. Its song and Queue (#187) are
- * here too, outside the part a page change replaces. A phone's player (#188) lies over all of it but the
- * top bar, and what it covers cannot be reached.
+ * here too, outside the part a page change replaces. A phone's player (#188) lies over all of it,
+ * and what it covers cannot be reached.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const session = useSession();
@@ -101,19 +101,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
   const visited =
     guildId && guilds.status === "ready" && !member ? <VisitedGuild key={guildId} guildId={guildId} /> : null;
+  // The open player covers the top bar with a row of its own, which names the server too.
+  const server =
+    guild && guilds.status === "ready" ? <GuildSwitch guild={guild} guilds={guilds.guilds} onPick={change} /> : visited;
   return (
     <div className={styles.shell}>
       {/* Here from the first paint, so the page under it does not jump; CSS hides it on a wide screen. */}
       {session.status === "signed-out" ? null : (
-        <Head>
-          {guild && guilds.status === "ready" && !wide ? (
-            <GuildSwitch guild={guild} guilds={guilds.guilds} onPick={change} />
-          ) : null}
-          {wide ? null : visited}
+        <Head inert={covered}>
           {wide ? null : (
-            <span className={headStyles.account}>
-              <Account />
-            </span>
+            <>
+              {server}
+              <span className={headStyles.account}>
+                <Account />
+              </span>
+            </>
           )}
         </Head>
       )}
@@ -146,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </main>
           {/* Its place is kept while the current server is not known yet, so the page does not jump. */}
-          {userId && !ownLayout && pathname !== "/settings" && (room || current.status === "loading") ? (
+          {wide && userId && !ownLayout && pathname !== "/settings" && (room || current.status === "loading") ? (
             <QueueColumn
               guildId={room}
               userId={userId}
@@ -156,7 +158,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       {userId && room ? (
-        <Room key={room} guildId={room} userId={userId} songPage={songPage || ownLayout} onCover={setCovered} />
+        <Room
+          key={room}
+          guildId={room}
+          userId={userId}
+          songPage={songPage || ownLayout}
+          server={server}
+          onCover={setCovered}
+        />
       ) : null}
       {userId ? <Landing userId={userId} pathname={pathname} /> : null}
       {/* On a phone, clear of the controls at the bottom of the player. */}

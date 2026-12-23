@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowDown01Icon, DashboardSquare01Icon, PlusSignIcon, RemoteControlIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import type { PlayerState, Track } from "@narze/shared";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  type CSSProperties,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -13,7 +14,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { IconButton } from "@/components/icon";
 import { QuickAdd } from "@/components/now-playing/quick-add";
+import { VoiceLine } from "@/components/now-playing/voice-line";
+import { Often } from "@/components/often";
 import { Mini } from "@/components/playing-bar";
 import { Sheet } from "@/components/sheet";
 import { SkeletonRows } from "@/components/skeleton";
@@ -44,6 +48,8 @@ type Ready = Extract<PlayerView, { status: "ready" }>;
 
 /** The slide in phone-player.module.css (--t-glide), and a little more so it always ends. */
 const SLIDE_MS = 460;
+/** What is left of the player when it is folded: the bar and the bottom menu (the same in phone-player.module.css). */
+const DOCK = 125;
 /** A slow drag folds or unfolds past this far; a quick one (px per ms) sooner. */
 const FAR = 90;
 const FLICK = 24;
@@ -55,20 +61,22 @@ interface PhonePlayerProps {
   state: PlayerState;
   track: Track;
   songPage: boolean;
+  /** Its server's name, for the top row. */
+  server: ReactNode;
   onCover: (covered: boolean) => void;
   /** Opens or closes AddSheet, which the app shell holds. */
   setAdding: (adding: boolean) => void;
 }
 
 /**
- * A phone's player (#188, DESIGN.md §4): it fills the screen under the top bar, and folds into the
+ * A phone's player (#188, DESIGN.md §4): it fills the screen, with a top row of its own, and folds into the
  * playing bar. A swipe does it, following the finger, and so do the fold button and a press on the
  * bar. Open on the server's own page, whose fold leads to Home; over any other page it is one step
  * back in the browser's history. The Queue is a second sheet inside it (#189): its edge shows under the
- * song, and pulled up it covers the player. What fills it is the mode chosen in its top row (#198,
- * ./faces); folding, the history, Escape and the swipes are the same in all of them.
+ * song, and pulled up it covers all but the top row. What fills the player is the mode chosen in that row
+ * (#198, ./faces); folding, the history, Escape and the swipes are the same in all of them.
  */
-export function PhonePlayer({ guildId, player, state, track, songPage, onCover, setAdding }: PhonePlayerProps) {
+export function PhonePlayer({ guildId, player, state, track, songPage, server, onCover, setAdding }: PhonePlayerProps) {
   const { permission } = player;
   const next = state.queue[0];
   const router = useRouter();
@@ -78,8 +86,8 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
   const [up, setUp] = useState(false);
   const mode = usePhoneMode();
   const Face = faceOf(mode);
-  /** These two have the Queue on screen already: no second sheet to pull up. */
-  const pulls = mode !== "split" && mode !== "timeline";
+  /** The others have the Queue on screen already, or behind a button of their own. */
+  const pulls = mode === "sheet" || mode === "remote";
   const [picking, setPicking] = useState(false);
   if (!open && (up || picking)) {
     setUp(false);
@@ -131,8 +139,6 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
 
   /** The mode on its way: the player changes once its code is here, and to the last one asked for. */
   const wanted = useRef<PhoneMode>(undefined);
-  /** Which of the two buttons asked, by its name in the DOM: a new mode has its own. */
-  const asked = useRef<"remote" | "modes">("modes");
   const [failed, setFailed] = useState(false);
   const pick = async (next: PhoneMode) => {
     wanted.current = next;
@@ -155,38 +161,32 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
     setPicking(false);
   };
 
-  // Focus goes where the user is now, unless they are in the top bar, which stays in use.
+  // Focus goes where the user is now.
   const root = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const pull = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   useFocusHandover(root);
+  // Another server was picked in the top row: the player with that button is gone, and this one is here.
+  useEffect(() => {
+    if (document.activeElement === document.body) sheet.current?.focus({ preventScroll: true });
+  }, []);
   // Pulled up or down, what had focus is out of reach: the button that takes it back gets it.
   const wasUp = useRef(up);
   useEffect(() => {
     if (wasUp.current === up) return;
     wasUp.current = up;
     // Folded away with the player: the bar's, below.
-    if (!open || document.activeElement?.closest("header")) return;
+    if (!open) return;
     const own = opener.current;
     const shown = own && getComputedStyle(own).display !== "none";
     (!up && shown ? own : pull.current)?.focus({ preventScroll: true });
   }, [up, open]);
-  // Another mode has other buttons: the one that asked for it left with the old ones. After the picker has
-  // closed, which gives the focus back to a button that is gone.
-  const faced = useRef(mode);
-  useEffect(() => {
-    if (picking || faced.current === mode) return;
-    faced.current = mode;
-    const key = sheet.current?.querySelector<HTMLElement>(`[data-mode-key="${asked.current}"]`);
-    (key ?? sheet.current)?.focus({ preventScroll: true });
-  }, [picking, mode]);
   const focused = useRef(open);
   useEffect(() => {
     if (focused.current === open) return;
     focused.current = open;
     if (!open) setAdding(false);
-    if (document.activeElement?.closest("header")) return;
     const target = open ? sheet.current : root.current?.querySelector<HTMLElement>("[data-unfold]");
     target?.focus({ preventScroll: true });
   }, [open, setAdding]);
@@ -197,8 +197,6 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
     if (!open || voiceOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
-      // The top bar's own: it stops a Voice Command.
-      if ((e.target as Element).closest("header")) return;
       if (up) setUp(false);
       else change(false);
     };
@@ -221,6 +219,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
    * - a part that scrolls in another mode (#198): never a sheet either.
    * - the list in the Queue: never a sheet, not even at the top of its scroll. Up and down scrolls it, a
    *   row's handle reorders, sideways removes. So no reorder and no scroll can close the Queue.
+   * - the top row, which is the player's own even with the Queue up: down folds the player.
    * - anywhere else with the Queue up (its edge, the song, the keys): down puts the Queue away.
    * - anywhere else on the player: up pulls the Queue up, where the mode has it to pull; down folds the player.
    * - the bar: up unfolds the player.
@@ -233,6 +232,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
     const stop = new AbortController();
     gesture.current = stop;
     const { pointerId, clientX, clientY, timeStamp } = e;
+    const inHead = (e.target as Element).closest("[data-player-head]") !== null;
     // Reduced motion: the swipe still folds and unfolds, but nothing slides along.
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let axis: ReturnType<typeof axisOf> = null;
@@ -246,7 +246,8 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
         if (axis === "x") stop.abort();
         if (axis !== "y") return;
         swiped.current = true;
-        sheetOf = up || (open && y < 0) ? (pulls ? "queue" : null) : "player";
+        const queued = open && (y < 0 || (up && !inHead));
+        sheetOf = queued ? (pulls ? "queue" : null) : "player";
         if (!still && sheetOf) {
           setDragging(sheetOf);
           if (sheetOf === "player") setBoth(true);
@@ -257,9 +258,8 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
         el.style.setProperty("--q", `${y}px`);
         return;
       }
-      el.style.setProperty("--y", `${y}px`);
-      // Unfolding, the player takes the bar's place over the first bit of the way.
-      if (!open) el.style.setProperty("--show", String(Math.min(1, Math.max(0, -y / 80))));
+      const folded = (open ? 0 : 1) + y / (window.innerHeight - DOCK);
+      el.style.setProperty("--k", String(Math.min(1, Math.max(0, folded))));
     };
     const end = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
@@ -269,8 +269,8 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
         swiped.current = false;
       });
       el.style.removeProperty("--q");
-      el.style.removeProperty("--y");
-      el.style.removeProperty("--show");
+      // React sets it again only when `open` changes.
+      el.style.setProperty("--k", open ? "0" : "1");
       setDragging(null);
       if (!sheetOf) return;
       const shown = sheetOf === "queue" ? up : open;
@@ -291,8 +291,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
       <div
         ref={root}
         className={styles.root}
-        data-open={open}
-        data-slide={both || undefined}
+        style={{ "--k": open ? 0 : 1 } as CSSProperties}
         data-drag={dragging || undefined}
         data-player-over={open || dragging || undefined}
         onPointerDown={startSwipe}
@@ -325,7 +324,45 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
             data-playing-bar
             data-testid="phone-player"
           >
-            <div className={styles.face} inert={up}>
+            <div className={styles.head} data-player-head>
+              <IconButton icon={ArrowDown01Icon} size={24} label="ย่อเพลงลง" onClick={() => change(false)} />
+              <div className={styles.server}>{server}</div>
+              {pulls ? (
+                <button
+                  ref={opener}
+                  type="button"
+                  className={`btn slim ${styles.openQueue}`}
+                  onClick={() => setUp(true)}
+                  inert={up}
+                >
+                  คิว <span className="num">{state.queue.length}</span>
+                </button>
+              ) : null}
+              <span className={styles.modes}>
+                <IconButton
+                  icon={RemoteControlIcon}
+                  label="โหมดรีโมต"
+                  title={mode === "remote" ? "ออกจากโหมดรีโมต" : "โหมดรีโมต"}
+                  aria-pressed={mode === "remote"}
+                  onClick={() => void pick(mode === "remote" ? "sheet" : "remote")}
+                />
+                <IconButton
+                  icon={DashboardSquare01Icon}
+                  label="เลือกโหมด"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setFailed(false);
+                    setPicking(true);
+                  }}
+                />
+              </span>
+            </div>
+            {player.voice ? (
+              <div className={styles.inset}>
+                <VoiceLine voice={player.voice} />
+              </div>
+            ) : null}
+            <div className={styles.face} data-peek={pulls || undefined} inert={up}>
               {Face ? (
                 <Face
                   key={mode}
@@ -333,57 +370,6 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
                   player={player}
                   state={state}
                   track={track}
-                  before={
-                    <button
-                      type="button"
-                      className={styles.fold}
-                      onClick={() => change(false)}
-                      aria-label="ย่อเพลงลง"
-                      title="ย่อเพลงลง"
-                    >
-                      <HugeiconsIcon icon={ArrowDown01Icon} size={24} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
-                  }
-                  after={
-                    <>
-                      {pulls ? (
-                        <button ref={opener} type="button" className={styles.openQueue} onClick={() => setUp(true)}>
-                          คิว <span className="num">{state.queue.length}</span>
-                        </button>
-                      ) : null}
-                      <span className={styles.modeKeys}>
-                        <button
-                          type="button"
-                          className={styles.modeKey}
-                          data-mode-key="remote"
-                          aria-pressed={mode === "remote"}
-                          aria-label="โหมดรีโมต"
-                          title="โหมดรีโมต"
-                          onClick={() => {
-                            asked.current = "remote";
-                            void pick(mode === "remote" ? "sheet" : "remote");
-                          }}
-                        >
-                          <HugeiconsIcon icon={RemoteControlIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.modeKey}
-                          data-mode-key="modes"
-                          aria-haspopup="dialog"
-                          aria-label="เลือกโหมด"
-                          title="เลือกโหมด"
-                          onClick={() => {
-                            asked.current = "modes";
-                            setFailed(false);
-                            setPicking(true);
-                          }}
-                        >
-                          <HugeiconsIcon icon={DashboardSquare01Icon} size={20} strokeWidth={1.75} aria-hidden="true" />
-                        </button>
-                      </span>
-                    </>
-                  }
                   onAdd={() => setAdding(true)}
                 />
               ) : null}
@@ -401,24 +387,23 @@ export function PhonePlayer({ guildId, player, state, track, songPage, onCover, 
                     {up ? null : (
                       <>
                         <span className="sr-only">เปิดคิว </span>
-                        <span className={styles.next}>
-                          {next ? `ถัดไป ${next.title}` : permission.canControl ? "เพลงต่อไปเอาอะไรดี" : "ยังไม่มีเพลงต่อไป"}
+                        <span className="tx">
+                          <b>
+                            {next ? `ถัดไป ${next.title}` : permission.canControl ? "เพลงต่อไปเอาอะไรดี" : "ยังไม่มีเพลงต่อไป"}
+                          </b>
                         </span>
-                        {next ? <span className={`num ${styles.count}`}>{state.queue.length} ในคิว</span> : null}
+                        <small className="num">{state.queue.length} ในคิว</small>
                       </>
                     )}
                   </button>
                   {!up && permission.canControl ? (
-                    <button
-                      type="button"
-                      className={styles.plus}
-                      onClick={() => setAdding(true)}
+                    <IconButton
+                      icon={PlusSignIcon}
+                      line
+                      label="เพิ่มเพลง"
                       aria-haspopup="dialog"
-                      aria-label="เพิ่มเพลง"
-                      title="เพิ่มเพลง"
-                    >
-                      <HugeiconsIcon icon={PlusSignIcon} size={20} strokeWidth={1.75} aria-hidden="true" />
-                    </button>
+                      onClick={() => setAdding(true)}
+                    />
                   ) : null}
                 </div>
                 {body ? (
@@ -449,7 +434,9 @@ export function AddSheet({ guildId, open, onClose }: { guildId: string; open: bo
       setTimeout(() => {
         if (document.activeElement !== document.body) return;
         const left =
-          document.querySelector<HTMLElement>("[data-unfold]") ?? document.querySelector<HTMLElement>("main");
+          document.querySelector<HTMLElement>('[data-testid="phone-player"]:not([inert])') ??
+          document.querySelector<HTMLElement>("[data-unfold]") ??
+          document.querySelector<HTMLElement>("main");
         left?.focus({ preventScroll: true });
       });
     },
@@ -457,7 +444,7 @@ export function AddSheet({ guildId, open, onClose }: { guildId: string; open: bo
   );
   return (
     <Sheet open={open} title="เพิ่มเพลง" tall onClose={onClose}>
-      <QuickAdd guildId={guildId} />
+      <QuickAdd guildId={guildId} idle={(play) => <Often guildId={guildId} limit={6} onPlay={play} />} />
     </Sheet>
   );
 }

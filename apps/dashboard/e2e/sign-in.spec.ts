@@ -52,10 +52,10 @@ test("Discord sign-in in a popup lists only Mutual Guilds, updates live, and Sig
   const rows = page.getByTestId("guild-row");
   await expect(rows).toHaveCount(2);
   await expect(page.getByText("Bot-free zone")).toHaveCount(0);
-  const owned = page.locator(`[data-guild-id="${G_OWNED}"]`);
-  const member = page.locator(`[data-guild-id="${G_MEMBER}"]`);
-  await expect(owned.getByTestId("guild-badge")).toContainText("OWNER");
-  await expect(member.getByTestId("guild-player")).toHaveText("ว่าง");
+  const owned = page.getByRole("main").locator(`[data-guild-id="${G_OWNED}"]`);
+  const member = page.getByRole("main").locator(`[data-guild-id="${G_MEMBER}"]`);
+  await expect(owned.getByTestId("guild-player")).toHaveText("ว่าง");
+  await expect(member.getByTestId("guild-player")).toHaveText("ว่าง, ดูได้อย่างเดียว");
 
   // The Bot sets the summary, then announces it (RedisKeys.playerSummary).
   const summary: PlayerSummary = { playing: true, queueLength: 4, voiceChannelId: "55" };
@@ -70,7 +70,6 @@ test("Discord sign-in in a popup lists only Mutual Guilds, updates live, and Sig
   };
   await redis.publish(Channels.guildEvents, JSON.stringify(event));
   await expect(member.getByTestId("guild-player")).toContainText("กำลังเล่น");
-  await expect(member.getByTestId("guild-player")).toContainText("คิว 4 เพลง");
 
   const token = await storedAccessToken(page);
   expect(
@@ -79,7 +78,8 @@ test("Discord sign-in in a popup lists only Mutual Guilds, updates live, and Sig
   await signOut(page);
   await expect(signInButton(page)).toBeVisible();
   // Home, where the rows were.
-  await page.getByRole("link", { name: "NARZE · V7" }).click();
+  // Without a reload: no link leads there once signed out.
+  await page.evaluate(() => window.history.pushState(null, "", "/"));
   await expect(page).toHaveURL("/");
   await expect(signInButton(page)).toBeVisible();
   await expect(rows).toHaveCount(0);

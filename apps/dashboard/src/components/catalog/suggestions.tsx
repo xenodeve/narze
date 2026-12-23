@@ -3,8 +3,6 @@
 import { ChartPanel } from "@/components/charts";
 import type { PlayTarget } from "@/components/select-server";
 import { TopPlayedPanel } from "@/components/top-played";
-import { useUserId } from "@/lib/session";
-import { useGuilds } from "@/lib/use-guilds";
 import styles from "./browse.module.css";
 
 interface SuggestionsProps {
@@ -20,11 +18,4 @@ export function Suggestions({ guild, play }: SuggestionsProps) {
       <ChartPanel onPlay={play} />
     </div>
   );
-}
-
-/** The same for one server, known by its id: in the phone's player (#198). */
-export function GuildSuggestions({ guildId, play }: { guildId: string; play: SuggestionsProps["play"] }) {
-  const view = useGuilds(useUserId());
-  const guild = view.status === "ready" ? view.guilds.find((g) => g.id === guildId) : null;
-  return <Suggestions guild={guild ?? null} play={play} />;
 }

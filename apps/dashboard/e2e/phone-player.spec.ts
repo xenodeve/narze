@@ -187,10 +187,12 @@ test("the song and all its controls fit one screen, upright, sideways and on a d
 
 test("it folds and unfolds by button, and the page under it does not scroll or take focus (#188)", async ({ page }) => {
   await expectOpen(page);
-  // Nothing under it takes focus: Tab stays in the player and the top bar.
+  // It covers the whole screen, the top bar with it (#207).
+  expect(await player(page).boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+  // Nothing under it takes focus: Tab stays in the player.
   for (let i = 0; i < 25; i++) {
     await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => Boolean(document.activeElement?.closest("main, nav")))).toBe(false);
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest("main, nav, header")))).toBe(false);
   }
   await onSearch(page);
   await unfold(page).click();
@@ -227,7 +229,7 @@ test("it folds and unfolds by swipe; a short or sideways one leaves it as it was
   await page.mouse.move(x, y + 50, { steps: 5 });
   // It follows the finger on the way.
   const top = await player(page).evaluate((el) => el.getBoundingClientRect().top);
-  expect(top).toBeGreaterThan(100);
+  expect(top).toBeGreaterThan(40);
   await page.waitForTimeout(300);
   await page.mouse.up();
   await page.waitForTimeout(600);
@@ -446,11 +448,53 @@ test("a long Queue scrolls between the song and its keys, which stay and work (#
   await expectQueue(page, true);
 });
 
+test("what the server played before is under the Queue, and one press adds it again (#207)", async ({ page }) => {
+  await page.route(`**/api/guilds/${GUILD}/songs?**`, (route) =>
+    route.fulfill({
+      json: {
+        songs: ["Lemon", "Pretender"].map((title) => ({
+          ...track(title),
+          id: title,
+          thumbnail: null,
+          playedAt: Date.now() - 60_000,
+        })),
+        next: null,
+      },
+    }),
+  );
+  await pullUp(page).click();
+  // Not the one that plays now, which is saved already.
+  await queue(page).getByText("เล่นไปแล้ว 1 เพลง").click();
+  await expect(queue(page).getByTestId("past-song")).toHaveText(/Pretender.*ขอโดย Pim/);
+  await queue(page).getByRole("button", { name: "เพิ่ม Pretender อีกครั้ง" }).click();
+  await expect
+    .poll(() => received.map((c) => c.command))
+    .toEqual([expect.objectContaining({ action: "play", query: track("Pretender").uri, next: false })]);
+  await expectQueue(page, true);
+});
+
+test("its top row folds the player even with the Queue up, and changes the server (#207)", async ({ page }) => {
+  await player(page)
+    .getByRole("button", { name: /Pocket Room/ })
+    .click();
+  const servers = page.getByRole("dialog", { name: "เปลี่ยนเซิร์ฟเวอร์" });
+  await expect(servers.getByText("Pocket Room")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(servers).toHaveCount(0);
+  await expectOpen(page);
+  await pullUp(page).click();
+  await expectQueue(page, true);
+  await page.waitForTimeout(500);
+  await drag(page, player(page).getByRole("button", { name: /Pocket Room/ }), 0, 300);
+  await expectFolded(page);
+  await expect(servers).toHaveCount(0);
+});
+
 test("a drag in the list never moves a sheet, not even in a list too short to scroll (#189)", async ({ page }) => {
   await pullUp(page).click();
   await page.waitForTimeout(500);
   const first = queue(page).getByTestId("queue-row").first();
-  for (const dy of [250, -250]) await drag(page, first.locator("[class*=trackTitle]"), 0, dy);
+  for (const dy of [250, -250]) await drag(page, first.locator("b"), 0, dy);
   await page.waitForTimeout(600);
   await expectQueue(page, true);
   expect(received).toEqual([]);
@@ -494,13 +538,16 @@ test("the bell and Voice Command work in it, also over another page (#188)", asy
   await onSearch(page);
   await unfold(page).click();
   await expectOpen(page);
-  const speak = page.getByRole("button", { name: "สั่งด้วยเสียง" }).or(page.getByTestId("voice-unsupported"));
-  await expect(speak).toBeInViewport();
-  // Not under the player: what is there at its middle is the top bar's.
-  const { x, y } = await middle(speak);
-  expect(
-    await page.evaluate(([px, py]) => Boolean(document.elementFromPoint(px, py)?.closest("header")), [x, y] as const),
-  ).toBe(true);
+  // At the end of the field that adds a song (#207).
+  await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
+  const speak = add.getByRole("button", { name: "สั่งด้วยเสียง" }).or(add.getByTestId("voice-unsupported"));
+  await expect(speak).toBeVisible();
+  // Past the slide.
+  await page.waitForTimeout(500);
+  await expectReachable(speak, "voice");
+  await add.getByRole("button", { name: "ปิด" }).click();
+  await expect(add).toHaveCount(0);
 
   const bell = page.getByRole("button", { name: "แจ้งเตือนฉัน" });
   await bell.click();
@@ -529,24 +576,13 @@ test("a browser that refuses to show a notification keeps the page, and its bell
   await expect(bell).toHaveAttribute("aria-pressed", "false");
 });
 
-test("the Aurora rests while the Queue covers it (#189)", async ({ page }) => {
-  await publish("Lemon", ["Idol"], { paused: false });
-  const aurora = player(page).locator("[data-fx]");
-  await expect(aurora).toHaveAttribute("data-paused", "false");
-  await pullUp(page).click();
-  await expectQueue(page, true);
-  await expect(aurora).toHaveAttribute("data-paused", "true");
-  await pushDown(page).click();
-  await expect(aurora).toHaveAttribute("data-paused", "false");
-});
-
 test("with reduced motion it changes state without sliding (#188)", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await onSearch(page);
   await unfold(page).click();
   const sheet = player(page);
   await expect(sheet).toBeVisible();
-  expect(await sheet.evaluate((el) => [el.getAnimations().length, el.getBoundingClientRect().top])).toEqual([0, 60]);
+  expect(await sheet.evaluate((el) => [el.getAnimations().length, el.getBoundingClientRect().top])).toEqual([0, 0]);
   await expectOpen(page);
 
   // A swipe does the same, and nothing follows the finger.
@@ -554,7 +590,7 @@ test("with reduced motion it changes state without sliding (#188)", async ({ pag
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 150, { steps: 8 });
-  expect(await sheet.evaluate((el) => el.getBoundingClientRect().top)).toBe(60);
+  expect(await sheet.evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
   await page.mouse.up();
   await expectFolded(page);
 });
@@ -572,22 +608,20 @@ test("the player leaves with the song, and the next one does not open it by itse
   await expect(bar(page)).toContainText("Gurenge");
   await expectFolded(page);
 
-  // On the server's page, no song means the idle stage, with the field that starts one.
+  // On the server's page, no song means Home, which says so.
   await page.goto(`/guilds/${GUILD}`);
   await expectOpen(page);
   await publish(null);
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
-  await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
+  await expect(player(page)).toHaveCount(0);
 });
 
 test("a player left open under another page does not open by itself after the song ended (#188)", async ({ page }) => {
   await onSearch(page);
   await unfold(page).click();
   await expectOpen(page);
-  await page
-    .getByRole("banner")
-    .getByRole("link", { name: /^ตั้งค่าและบัญชี/ })
-    .click();
+  // The player covers every link: only another entry of the browser's history leaves it open.
+  await page.evaluate(() => window.history.pushState(null, "", "/settings"));
   await expect(page).toHaveURL("/settings");
   await publish(null);
   await expect(bar(page)).toHaveCount(0);
@@ -657,7 +691,9 @@ test("a Voice Command begun in the player is heard and answered after the song e
   await onSearch(page);
   await unfold(page).click();
   await expectOpen(page);
-  await page.getByRole("button", { name: "สั่งด้วยเสียง" }).click();
+  await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  // Not the one in the field of the page under it.
+  await page.getByRole("dialog", { name: "เพิ่มเพลง" }).getByRole("button", { name: "สั่งด้วยเสียง" }).click();
   const sheet = page.getByRole("dialog", { name: "สั่งด้วยเสียง" });
   await expect(sheet).toBeVisible();
   await publish(null);
@@ -666,8 +702,8 @@ test("a Voice Command begun in the player is heard and answered after the song e
   expect(received.map((c) => c.command.action)).toEqual(["skip"]);
   await sheet.getByRole("button", { name: "ปิด" }).click();
   await expect(sheet).toHaveCount(0);
-  // Voice Commands go with the song: its button leaves too.
-  await expect(page.getByRole("button", { name: "สั่งด้วยเสียง" })).toHaveCount(0);
+  // The field it is in outlives the song too.
+  await expect(page.getByRole("dialog", { name: "เพิ่มเพลง" })).toBeVisible();
 });
 
 /** The modes of #198, by the names the picker gives them; `sheet` is the default. */
@@ -707,7 +743,7 @@ for (const mode of OTHERS) {
   }) => {
     await publish("A very long song title that needs more than one line on any phone there is, and then some more");
     await choose(page, mode);
-    // The button that asked left with the old mode: the new one's has the focus.
+    // The button that asked has the focus again.
     await expect(modes(page)).toBeFocused();
     await page.reload();
     await expect(player(page)).toHaveAttribute("data-face", mode);
@@ -807,10 +843,8 @@ for (const mode of OTHERS) {
       await page.setViewportSize({ width, height });
       await expectReachable(reason, `${mode} ${width}x${height}`);
     }
-    // The split screen has the stage's own controls, turned off; the others have the reason in their place.
-    const pause = player(page).getByTestId("toggle-pause");
-    if (mode === "split") await expect(pause).toBeDisabled();
-    else await expect(pause).toHaveCount(0);
+    // The reason is in the place of the controls.
+    await expect(player(page).getByTestId("toggle-pause")).toHaveCount(0);
     await expect(player(page).getByTestId("seek")).toHaveCount(0);
     await context.close();
   });
@@ -865,11 +899,8 @@ for (const mode of ["remote", "split"] as const) {
     const message = player(page).getByTestId("control-message");
     await expect(message).toHaveText("ทำไม่สำเร็จ ลองอีกครั้ง");
     await expect(message).toHaveCount(0, { timeout: 8000 });
-    await expect(
-      player(page)
-        .getByText(/Narze Test · ขอโดย Pim/)
-        .first(),
-    ).toBeVisible();
+    // Back in its place: the artist.
+    await expect(player(page).getByText("Narze Test", { exact: true }).first()).toBeVisible();
   });
 }
 
@@ -879,7 +910,7 @@ test("the split screen has the Queue and a search under the controls, and no swi
   await expect(page.getByTestId("phone-queue")).toHaveCount(0);
   await drag(page, page.getByTestId("now-title"), 0, -250);
   // In the lower half a drag is the list's, up or down.
-  const title = player(page).getByTestId("queue-row").first().locator("[class*=trackTitle]");
+  const title = player(page).getByTestId("queue-row").first().locator("b");
   await drag(page, title, 0, 250);
   await page.waitForTimeout(600);
   await expectOpen(page);
@@ -889,7 +920,7 @@ test("the split screen has the Queue and a search under the controls, and no swi
   await expect
     .poll(() => received.map((c) => c.command))
     .toEqual([{ action: "remove", index: 0, uri: track("Idol").uri }]);
-  await player(page).getByRole("tab", { name: "ค้นหา", exact: true }).click();
+  await player(page).getByRole("tab", { name: "เพิ่มเพลง" }).click();
   await expect(player(page).getByRole("searchbox")).toBeVisible();
   await expect(player(page).getByTestId("toggle-pause")).toBeInViewport({ ratio: 1 });
 });
@@ -1017,23 +1048,25 @@ test("search first keeps its field at the bottom, plays what it finds, and opens
     expect(height - (box?.y ?? 0) - (box?.height ?? 0), `${width}x${height}`).toBeLessThanOrEqual(16);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await player(page).getByRole("tab", { name: "YouTube Music" }).click();
   await field.fill("lemon");
+  await player(page).getByRole("tab", { name: "YouTube Music" }).click();
   await player(page).getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
   await expect.poll(() => received.map((c) => c.command.action)).toEqual(["play"]);
-  await expect(player(page).getByText(/^เพิ่ม Lemon.* แล้ว$/)).toBeInViewport();
+  await expect(page.getByText(/^เพิ่ม Lemon.* แล้ว/)).toBeInViewport();
   await expect(field).toBeInViewport({ ratio: 1 });
 
   const opener = player(page).getByRole("button", { name: /^คิว/ });
   await opener.click();
-  await expectQueue(page, true);
-  await expect(pushDown(page)).toBeFocused();
-  await pushDown(page).click();
-  await expectQueue(page, false);
+  // With the controls its one line of the song has no room for.
+  const sheet = page.getByRole("dialog", { name: "คิวและปุ่มควบคุม" });
+  await expect(sheet.getByTestId("queue-row")).toHaveCount(2);
+  await expect(sheet.getByTestId("seek")).toBeVisible();
+  await expect(sheet.getByRole("slider", { name: "ความดัง" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "สลับคิว" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expectOpen(page);
   await expect(opener).toBeFocused();
-  // A swipe up on the song brings it too.
-  await drag(page, player(page).getByRole("heading", { level: 1 }), 0, -100);
-  await expectQueue(page, true);
 });
 
 test("only the chosen mode's code is loaded, and one that cannot load leaves the player as it was (#198)", async ({

@@ -93,7 +93,10 @@ test("the stage drops dead controls when idle, says why shuffle is off, and spea
   // Home, a phone's page (#186), offers the way back to the current server.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("link", { name: /กลับไปที่ Busy Room/ }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Busy Room/ })
+    .click();
   await expect(page).toHaveURL(`/guilds/${G_PLAY}`);
 });
 

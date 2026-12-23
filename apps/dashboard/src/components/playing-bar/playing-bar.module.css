@@ -58,6 +58,8 @@
   padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(16px);
+  /* It comes back once the player is almost down on it (phone-player). */
+  opacity: max(0, (var(--k) - 0.75) * 4);
   /* A swipe up on it unfolds the player (#188): not a scroll, nor a pull-to-refresh. */
   touch-action: pan-x pinch-zoom;
 }

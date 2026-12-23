@@ -2,7 +2,7 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
-import { atDiscord, signInButton, signInHere, signInThroughPopup, signOut } from "./support";
+import { atDiscord, currentGuild, signInButton, signInHere, signInThroughPopup, signOut } from "./support";
 
 const G_USED = "959000000000000001";
 const G_VOICE = "959000000000000002";
@@ -23,9 +23,10 @@ const BY_LAST = "เปิด Used Hall เพราะเป็นเซิร�
 async function lastUsed(page: Page): Promise<void> {
   await signInThroughPopup(page, "Ploy");
   await page.goto(`/guilds/${G_USED}`);
-  await expect(page.getByTestId("current-guild")).toContainText("Used Hall");
+  await expect(currentGuild(page)).toContainText("Used Hall");
   await signOut(page);
-  await page.getByRole("link", { name: "NARZE · V7" }).click();
+  // No link leads there once signed out, and the address bar would reload the tab.
+  await page.evaluate(() => window.history.pushState(null, "", "/"));
   await expect(page).toHaveURL("/");
   await expect(signInButton(page)).toBeVisible();
 }
@@ -72,12 +73,12 @@ for (const [screen, size] of [
     await signInHere(page, "Ploy");
     await expect(page).toHaveURL(`/guilds/${G_VOICE}`);
     await expect(reason(page)).toHaveText(BY_VOICE);
-    await expect(page.getByTestId("current-guild")).toContainText("Voice Hall");
+    await expect(currentGuild(page)).toContainText("Voice Hall");
     expect(visited).not.toContain(`/guilds/${G_USED}`);
     // It leaves by itself, and a reload does not say it again.
     await expect(reason(page)).toHaveCount(0, { timeout: 8_000 });
     await page.reload();
-    await expect(page.getByTestId("current-guild")).toContainText("Voice Hall");
+    await expect(currentGuild(page)).toContainText("Voice Hall");
     await expect(reason(page)).toHaveCount(0);
   });
 
@@ -119,7 +120,7 @@ test("a later visit to the root page on a desktop leads to the current server, n
   await signInThroughPopup(page, "Ploy");
   await staysHome(page);
   await page.goto(`/guilds/${G_USED}`);
-  await expect(page.getByTestId("current-guild")).toContainText("Used Hall");
+  await expect(currentGuild(page)).toContainText("Used Hall");
   await page.goto("/");
   await expect(page).toHaveURL(`/guilds/${G_USED}`);
   await expect(reason(page)).toHaveCount(0);
@@ -228,9 +229,7 @@ test("a server list that fails first still leads on once it loads (#193)", async
   await expect(reason(page)).toHaveText(BY_VOICE);
 });
 
-test("the message covers neither the top bar nor the song page's own top row, and fits 320px (#193)", async ({
-  page,
-}) => {
+test("the message does not cover the top row that names the server, and fits 320px (#193)", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await joins(G_VOICE);
   await page.goto("/");
@@ -239,7 +238,7 @@ test("the message covers neither the top bar nor the song page's own top row, an
   await expect(text).toBeVisible();
   await page.waitForTimeout(300);
   const box = await text.boundingBox();
-  expect(box?.y ?? 0).toBeGreaterThanOrEqual(60 + 52);
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual(57);
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(320);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

@@ -10,9 +10,17 @@
   pointer-events: none;
 }
 
-/* Below the song page's own top row (its status, bell and fold button), over the artwork. */
+/* Over a phone's player: under its top row, or where its Queue or its field leaves room. */
 .top {
-  inset: calc(var(--nav-h) + 96px) 0 auto;
+  inset: 64px 0 auto;
+}
+
+:root:has([data-testid="phone-queue"][data-up="true"]) .top {
+  top: 200px;
+}
+
+:root:has([data-face="search"]:not([inert])) .top {
+  inset: auto 0 calc(132px + env(safe-area-inset-bottom));
 }
 
 .toast {

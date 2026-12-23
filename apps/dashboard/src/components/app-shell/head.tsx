@@ -10,9 +10,9 @@ import { Sheet } from "@/components/sheet";
 import styles from "./head.module.css";
 
 /** The top bar of a phone (#207): the server in use, and `children` at its right end. A wide screen has none. */
-export function Head({ children }: { children: ReactNode }) {
+export function Head({ inert, children }: { inert: boolean; children: ReactNode }) {
   return (
-    <header className={styles.head} data-top-bar>
+    <header className={styles.head} inert={inert} data-top-bar>
       {children}
     </header>
   );

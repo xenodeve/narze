@@ -3,10 +3,11 @@
 import type { PlayerState, Track } from "@narze/shared";
 import { PauseButton, SkipButton } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
+import { LikeButton, libraryTrack } from "@/components/like-button";
 import { Hair } from "@/components/now-playing/seek";
 import type { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
-import styles from "./phone-player.module.css";
+import styles from "./song-strip.module.css";
 
 /** The song in one line with pause and skip, and how far it is as a line under it. */
 export function SongStrip({
@@ -14,23 +15,32 @@ export function SongStrip({
   track,
   permission,
   playback,
-  heading: Title = "p",
+  heading,
+  by,
 }: {
   state: PlayerState;
   track: Track;
   permission: Permission;
   playback: ReturnType<typeof usePlayback>;
-  heading?: "h1" | "p";
+  /** It is the page's heading: where the song is nowhere else. */
+  heading?: boolean;
+  /** With who asked for it. */
+  by?: boolean;
 }) {
   const { paused, run, togglePause } = playback;
+  const artist = track.author || "ไม่ทราบชื่อศิลปิน";
   return (
     <div className={styles.strip}>
-      <span className={styles.cover} aria-hidden="true">
-        <Cover className={styles.picture} size={48} artwork={track.artworkUrl} uri={track.uri} />
-      </span>
-      <div className={styles.words}>
-        <Title className={styles.song}>{track.title}</Title>
-        <p className={styles.author}>{track.author || "ไม่ทราบชื่อศิลปิน"}</p>
+      <Cover className={styles.cover} size={48} artwork={track.artworkUrl} uri={track.uri} />
+      <div className="tx">
+        {heading ? (
+          <h1 className={styles.title} data-testid="now-title">
+            {track.title}
+          </h1>
+        ) : (
+          <b>{track.title}</b>
+        )}
+        <small>{by ? `${artist}, ขอโดย ${track.requester.name}` : artist}</small>
       </div>
       {permission.canControl ? (
         <>
@@ -39,6 +49,36 @@ export function SongStrip({
         </>
       ) : null}
       <Hair key={track.uri} state={state} />
+    </div>
+  );
+}
+
+/**
+ * The song with its picture beside it, where the controls need the room. Why a command failed takes the
+ * place of what is under the title, so nothing below moves.
+ */
+export function SongBeside({ track, by, message }: { track: Track; by?: boolean; message: string | null }) {
+  return (
+    <div className={styles.beside}>
+      <Cover className={styles.picture} size={88} artwork={track.artworkUrl} uri={track.uri} />
+      <div className="tx">
+        <h1 className={styles.name} data-testid="now-title">
+          {track.title}
+        </h1>
+        {message ? (
+          <p role="alert" className={styles.said} data-testid="control-message">
+            {message}
+          </p>
+        ) : (
+          <>
+            <small>{track.author || "ไม่ทราบชื่อศิลปิน"}</small>
+            {by ? <small>ขอโดย {track.requester.name}</small> : null}
+          </>
+        )}
+      </div>
+      <span className="marks">
+        <LikeButton track={libraryTrack(track)} />
+      </span>
     </div>
   );
 }

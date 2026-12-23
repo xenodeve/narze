@@ -139,7 +139,7 @@ function answer(query: AdminQuery): unknown {
 
 /** Each route with the content that proves it rendered (not a loading placeholder or a refusal). */
 const ROUTES: Array<[string, (page: Page) => ReturnType<Page["locator"]>]> = [
-  ["/", (p) => p.getByRole("heading", { name: "เพลงของห้อง คุมได้จากทุกแท็บ", level: 1 })],
+  ["/", (p) => p.getByRole("main").getByTestId("guild-row").first()],
   // Early, so every page after it has the playing bar and the Queue of this server beside it (#187).
   // On a phone its player is over the page, with the Queue behind a button (#188).
   [`/guilds/${G}`, (p) => p.getByTestId("queue-row").or(p.getByTestId("phone-player")).first()],
