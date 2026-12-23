@@ -40,7 +40,7 @@ test("the home list and the server picker show each guild's icon; the picker lis
   await page.goto("/search");
   await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
-  await page.getByTestId("song-row").first().getByRole("button", { name: /^เล่น / }).click();
+  await page.getByTestId("song-row").first().getByRole("button", { name: /^เพิ่ม / }).click();
   const picker = page.getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" });
   const rows = picker.getByRole("listitem");
   await expect(rows).toHaveCount(2);

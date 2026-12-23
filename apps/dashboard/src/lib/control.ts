@@ -54,9 +54,16 @@ export const ERROR_TH: Record<string, string> = {
   failed: "ทำไม่สำเร็จ ลองอีกครั้ง",
 };
 
+/** Where a song from a browse page goes: the end of the Queue, or right after the current song (#190). */
+export type PlayHow = "add" | "next";
+
 /** Adds a track or link to a Guild's queue from a browse page or the Search tab (#105). */
-export async function playInGuild(guildId: string, query: string): Promise<{ ok: boolean; text: string | null }> {
-  const ack = await sendCommand(guildId, { action: "play", query, next: false, voiceChannelId: null });
+export async function playInGuild(
+  guildId: string,
+  query: string,
+  how: PlayHow = "add",
+): Promise<{ ok: boolean; text: string | null }> {
+  const ack = await sendCommand(guildId, { action: "play", query, next: how === "next", voiceChannelId: null });
   return { ok: ack.ok, text: ack.ok ? null : (explain(ack) ?? ERROR_TH.failed ?? null) };
 }
 

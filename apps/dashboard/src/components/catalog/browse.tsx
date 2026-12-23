@@ -41,15 +41,16 @@ export function SignedIn({
   const adding = useRef(new Set<string>());
   const add = useCallback(async (to: { id: string; name: string }, target: PlayTarget) => {
     // A second press while the first is on its way is not a second song.
-    if (adding.current.has(target.query)) return;
-    adding.current.add(target.query);
+    const press = `${target.how ?? "add"} ${target.query}`;
+    if (adding.current.has(press)) return;
+    adding.current.add(press);
     setToast(toastOf(`กำลังเพิ่ม ${target.title} ใน ${to.name}`));
-    const result = await playInGuild(to.id, target.query).finally(() => adding.current.delete(target.query));
-    setToast(
-      toastOf(
-        result.ok ? `เพิ่ม ${target.title} ใน ${to.name} แล้ว` : `เพิ่มใน ${to.name} ไม่ได้: ${result.text ?? "ลองอีกครั้ง"}`,
-      ),
-    );
+    const result = await playInGuild(to.id, target.query, target.how).finally(() => adding.current.delete(press));
+    const done =
+      target.how === "next"
+        ? `เพิ่ม ${target.title} เป็นเพลงถัดไปใน ${to.name} แล้ว`
+        : `เพิ่ม ${target.title} ใน ${to.name} แล้ว`;
+    setToast(toastOf(result.ok ? done : `เพิ่มใน ${to.name} ไม่ได้: ${result.text ?? "ลองอีกครั้ง"}`));
   }, []);
   // Pressed before the servers were known: it goes on by itself once they are.
   useEffect(() => {
@@ -137,7 +138,7 @@ function Tracks({ tracks, play }: { tracks: SearchTrack[]; play: (t: PlayTarget)
   return (
     <ol className={styles.list}>
       {tracks.map((t) => (
-        <SongRow key={`${t.id}-${t.uri}`} track={t} onPlay={(x) => play({ title: x.title, query: x.uri })} />
+        <SongRow key={`${t.id}-${t.uri}`} track={t} onPlay={play} />
       ))}
     </ol>
   );

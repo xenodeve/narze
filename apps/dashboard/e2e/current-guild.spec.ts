@@ -46,11 +46,14 @@ test.beforeEach(async ({ page }) => {
 
 const name = (page: Page) => page.getByRole("banner").getByTestId("current-guild");
 
-/** Finds Lemon on the Search page and presses its play button. */
+/** Adds the best match, Lemon, to the Queue. */
+const pressAdd = (page: Page) => page.getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
+
+/** Finds Lemon on the Search page and adds it. */
 async function addLemon(page: Page): Promise<void> {
   await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
-  await page.getByTestId("song-row").first().getByRole("button", { name: /^เล่น / }).click();
+  await pressAdd(page);
 }
 
 const wentTo = () => received.map((c) => c.guildId);
@@ -148,7 +151,7 @@ test("a remembered server the user has left is not used: the user is asked, once
   await expect.poll(wentTo).toEqual([G_B]);
   await expect(name(page)).toContainText("Beta Hall");
   await expect(page.getByText(/^เพิ่ม Lemon.* แล้ว$/)).toBeVisible();
-  await page.getByTestId("song-row").first().getByRole("button", { name: /^เล่น / }).click();
+  await pressAdd(page);
   await expect.poll(wentTo).toEqual([G_B, G_B]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

@@ -1,6 +1,6 @@
 import { setFakeDiscordUser } from "@narze/fake-discord";
-import { Channels, DEFAULT_REDIS_URL, PlayerCommandSchema, RedisKeys } from "@narze/shared";
-import { expect, test } from "@playwright/test";
+import { Channels, type CommandResult, DEFAULT_REDIS_URL, PlayerCommandSchema, RedisKeys } from "@narze/shared";
+import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
@@ -11,6 +11,7 @@ const url = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
 const redis = new Redis(url);
 const bot = new Redis(url);
 const received: unknown[] = [];
+let answer: Omit<CommandResult, "id"> = { ok: true };
 
 test.beforeAll(async () => {
   await redis.sadd(RedisKeys.botGuilds, G_PLAY, G_FAR);
@@ -21,8 +22,12 @@ test.beforeAll(async () => {
   bot.on("message", (_channel, raw) => {
     const command = PlayerCommandSchema.parse(JSON.parse(raw));
     received.push(command);
-    void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ok: true }));
+    void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ...answer }));
   });
+});
+
+test.beforeEach(() => {
+  answer = { ok: true };
 });
 
 test.afterAll(async () => {
@@ -51,7 +56,7 @@ test("search, open an artist, and play a track; the server is asked for once, th
   await expect(page).toHaveURL("/artist/a1");
   await expect(page.getByRole("heading", { name: "YOASOBI", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "THE BOOK" })).toBeVisible();
-  await page.getByRole("button", { name: "เล่น Idol" }).click();
+  await page.getByRole("button", { name: "เพิ่ม Idol ต่อคิว" }).click();
 
   const dialog = page.getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" });
   await expect(dialog.getByRole("button", { name: /Far Club/ })).toBeDisabled();
@@ -76,9 +81,11 @@ test("YouTube Music mode searches through Lavalink and marks the source (#105, s
   await page.goto("/search");
   await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
-  const row = page.getByTestId("song-row").first();
-  await expect(row).toContainText("Lemon");
-  await expect(row).toContainText("YT Music");
+  const best = page.getByTestId("top-result");
+  await expect(best).toContainText("Lemon");
+  await expect(best).toContainText("YT Music");
+  // The rest follow as rows, without the best match a second time (#190).
+  await expect(page.getByTestId("song-row")).toHaveText([/Flower.*YT Music/]);
 });
 
 test("the guild page's Search tab adds straight into that server, no server picker (#105, spec #85)", async ({
@@ -91,7 +98,7 @@ test("the guild page's Search tab adds straight into that server, no server pick
   await page.getByRole("tab", { name: "ค้นหา" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("idol");
   // The Search tab's results only.
-  await page.getByRole("tabpanel").getByRole("button", { name: "เล่น Idol" }).first().click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
   await expect(page.getByText("เพิ่ม Idol แล้ว")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(received).toContainEqual(
@@ -122,7 +129,7 @@ test("without Spotify the search says it is coming soon and opens on YouTube Mus
   await expect(page.getByRole("tab", { name: "YouTube Music" })).toHaveAttribute("aria-selected", "true");
   // A search goes to YouTube Music, and finds something.
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
-  await expect(page.getByTestId("song-row").first()).toContainText("YT Music");
+  await expect(page.getByTestId("top-result")).toContainText("YT Music");
   // A SoundCloud link is not offered as playable.
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("https://soundcloud.com/yoasobi/idol");
   await expect(page.getByText("SoundCloud รองรับเร็ว ๆ นี้")).toBeVisible();
@@ -134,4 +141,128 @@ test("without Spotify the search says it is coming soon and opens on YouTube Mus
   await expect(page.getByRole("button", { name: "เล่น Playlist นี้" })).toHaveCount(0);
   await box.fill("https://open.spotify.com/track/abc");
   await expect(page.getByRole("button", { name: "เล่นลิงก์นี้" })).toBeVisible();
+});
+
+const BOX = { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" } as const;
+
+/** Signed in, on Search, in Play Club, with YouTube Music picked. */
+async function onSearch(page: Page): Promise<void> {
+  await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Hana");
+  await page.goto(`/guilds/${G_PLAY}`);
+  await expect(page.getByTestId("current-guild")).toContainText("Play Club");
+  await page.goto("/search");
+  await page.getByRole("tab", { name: "YouTube Music" }).click();
+}
+
+test("the best match is a larger card on every screen, and it and each row can be added or played next (#190)", async ({
+  page,
+}) => {
+  await onSearch(page);
+  await page.getByRole("searchbox", BOX).fill("lemon");
+  const card = page.getByTestId("top-result");
+  const row = page.getByTestId("song-row");
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(card).toContainText("Lemon");
+    const [large, small] = [await card.boundingBox(), await row.boundingBox()];
+    expect(large?.height ?? 0, `${width}`).toBeGreaterThan((small?.height ?? 0) * 1.5);
+    for (const button of [...(await card.getByRole("button").all()), ...(await row.getByRole("button").all())]) {
+      const box = await button.boundingBox();
+      const what = `${await button.getAttribute("aria-label")} at ${width}`;
+      expect(box?.height, what).toBeGreaterThanOrEqual(44);
+      expect(box?.width, what).toBeGreaterThanOrEqual(44);
+    }
+    const spill = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await spill(), `sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+
+  for (const [press, next, query, said] of [
+    [card.getByRole("button", { name: "เพิ่มต่อคิว" }), false, "lemon", "เพิ่ม Lemon ใน Play Club แล้ว"],
+    [card.getByRole("button", { name: "เล่นถัดไป" }), true, "lemon", "เพิ่ม Lemon เป็นเพลงถัดไปใน Play Club แล้ว"],
+    [row.getByRole("button", { name: "เพิ่ม Flower ต่อคิว" }), false, "flower", "เพิ่ม Flower ใน Play Club แล้ว"],
+    [row.getByRole("button", { name: "เล่นถัดไป: Flower" }), true, "flower", "เพิ่ม Flower เป็นเพลงถัดไปใน Play Club แล้ว"],
+  ] as const) {
+    received.length = 0;
+    await press.click();
+    await expect(page.getByText(said)).toBeVisible();
+    expect(received).toContainEqual(
+      expect.objectContaining({
+        guildId: G_PLAY,
+        command: expect.objectContaining({
+          action: "play",
+          query: `https://music.youtube.com/watch?v=${query}`,
+          next,
+        }),
+      }),
+    );
+  }
+
+  answer = { ok: false, error: "not-found" };
+  await card.getByRole("button", { name: "เล่นถัดไป" }).click();
+  await expect(page.getByText("เพิ่มใน Play Club ไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
+});
+
+test("searching, finding nothing and failing each say so; a retry searches again (#190)", async ({ page }) => {
+  await onSearch(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let failing = false;
+  await page.route("**/api/search?**", async (route) => {
+    if (failing) return route.fulfill({ status: 503 });
+    await held;
+    await route.continue();
+  });
+  const box = page.getByRole("searchbox", BOX);
+  const main = page.getByRole("main");
+  await box.fill("lemon");
+  await expect(main.getByRole("status", { name: "กำลังค้นหา" })).toBeVisible();
+  release();
+  await expect(page.getByTestId("top-result")).toContainText("Lemon");
+  await expect(main.getByRole("status", { name: "กำลังค้นหา" })).toHaveCount(0);
+
+  await box.fill("no such song");
+  await expect(main.getByText("ไม่พบ “no such song”")).toBeVisible();
+  await expect(page.getByTestId("top-result")).toHaveCount(0);
+
+  failing = true;
+  await box.fill("lemon again");
+  await expect(main.getByText("ค้นหาไม่สำเร็จ")).toBeVisible();
+  await expect(main.getByText(/^ไม่พบ/)).toHaveCount(0);
+  failing = false;
+  await box.fill("lemon ag");
+  await expect(main.getByText("ไม่พบ “lemon ag”")).toBeVisible();
+  failing = true;
+  await box.fill("flower");
+  await expect(main.getByText("ค้นหาไม่สำเร็จ")).toBeVisible();
+  failing = false;
+  await main.getByRole("button", { name: "ลองอีกครั้ง" }).click();
+  await expect(page.getByTestId("top-result")).toContainText("Flower");
+});
+
+test("a late answer to an older search never replaces a newer one (#190)", async ({ page }) => {
+  await onSearch(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let asked = false;
+  await page.route("**/api/search?q=flower&**", async (route) => {
+    asked = true;
+    await held;
+    // The page may have given the request up; its answer then has nowhere to go.
+    await route.continue().catch(() => {});
+  });
+  const box = page.getByRole("searchbox", BOX);
+  await box.fill("flower");
+  await expect.poll(() => asked).toBe(true);
+  await box.fill("lemon");
+  const card = page.getByTestId("top-result");
+  await expect(card).toContainText("Lemon");
+  release();
+  await page.waitForTimeout(500);
+  await expect(card.getByRole("heading")).toHaveText("Lemon");
 });

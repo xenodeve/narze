@@ -64,7 +64,8 @@ House components (built here, Strata-styled):
 | `Pill` | one implementation for tabs, chips, segmented, filters; sizes sm/md; selected via `aria-selected`/`aria-pressed` → ink fill |
 | `Field` | 48px pill input, surface bg, hover `--ink-3` border |
 | `Slider` | native range, 4px track, accent fill via `--p`, 24px knob (seek, volume) |
-| `Row` | hairline-ruled list row; queue, history, search results; enter = `row` (360 ms, −6px) |
+| `Row` | hairline-ruled list row; queue, history, search results; enter = `row` (360 ms, −6px). A song found in the Catalog ends with a labelled "เล่นถัดไป" and a round "+" that adds it to the queue (#190) |
+| Best match (search) | the first result as a large card (#190): radius 28, surface, 1px line, cover 104px on a phone and up to 208px where there is room, then labelled 48px buttons (add to queue, play next); an artist or album links to its page. The song is not repeated in the rows below. The width of the search area decides the layout, not the screen |
 | `Badge` | mono 0.6875rem pill; status tint via 55 % border / 80 % text; closed set: `live idle offline ok warn danger` |
 | `Card` | r3, surface, 1px line, no shadow |
 | `Dialog` / `Sheet` | `<dialog>`; enter 200 ms y 8→0, scale .98→1; veil black 45 %; sheet from right 300 ms, `min(92vw, 380px)` |
@@ -193,7 +194,8 @@ component ที่เราสร้างเอง (สไตล์ Strata):
 | `Pill` | ตัวเดียวใช้ทั้งแท็บ, chip, segmented, ตัวกรอง มีขนาด sm/md สถานะเลือกดูจาก `aria-selected`/`aria-pressed` แล้วเติมหมึก |
 | `Field` | ช่องกรอกแบบ pill สูง 48px พื้น surface ชี้แล้วขอบเป็น `--ink-3` |
 | `Slider` | range ของเบราว์เซอร์ ราง 4px แถบเติมสีเน้นผ่าน `--p` ปุ่มจับ 24px (เลื่อนเวลา, เสียง) |
-| `Row` | แถวคั่นเส้นบาง ใช้กับคิว, ประวัติ, ผลค้นหา เข้าฉากแบบ `row` (360 ms, จาก −6px) |
+| `Row` | แถวคั่นเส้นบาง ใช้กับคิว, ประวัติ, ผลค้นหา เข้าฉากแบบ `row` (360 ms, จาก −6px) เพลงที่เจอใน Catalog มีปุ่มเขียนว่า "เล่นถัดไป" กับปุ่มกลม "+" สำหรับเพิ่มเข้าคิวอยู่ท้ายแถว (#190) |
+| ผลลัพธ์ที่ตรงที่สุด (ค้นหา) | ผลแรกเป็นการ์ดใหญ่ (#190) รัศมี 28 พื้น surface เส้น 1px ปก 104px บนมือถือ และใหญ่ได้ถึง 208px ถ้ามีที่พอ ตามด้วยปุ่มสูง 48px ที่มีข้อความ (เพิ่มต่อคิว, เล่นถัดไป) ถ้าเป็นศิลปินหรืออัลบั้มจะลิงก์ไปหน้าของมัน เพลงนี้ไม่แสดงซ้ำในแถวด้านล่าง การจัดวางขึ้นกับความกว้างของพื้นที่ค้นหา ไม่ใช่ความกว้างของจอ |
 | `Badge` | pill ตัว mono 0.6875rem สีสถานะได้จากขอบ 55 % / ตัวอักษร 80 % ชุดสถานะปิดตายไว้ที่ `live idle offline ok warn danger` |
 | `Card` | r3, พื้น surface, เส้น 1px, ไม่มีเงา |
 | `Dialog` / `Sheet` | ใช้ `<dialog>` เข้าฉาก 200 ms y 8→0, scale .98→1 ม่านดำ 45 % sheet เลื่อนจากขวา 300 ms กว้าง `min(92vw, 380px)` |

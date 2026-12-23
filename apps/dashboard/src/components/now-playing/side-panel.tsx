@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 import { CatalogSearch } from "@/components/catalog";
+import type { PlayTarget } from "@/components/select-server";
 import { playInGuild } from "@/lib/control";
 import pill from "@/styles/pill-tabs.module.css";
 import styles from "./side-panel.module.css";
@@ -16,11 +17,13 @@ export function SidePanel({ guildId, queue }: { guildId: string; queue: ReactNod
   const [searchOpened, setSearchOpened] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const add = async (item: { title: string; query: string }) => {
+  const add = async (item: PlayTarget) => {
     setStatus(null);
-    const result = await playInGuild(guildId, item.query);
+    const result = await playInGuild(guildId, item.query, item.how);
     setStatus(
-      result.ok ? { ok: true, text: `เพิ่ม ${item.title} แล้ว` } : { ok: false, text: result.text ?? "เพิ่มไม่สำเร็จ" },
+      result.ok
+        ? { ok: true, text: item.how === "next" ? `เพิ่ม ${item.title} เป็นเพลงถัดไปแล้ว` : `เพิ่ม ${item.title} แล้ว` }
+        : { ok: false, text: result.text ?? "เพิ่มไม่สำเร็จ" },
     );
   };
 

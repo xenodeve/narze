@@ -77,7 +77,7 @@ Glossary for the whole repo (single-context). When a term appears in **bold**, u
 
 ## Cross-cutting
 
-**Catalog** — the Dashboard's browse side (#105): search in four source modes (Spotify Web API by default, Spotify through Lavalink, YouTube, YouTube Music), a top result, and artist, album and YouTube channel pages. A play from the Catalog goes to the **Current Guild**. The Backend asks Lavalink's REST API for tracks (ADR-0009).
+**Catalog** — the Dashboard's browse side (#105): search in four source modes (Spotify Web API by default, Spotify through Lavalink, YouTube, YouTube Music), a best match shown first in a large card (#190), and artist, album and YouTube channel pages. A song from the Catalog goes to the **Current Guild**, at the end of the **Queue** or right after the current song. The Backend asks Lavalink's REST API for tracks (ADR-0009).
 
 **Chart** — a ranked list of songs on the Search page, before anything is typed (#109, #185): Apple Music "Top Songs" for Thailand and the United States (ADR-0010), refreshed every 3 days. Rank movement is measured against the previous update. When the source is down the last copy is shown marked as such; with none, the Dashboard says the chart cannot load. A chart song plays like a typed `title artist`.
 
@@ -177,7 +177,7 @@ Dashboard ──REST/Socket.io──▶ Backend ──Redis pub/sub──▶ Bot
 
 ## ใช้ข้ามส่วน
 
-**Catalog** — ฝั่งเลือกดูเพลงของ Dashboard (#105): ค้นหาได้สี่แหล่ง (ค่าเริ่มต้นคือ Spotify Web API, Spotify ผ่าน Lavalink, YouTube, YouTube Music) มี top result และมีหน้าศิลปิน หน้าอัลบั้ม และหน้าช่อง YouTube การกดเล่นจาก Catalog จะเพิ่มเพลงเข้า **Current Guild** Backend ขอรายการเพลงจาก REST API ของ Lavalink (ADR-0009)
+**Catalog** — ฝั่งเลือกดูเพลงของ Dashboard (#105): ค้นหาได้สี่แหล่ง (ค่าเริ่มต้นคือ Spotify Web API, Spotify ผ่าน Lavalink, YouTube, YouTube Music) แสดงผลลัพธ์ที่ตรงที่สุดก่อนในการ์ดใหญ่ (#190) และมีหน้าศิลปิน หน้าอัลบั้ม และหน้าช่อง YouTube เพลงจาก Catalog จะเข้า **Current Guild** โดยต่อท้าย **Queue** หรือเล่นต่อจากเพลงปัจจุบัน Backend ขอรายการเพลงจาก REST API ของ Lavalink (ADR-0009)
 
 **Chart** — รายการเพลงจัดอันดับในหน้าค้นหา ตอนยังไม่ได้พิมพ์อะไร (#109, #185) ใช้ "Top Songs" ของ Apple Music สำหรับไทยและสหรัฐฯ (ADR-0010) รีเฟรชทุก 3 วัน การขยับอันดับวัดเทียบกับรอบอัปเดตก่อนหน้า ถ้าแหล่งข้อมูลล่มจะแสดง copy ล่าสุดพร้อมบอกว่าเป็นของเก่า ถ้าไม่มีเลย Dashboard จะบอกว่าชาร์ตโหลดไม่ได้ กดเพลงในชาร์ตแล้วเล่นเหมือนพิมพ์ `title artist` เอง
 

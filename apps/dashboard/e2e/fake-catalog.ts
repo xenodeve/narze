@@ -40,6 +40,8 @@ await startFakeLavalink({
   port: FAKE_LAVALINK_PORT,
   catalog: [
     { title: "Lemon", author: "Kenshi Yonezu", uri: "https://music.youtube.com/watch?v=lemon", lengthMs: 255_000 },
+    // A second hit for "lemon", by its artist: Lemon is the best match, this one the rest (#190).
+    { title: "Flower", author: "Lemon Soda", uri: "https://music.youtube.com/watch?v=flower", lengthMs: 201_000 },
   ],
   // The Library import (#107).
   playlists: [
