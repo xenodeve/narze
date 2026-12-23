@@ -81,7 +81,11 @@ function Room({ guildId, userId }: { guildId: string; userId: string }) {
     <>
       {playing ? null : (
         <>
-          <Idle outfit={settings.status === "ready" ? settings.view.settings.avatar : undefined} locked={!canControl} />
+          <Idle
+            heading="h2"
+            outfit={settings.status === "ready" ? settings.view.settings.avatar : undefined}
+            locked={!canControl}
+          />
           {state?.recovering ? (
             <p className="by" data-testid="recovering" role="status">
               กำลังกู้คิวหลังบอทรีสตาร์ท…

@@ -614,6 +614,7 @@ test("the player leaves with the song, and the next one does not open it by itse
   await publish(null);
   await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(player(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
 });
 
 test("a player left open under another page does not open by itself after the song ended (#188)", async ({ page }) => {
@@ -660,6 +661,50 @@ test("adding a song outlives the last one; folding the player still closes it (#
   await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
   await expect(add).toBeVisible();
   await page.goBack();
+  await expect(add).toHaveCount(0);
+  await expectFolded(page);
+  await expect(unfold(page)).toBeFocused();
+});
+
+test("closing the add sheet gives the focus back to the open player, also where its button is gone (#207)", async ({
+  page,
+}) => {
+  await publish("Lemon", []);
+  const opener = player(page).getByRole("button", { name: "เพิ่มเพลง" });
+  const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
+  await opener.click();
+  await add.getByRole("button", { name: "ปิด" }).click();
+  await expect(add).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // The song ends and another starts: this player is a new one.
+  await opener.click();
+  await publish(null);
+  await expect(player(page)).toHaveCount(0);
+  await publish("Gurenge", []);
+  await expect(player(page)).toBeVisible();
+  await add.getByRole("button", { name: "ปิด" }).click();
+  await expect(add).toHaveCount(0);
+  await expect.poll(() => player(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
+
+  // So it does from the button in the Queue, put away meanwhile.
+  await pullUp(page).click();
+  await queue(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  await page.keyboard.press("Escape");
+  await expect(add).toHaveCount(0);
+  await expect.poll(() => player(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
+});
+
+test("the add sheet belongs to its page: another address closes it (#207)", async ({ page }) => {
+  await fold(page).click();
+  await expect(page).toHaveURL("/");
+  await page.getByTestId("guild-row").first().click();
+  await expect(page).toHaveURL(`/guilds/${GUILD}`);
+  await player(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
+  await expect(add).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
   await expect(add).toHaveCount(0);
   await expectFolded(page);
   await expect(unfold(page)).toBeFocused();
