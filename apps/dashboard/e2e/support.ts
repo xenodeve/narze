@@ -100,3 +100,14 @@ export async function stubDiscordCdn(page: Page, missing: string[] = []): Promis
 /** The CDN URL the Backend builds for a guild icon (apps/backend/src/discord/discord-api.ts). */
 export const guildIconUrl = (guildId: string, hash: string) =>
   `https://cdn.discordapp.com/icons/${guildId}/${hash}.png?size=96`;
+
+/** What moves on the page now, as [animation or property, the element's test id or class]. */
+export const moving = (page: Page): Promise<[what: string, where: string][]> =>
+  page.evaluate(() =>
+    document.getAnimations().flatMap((a): [string, string][] => {
+      if (a.playState !== "running") return [];
+      const el = (a.effect as KeyframeEffect | null)?.target;
+      const what = a instanceof CSSAnimation ? a.animationName : a instanceof CSSTransition ? a.transitionProperty : "";
+      return [[what || "script", el?.getAttribute("data-testid") ?? el?.getAttribute("class") ?? el?.localName ?? ""]];
+    }),
+  );
