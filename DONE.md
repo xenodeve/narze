@@ -6,6 +6,24 @@
 
 ---
 
+## #184 The Dashboard redesign for phone and desktop (2026-12-24, branch `feat/184-redesign`, not merged yet)
+
+**Goal:** the chosen design on every page, a phone version made for one hand, careful motion, and every system tested (#185-#199, #207, #208, #209).
+
+**Change, by part:**
+- **Shell:** left menu (songs, search, liked, history, settings), a bottom menu on a phone, the Queue beside every page, a playing bar, the shell as wide as the window.
+- **Phone player:** pull-up Queue, folds into the bar, five modes to choose from. **Desktop:** three layouts of the song page.
+- **Songs:** best match first, play now with undo, recent songs, most played by the people in voice (with a sharing setting), History as a timeline.
+- **Data:** `session_tracks`, `guild_songs`, `guild_most_played`, `guild_top_played`, and signed-in clients may only read (`20261224100000_client_read_only.sql`).
+- **Bot (#211, part 1):** after a restart a refused song is dropped alone, and a node that fails its requests no longer costs the Queue Snapshot.
+- **Motion (#208):** one set of durations and curves, written down in `DESIGN.md`; reduced motion turns it off.
+
+**Found on the way:** Playwright recorded a trace of every test, which made the browser suite about twice as slow (24 to 11 minutes) and failed tests that pass without it. It is off outside CI.
+
+**Rollout order:** migrations, then Backend and Bot, then the Dashboard; when the old Bot has stopped, run `select public.backfill_session_tracks();` once more (#194).
+
+**Validated:** see the pull request. **Not checked by a person yet:** a real phone, real voice in the new Bot, real Spotify playback (#200).
+
 ## #201 Pause and skip stop the audio about 0.3 s sooner (2026-12-23, branch `fix/201-pause-delay`)
 
 **Goal:** a pause or skip is heard sooner (it took just under a second, the same from the Dashboard and from Discord).
