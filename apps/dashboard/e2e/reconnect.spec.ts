@@ -113,10 +113,12 @@ test.afterAll(async () => {
 test("a tab that lost its connection shows the right song, Queue and controls again, without a reload (#209)", async ({
   page,
 }) => {
-  let down = false;
+  let network = Promise.resolve();
   let cut: () => Promise<void> = async () => {};
-  await page.routeWebSocket(/socket\.io/, (ws) => {
-    if (down) return void ws.close();
+  await page.routeWebSocket(/socket\.io/, async (ws) => {
+    // While the network is away a new try waits, as lost packets do. Not ws.close(): a socket closed before it
+    // opened, without the error a browser gives, leaves socket.io waiting for its 20 s timeout.
+    await network;
     ws.connectToServer();
     cut = () => ws.close();
   });
@@ -127,7 +129,10 @@ test("a tab that lost its connection shows the right song, Queue and controls ag
   await expect.poll(tabs).toBe("1");
   await page.evaluate(() => Object.assign(window, { sameDocument: true }));
 
-  down = true;
+  let restore = () => {};
+  network = new Promise((resolve) => {
+    restore = resolve;
+  });
   await cut();
   // Only once the Backend has let go of the tab is an event really missed.
   await expect.poll(tabs).toBeNull();
@@ -137,9 +142,8 @@ test("a tab that lost its connection shows the right song, Queue and controls ag
   await page.waitForTimeout(1000);
   await expect(page.getByRole("heading", { name: "Lemon" })).toBeVisible();
 
-  down = false;
-  // socket.io tries again at most 5 s (and half of that) after its last try.
-  await expect(page.getByRole("heading", { name: "Idol" })).toBeVisible({ timeout: 12_000 });
+  restore();
+  await expect(page.getByRole("heading", { name: "Idol" })).toBeVisible({ timeout: 10_000 });
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page)).toContainText(["Pretender", "Kaikai"]);
   await expect(page.getByText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้").first()).toBeVisible();
