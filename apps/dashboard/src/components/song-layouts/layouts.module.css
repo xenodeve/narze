@@ -71,6 +71,7 @@
   align-items: center;
   padding-inline: 10px;
   border-bottom: 1px solid var(--line);
+  transition: background-color var(--t1) var(--ease);
 }
 
 .card[data-selected] {
