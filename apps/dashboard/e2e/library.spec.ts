@@ -117,8 +117,11 @@ test("liking a track puts it in Liked; unliking takes it out (#107, AC4)", async
   await expect(page.getByText("กำลังเล่น Idol")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(received.slice(before)).toEqual([expect.objectContaining({ guildId: G_LIB })]);
+  // The row goes at once; the test may not end before the server has it, or the like is still there for the next one.
+  const stored = page.waitForResponse((res) => res.request().method() === "DELETE" && res.url().includes("/likes?"));
   await page.getByRole("button", { name: "ถูกใจ Idol" }).click();
   await expect(page.getByTestId("library-track")).toHaveCount(0);
+  expect((await stored).ok()).toBe(true);
 });
 
 test("liked songs that cannot load say so, and a retry brings them (#185)", async ({ page }) => {
