@@ -97,8 +97,32 @@
   flex: none;
 }
 
+/* `false` is one that can be filled: it fades (DESIGN.md §7). */
 .ico[data-fill] svg path {
+  fill: transparent;
+  transition: fill var(--t1) var(--ease);
+}
+
+.ico[data-fill="true"] svg path {
   fill: currentColor;
+}
+
+/* two icons in one place, one of them shown */
+.pair {
+  display: inline-grid;
+}
+
+.pair > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--t1) var(--ease),
+    scale var(--t1) var(--ease);
+}
+
+.pair[data-second="false"] > :last-child,
+.pair[data-second="true"] > :first-child {
+  opacity: 0;
+  scale: 0.8;
 }
 
 .bars {
@@ -116,6 +140,7 @@
   background: var(--ink-2);
   transform: scaleY(0.3);
   transform-origin: bottom;
+  transition: background-color var(--t1) var(--ease);
 }
 
 .bars i:nth-child(2) {
@@ -133,6 +158,11 @@
 
 .bars[data-on="true"] i:nth-child(3) {
   animation-delay: -250ms;
+}
+
+/* Under the phone's open player. */
+main[inert] .bars i {
+  animation-play-state: paused;
 }
 
 @keyframes bar {
@@ -228,7 +258,9 @@
   white-space: nowrap;
   transition:
     transform var(--t1) var(--ease),
-    background-color var(--t1) var(--ease);
+    background-color var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    color var(--t1) var(--ease);
 }
 
 .btn.slim {
@@ -257,6 +289,9 @@
   font-weight: 550;
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    transform var(--t1) var(--ease),
+    color var(--t1) var(--ease);
 }
 
 /* A link gets no centring of its own. */
@@ -265,8 +300,32 @@ a.text {
   align-items: center;
 }
 
-:is(.ib, .play, .btn):active:not(:disabled) {
+/*
+ * A press (DESIGN.md §7). What has a shape of its own gives way as a whole, an icon with nothing round it by
+ * itself, and a whole row only darkens.
+ */
+:is(.ib.line, .play, .btn, .text, .tabs :is(button, a)):active:not(:disabled, [aria-disabled="true"]) {
   transform: scale(0.96);
+}
+
+.ib .ico,
+.skip .ico {
+  transition:
+    scale var(--t1) var(--ease),
+    translate var(--t1) var(--ease),
+    rotate var(--t1) var(--ease);
+}
+
+.skip:active:not(:disabled) .ico {
+  translate: 3px;
+}
+
+.restart:active:not(:disabled) .ico {
+  rotate: -40deg;
+}
+
+.ib:not(.line):active:not(:disabled, [aria-disabled="true"]) .ico {
+  scale: 0.88;
 }
 
 @media (hover: hover) {
@@ -279,9 +338,14 @@ a.text {
     color: var(--ink);
   }
 
-  .row:hover {
+  .row:hover,
+  .tabs :is(button, a):hover:not(:disabled, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
     background: var(--fill);
   }
+}
+
+.row:has(> :is(a, button).hit:active) {
+  background: var(--press);
 }
 
 /* sliders: seek and volume */
@@ -315,6 +379,7 @@ input[type="range"]::-webkit-slider-thumb {
   margin-top: -6px;
   border-radius: 50%;
   background: var(--ink);
+  transition: transform var(--t1) var(--ease);
 }
 
 input[type="range"]::-moz-range-thumb {
@@ -323,6 +388,15 @@ input[type="range"]::-moz-range-thumb {
   border: 0;
   border-radius: 50%;
   background: var(--ink);
+  transition: transform var(--t1) var(--ease);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+
+input[type="range"]:active::-moz-range-thumb {
+  transform: scale(1.25);
 }
 
 input[type="range"]:disabled {
@@ -399,6 +473,11 @@ input[type="range"]:disabled::-moz-range-thumb {
   font-size: 0.875rem;
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    transform var(--t1) var(--ease),
+    background-color var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    color var(--t1) var(--ease);
 }
 
 .tabs :is(button, a)::after {
@@ -438,6 +517,7 @@ input[type="range"]:disabled::-moz-range-thumb {
   gap: 8px;
   min-height: 64px;
   border-bottom: 1px solid var(--line);
+  transition: background-color var(--t1) var(--ease);
 }
 
 .row:last-child {
@@ -488,15 +568,6 @@ input[type="range"]:disabled::-moz-range-thumb {
   overflow-wrap: anywhere;
   /* The marks over a cut third line of Thai are in the last pixel; no letter of the second reaches it. */
   clip-path: inset(0 0 1px);
-  /* Track title swap (DESIGN.md §7). */
-  animation: swap 280ms var(--ease) backwards;
-}
-
-@keyframes swap {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-  }
 }
 
 .by {
@@ -520,4 +591,29 @@ input[type="range"]:disabled::-moz-range-thumb {
 .idle > div {
   flex: 1;
   min-width: 180px;
+}
+
+/*
+ * Arrivals (DESIGN.md §7), each time the box is shown: so for one box, never its rows, and not one with a
+ * transition of its own. What changes in place uses lib/use-fade.ts instead.
+ */
+.enter {
+  transition: opacity var(--t1) var(--ease);
+}
+
+.rise {
+  transition:
+    opacity var(--t1) var(--ease),
+    transform var(--t2) var(--ease);
+}
+
+@starting-style {
+  .enter {
+    opacity: 0;
+  }
+
+  .rise {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }

@@ -19,6 +19,16 @@ export const thaiDateTime = (ms: number) => dayTime.format(ms);
 /** The time of day: "16:32". */
 export const thaiTime = (ms: number) => time.format(ms);
 
+/** A length, or a place in a song: "3:05", "1:02:09". */
+export function formatTime(ms: number): string {
+  const total = Math.floor(Math.max(0, ms) / 1000);
+  const minutes = Math.floor(total / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return minutes >= 60
+    ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${seconds}`
+    : `${minutes}:${seconds}`;
+}
+
 /** How long ago, in short: "เมื่อกี้", "5 นาทีก่อน", "2 ชม.ก่อน", "3 วันก่อน". */
 export function ago(ms: number, now = Date.now()): string {
   const minutes = Math.floor((now - ms) / 60_000);

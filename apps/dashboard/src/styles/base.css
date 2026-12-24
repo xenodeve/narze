@@ -168,6 +168,14 @@ dialog[open]::backdrop {
   }
 }
 
+/* A blur of the whole screen in every frame of the fade is too much for a phone: the veil alone. */
+@media (max-width: 900px) {
+  dialog::backdrop,
+  dialog[open]::backdrop {
+    backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

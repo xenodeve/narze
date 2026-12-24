@@ -13,7 +13,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { PlayerAction, PlayerState } from "@narze/shared";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
-import { Icon, IconButton } from "@/components/icon";
+import { Icon, IconButton, IconPair } from "@/components/icon";
 import { type ControlAck, REASON_TH } from "@/lib/control";
 import { axisOf } from "@/lib/swipe";
 import type { usePlayback } from "@/lib/use-playback";
@@ -58,7 +58,7 @@ export function PauseButton({
       aria-pressed={!paused}
       data-testid="toggle-pause"
     >
-      <Icon icon={paused ? PlayIcon : PauseIcon} size={icon} fill />
+      <IconPair a={PauseIcon} b={PlayIcon} second={paused} size={icon} fill />
       {children}
     </button>
   );
@@ -66,18 +66,18 @@ export function PauseButton({
 
 export function SkipButton({ children, className = "", ...rest }: ButtonProps & { children?: ReactNode }) {
   return children ? (
-    <button type="button" className={className} aria-label="ข้าม" {...rest}>
+    <button type="button" className={`skip ${className}`} aria-label="ข้าม" {...rest}>
       <Icon icon={NextIcon} fill />
       {children}
     </button>
   ) : (
-    <IconButton icon={NextIcon} label="ข้าม" fill className={className} {...rest} />
+    <IconButton icon={NextIcon} label="ข้าม" fill className={`skip ${className}`} {...rest} />
   );
 }
 
 /** ↺, not |◀: it restarts this track; there is no previous one (spec #107). */
-export function RestartButton(props: ButtonProps) {
-  return <IconButton icon={RefreshIcon} label="เริ่มเพลงนี้ใหม่" {...props} />;
+export function RestartButton({ className = "", ...rest }: ButtonProps) {
+  return <IconButton icon={RefreshIcon} label="เริ่มเพลงนี้ใหม่" className={`restart ${className}`} {...rest} />;
 }
 
 interface QueueButtonProps {
@@ -105,7 +105,8 @@ export function LoopButton({ state, run, disabled }: QueueButtonProps) {
   const loop = state?.loop ?? "off";
   return (
     <IconButton
-      icon={loop === "track" ? RepeatOne01Icon : RepeatIcon}
+      icon={RepeatIcon}
+      other={{ icon: RepeatOne01Icon, on: loop === "track" }}
       label={LOOP_LABEL[loop]}
       onClick={() => void run({ action: "loop", mode: null })}
       disabled={disabled}

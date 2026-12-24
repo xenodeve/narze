@@ -1,16 +1,23 @@
 /* Skeleton (#172): one shimmer, on --fill over the surface, used wherever content is on its way. */
 .block {
   display: block;
+  overflow: hidden;
   border-radius: var(--r1);
-  background:
-    linear-gradient(90deg, var(--fill) 0%, color-mix(in srgb, var(--ink) 10%, transparent) 50%, var(--fill) 100%) 0 0 /
-    200% 100%;
+}
+
+/* Two waves, each twice as wide as the block, that move along by one: moved, not repainted in every frame. */
+.block::after {
+  content: "";
+  display: block;
+  width: 400%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--fill), var(--press), var(--fill)) 0 0 / 50% 100%;
   animation: shimmer 1.4s linear infinite;
 }
 
 @keyframes shimmer {
-  to {
-    background-position: -200% 0;
+  from {
+    transform: translateX(-50%);
   }
 }
 

@@ -1,6 +1,7 @@
 import type { Track } from "@narze/shared";
 import type { ReactNode } from "react";
 import { LikeButton, libraryTrack } from "@/components/like-button";
+import { SWAP, useFade } from "@/lib/use-fade";
 
 /** The song's title, artist and who asked for it, with the heart beside them. `children` go before the heart. */
 export function Meta({
@@ -14,10 +15,11 @@ export function Meta({
   children?: ReactNode;
 }) {
   const own = Heading === "h1" ? { id: "now-title", "data-testid": "now-title" } : {};
+  const words = useFade<HTMLDivElement>(track.uri, SWAP);
   return (
     <div className="meta">
-      <div>
-        <Heading {...own} key={track.uri} className="song">
+      <div ref={words}>
+        <Heading {...own} className="song">
           {track.title}
         </Heading>
         <p className="sub">{track.author || "ไม่ทราบชื่อศิลปิน"}</p>

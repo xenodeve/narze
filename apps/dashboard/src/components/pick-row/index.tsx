@@ -4,9 +4,10 @@ import { PlayIcon, PlusSignIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useRef, useState } from "react";
 import { Cover } from "@/components/cover";
 import { IconButton } from "@/components/icon";
-import { formatTime } from "@/components/now-playing/seek";
 import type { PlayTarget } from "@/components/select-server";
+import { formatTime } from "@/lib/format";
 import { useUserId } from "@/lib/session";
+import { useFade } from "@/lib/use-fade";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { usePlayer } from "@/lib/use-player";
 
@@ -84,18 +85,22 @@ export function PickRow({
     }
   };
 
+  const where = adding ? "adding" : playing ? "playing" : place > 0 ? "waiting" : "artist";
+  // Not the number: a place that counts down is not news.
+  const line = useFade<HTMLElement>(where);
+
   return (
     <li ref={row} className="row" data-testid={testId}>
       <span className="hit">
         <Cover artwork={song.artwork} uri={song.uri} />
         <span className="tx">
           <b>{song.title}</b>
-          <small data-in={playing || place > 0 || undefined}>
-            {adding
+          <small ref={line} data-in={playing || place > 0 || undefined}>
+            {where === "adding"
               ? "กำลังเพิ่ม"
-              : playing
+              : where === "playing"
                 ? "กำลังเล่นอยู่"
-                : place > 0
+                : where === "waiting"
                   ? `อยู่ในคิว ลำดับที่ ${place}`
                   : (note ?? (
                       <>
@@ -125,7 +130,8 @@ export function PickRow({
             </button>
           ) : null}
           <IconButton
-            icon={!busy ? PlayIcon : place > 0 ? Tick02Icon : PlusSignIcon}
+            icon={busy ? PlusSignIcon : PlayIcon}
+            other={busy ? { icon: Tick02Icon, on: place > 0 } : undefined}
             line
             label={busy ? `เพิ่ม ${song.title} ต่อคิว` : `เล่น ${song.title}`}
             title={busy ? "เพิ่มต่อคิว" : "เล่น"}
