@@ -5,6 +5,7 @@ export async function startRedisLink(redisUrl: string) {
   const target = new URL(redisUrl);
   const open = new Set<TcpSocket>();
   let up = true;
+  const answers = new Set<TcpSocket>();
   const server = createServer((near) => {
     if (!up) return near.destroy();
     const far = connect(Number(target.port || 6379), target.hostname);
@@ -20,6 +21,8 @@ export async function startRedisLink(redisUrl: string) {
       });
       from.pipe(to);
     }
+    answers.add(far);
+    far.on("close", () => answers.delete(far));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as { port: number };
@@ -31,6 +34,10 @@ export async function startRedisLink(redisUrl: string) {
     cut() {
       up = false;
       for (const socket of open) socket.destroy();
+    },
+    /** Redis still gets what is sent, but no answer comes back. */
+    mute() {
+      for (const socket of answers) socket.unpipe();
     },
     restore() {
       up = true;
