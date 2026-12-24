@@ -595,6 +595,15 @@ test("with reduced motion it changes state without sliding (#188)", async ({ pag
   await expectFolded(page);
 });
 
+test("a song whose Lavalink went away says it is coming back, until it plays again (#209)", async ({ page }) => {
+  const line = player(page).getByTestId("voice-status");
+  await expect(line).toHaveCount(0);
+  await publish("Lemon", undefined, { recovering: true });
+  await expect(line).toHaveText("เสียงหลุด กำลังต่อใหม่…");
+  await publish("Lemon");
+  await expect(line).toHaveCount(0);
+});
+
 test("the player leaves with the song, and the next one does not open it by itself (#188)", async ({ page }) => {
   await onSearch(page);
   await unfold(page).click();

@@ -7,6 +7,7 @@ import {
   DEFAULT_REDIS_URL,
   type PlayerAction,
   type PlayerCommand,
+  type PlayerState,
   RedisKeys,
 } from "@narze/shared";
 import Redis from "ioredis";
@@ -22,7 +23,10 @@ const dee = { id: "500000000000000001", name: "Dee", avatarUrl: null };
 const CATALOG = [
   { title: "Lemon", author: "Kenshi Yonezu", uri: "https://music.youtube.com/watch?v=lemon", lengthMs: 255_000 },
   { title: "Idol", author: "YOASOBI", uri: "https://music.youtube.com/watch?v=idol", lengthMs: 213_000 },
+  { title: "Gurenge", author: "LiSA", uri: "https://music.youtube.com/watch?v=gurenge", lengthMs: 239_000 },
+  { title: "Pretender", author: "HIGE DANdism", uri: "https://music.youtube.com/watch?v=pretender", lengthMs: 326_000 },
 ];
+const uriOf = (title: string) => CATALOG.find((t) => t.title === title)?.uri ?? "";
 
 const url = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
 const redis = new Redis(url);
@@ -54,6 +58,8 @@ beforeEach(async () => {
   await redis.del(RedisKeys.playerState(GUILD), RedisKeys.playerSummary(GUILD));
   fake = await startFakeLavalink({ password: "pw", catalog: CATALOG });
   lavalink = createLavalink({ host: "127.0.0.1", port: fake.port, password: "pw", client: BOT, sendToShard: () => {} });
+  // Without a listener the library throws the error of a node that is away.
+  lavalink.nodeManager.on("error", () => {});
   const ready = new Promise<void>((resolve) => lavalink.nodeManager.on("connect", () => resolve()));
   await lavalink.init(BOT);
   await ready;
@@ -63,13 +69,14 @@ beforeEach(async () => {
     subscriber: new Redis(url),
     redis,
     music,
+    ready: () => lavalink.nodeManager.leastUsedNodes().length > 0,
     textChannelFor: () => "71",
   });
 });
 
 afterEach(async () => {
   await stopBus();
-  await lavalink.nodeManager.leastUsedNodes()[0]?.destroy?.();
+  for (const node of lavalink.nodeManager.nodes.values()) node.destroy();
   fake.stop();
 });
 
@@ -95,7 +102,7 @@ describe("commands relayed from the Backend reach the engine (#101)", () => {
     });
   });
 
-  test("pause, resume, volume, seek, loop and shuffle are carried out", async () => {
+  test("pause, resume, volume, seek, loop and previous are carried out", async () => {
     await send({ action: "play", query: "lemon", next: false, voiceChannelId: "70" });
     await send({ action: "play", query: "idol", next: false, voiceChannelId: null });
     const until = Date.now() + 2000;
@@ -155,5 +162,94 @@ describe("commands relayed from the Backend reach the engine (#101)", () => {
   test("an action with no player answers no-player", async () => {
     expect(await send({ action: "skip" })).toMatchObject({ ok: false, error: "no-player" });
     expect(await send({ action: "undo", id: "x" })).toMatchObject({ ok: false, error: "no-player" });
+  });
+
+  describe("the Queue, edited over the bus (#209)", () => {
+    const current = () => music.status(GUILD)?.current?.title;
+    const queue = () => music.status(GUILD)?.queue.map((t) => t.title);
+    const published = async () => {
+      const raw = await redis.get(RedisKeys.playerState(GUILD));
+      return raw ? (JSON.parse(raw) as PlayerState) : null;
+    };
+    const plays = async (title: string) => {
+      const until = Date.now() + 2000;
+      while ((await published())?.current?.title !== title && Date.now() < until) await Bun.sleep(10);
+      expect(current()).toBe(title);
+    };
+    const ok = { id: expect.any(String), ok: true };
+    const refused = (error: string) => ({ id: expect.any(String), ok: false, error });
+
+    /** Lemon plays; Idol, Gurenge and Pretender wait. */
+    beforeEach(async () => {
+      for (const [i, query] of ["lemon", "idol", "gurenge", "pretender"].entries())
+        await send({ action: "play", query, next: false, voiceChannelId: i === 0 ? "70" : null });
+      await plays("Lemon");
+      expect(queue()).toEqual(["Idol", "Gurenge", "Pretender"]);
+    });
+
+    test("skip plays the next song, and on the last one the Player leaves", async () => {
+      expect(await send({ action: "skip" })).toEqual(ok);
+      await plays("Idol");
+      expect(queue()).toEqual(["Gurenge", "Pretender"]);
+      await send({ action: "clear" });
+      expect(await send({ action: "skip" })).toEqual(ok);
+      expect(music.status(GUILD)).toBeNull();
+    });
+
+    test("move takes the song that was named to its new place, up or down", async () => {
+      expect(await send({ action: "move", from: 2, to: 0, uri: uriOf("Pretender") })).toEqual(ok);
+      expect(queue()).toEqual(["Pretender", "Idol", "Gurenge"]);
+      expect(await send({ action: "move", from: 0, to: 2, uri: uriOf("Pretender") })).toEqual(ok);
+      expect(queue()).toEqual(["Idol", "Pretender", "Gurenge"]);
+      expect((await published())?.queue.map((t) => t.title)).toEqual(["Idol", "Pretender", "Gurenge"]);
+    });
+
+    test("remove takes out only the song that was named; clear empties the Queue and the song plays on", async () => {
+      expect(await send({ action: "remove", index: 1, uri: uriOf("Gurenge") })).toEqual(ok);
+      expect(queue()).toEqual(["Idol", "Pretender"]);
+      expect(await send({ action: "clear" })).toEqual(ok);
+      expect(queue()).toEqual([]);
+      expect(current()).toBe("Lemon");
+      expect((await published())?.queue).toEqual([]);
+    });
+
+    test("play now starts a queued song and keeps the others in order", async () => {
+      expect(await send({ action: "playNow", index: 1, uri: uriOf("Gurenge") })).toEqual(ok);
+      await plays("Gurenge");
+      expect(queue()).toEqual(["Idol", "Pretender"]);
+    });
+
+    test("shuffle keeps the same songs as a new revision, and is refused with one song waiting", async () => {
+      const before = (await published())?.revision ?? 0;
+      expect(await send({ action: "shuffle" })).toEqual(ok);
+      expect(queue()?.toSorted()).toEqual(["Gurenge", "Idol", "Pretender"]);
+      expect((await published())?.revision).toBeGreaterThan(before);
+      await send({ action: "clear" });
+      await send({ action: "play", query: "idol", next: false, voiceChannelId: null });
+      expect(await send({ action: "shuffle" })).toEqual(refused("queue-too-short"));
+    });
+
+    test("an edit that names a song no longer there is refused, and nothing changes", async () => {
+      expect(await send({ action: "move", from: 0, to: 2, uri: uriOf("Gurenge") })).toEqual(refused("stale"));
+      expect(await send({ action: "remove", index: 0, uri: uriOf("Pretender") })).toEqual(refused("stale"));
+      expect(await send({ action: "playNow", index: 0, uri: uriOf("Pretender") })).toEqual(refused("stale"));
+      expect(await send({ action: "remove", index: 9, uri: uriOf("Idol") })).toEqual(refused("invalid-index"));
+      expect(queue()).toEqual(["Idol", "Gurenge", "Pretender"]);
+      expect(current()).toBe("Lemon");
+    });
+
+    test("while Lavalink is away every command says so and changes nothing", async () => {
+      music.nodeLost();
+      fake.stop();
+      const until = Date.now() + 2000;
+      while (lavalink.nodeManager.leastUsedNodes().length > 0 && Date.now() < until) await Bun.sleep(10);
+      expect(await send({ action: "pause" })).toEqual(refused("not-ready"));
+      expect(await send({ action: "clear" })).toEqual(refused("not-ready"));
+      expect(await send({ action: "play", query: "idol", next: false, voiceChannelId: null })).toEqual(
+        refused("not-ready"),
+      );
+      expect(music.status(GUILD)?.paused).toBe(false);
+      expect(queue()).toEqual(["Idol", "Gurenge", "Pretender"]);
+    });
   });
 });

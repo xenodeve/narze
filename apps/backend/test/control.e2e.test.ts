@@ -34,8 +34,8 @@ const OTHER = "922000000000000002";
 const owner = { id: "320000000000000001", username: "owner", globalName: "Owner" };
 const member = { id: "320000000000000002", username: "member", globalName: "Member" };
 const relayed: PlayerCommand[] = [];
-/** What the fake Bot answers; tests change it. */
-let answer: Omit<CommandResult, "id"> = { ok: true };
+/** What the fake Bot answers; tests change it. null: it never answers. */
+let answer: Omit<CommandResult, "id"> | null = { ok: true };
 
 let discord: Awaited<ReturnType<typeof startFakeDiscord>>;
 let app: INestApplication;
@@ -94,7 +94,7 @@ beforeAll(async () => {
   botSide.on("message", (_c, raw) => {
     const cmd = PlayerCommandSchema.parse(JSON.parse(raw));
     relayed.push(cmd);
-    void redis.publish(Channels.botCommandResults, JSON.stringify({ id: cmd.id, ...answer }));
+    if (answer) void redis.publish(Channels.botCommandResults, JSON.stringify({ id: cmd.id, ...answer }));
   });
   for (const [user, isOwner] of [
     [owner, true],
@@ -151,6 +151,37 @@ describe("Control Permission on the server (#101)", () => {
     answer = { ok: true };
     socket.close();
   });
+
+  test("a Bot that never answers is a timeout; its late answer changes nothing, and the socket works on (#209)", async () => {
+    const socket = await signedIn(ownerSession);
+    const relayedNext = async (after: number) => {
+      while (relayed.length === after) await Bun.sleep(10);
+      return relayed.at(-1)?.id;
+    };
+    const answerTo = (id: string | undefined, result: Omit<CommandResult, "id">) =>
+      redis.publish(Channels.botCommandResults, JSON.stringify({ id, ...result }));
+    try {
+      answer = null;
+      const before = relayed.length;
+      expect(await command(socket, { action: "volume", volume: 43 })).toEqual({ ok: false, error: "timeout" });
+      expect(relayed.length).toBe(before + 1);
+      const late = relayed.at(-1)?.id;
+      expect(socket.connected).toBe(true);
+
+      // The next command waits for the Bot when the first one's answer finally comes.
+      const next = command(socket, { action: "volume", volume: 44 });
+      const id = await relayedNext(before + 1);
+      await answerTo(late, { ok: true, undo: "late" });
+      await answerTo(id, { ok: false, error: "voice-channel-required" });
+      expect(await next).toEqual({ ok: false, error: "voice-channel-required" });
+
+      answer = { ok: true };
+      expect(await command(socket, { action: "volume", volume: 45 })).toEqual({ ok: true });
+    } finally {
+      answer = { ok: true };
+      socket.close();
+    }
+  }, 15_000);
 
   test("play now and its undo need Control Permission; the undo id goes back to who asked (#191)", async () => {
     await summary({ playing: true, queueLength: 0, voiceChannelId: "80" });

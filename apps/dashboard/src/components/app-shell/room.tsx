@@ -23,8 +23,8 @@ const PhonePlayer = lazy(async () => {
   return { default: player.PhonePlayer };
 });
 
-// In the player's own code, which is here by the time anything asks for it.
-const AddSheet = dynamic(() => import("@/components/phone-player").then((m) => m.AddSheet), { ssr: false });
+// Loaded when it is first asked for: most looks at the song add nothing (#140, #209).
+const AddSheet = dynamic(() => import("@/components/phone-player/add-sheet").then((m) => m.AddSheet), { ssr: false });
 
 /** Mounted once the Player is known, so the song already playing then is not news. */
 function TrackNotifier({ guildId, track }: { guildId: string; track: Track | null }) {

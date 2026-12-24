@@ -7,6 +7,8 @@ export interface CommandBusOptions {
   subscriber: Redis;
   redis: Redis;
   music: Music;
+  /** Lavalink has a node to play on (the slash commands' gate). */
+  ready: () => boolean;
   /** Where notices go for a player started from the Dashboard (Music Channel arrives with #106). */
   textChannelFor: (guildId: string) => string | null;
 }
@@ -20,8 +22,10 @@ const edited = (result: QueueEdit | UndoResult): Outcome => (result === "ok" ? o
  * Carries out commands the Backend relays (#101). Control Permission was already decided there;
  * this side only checks that the Player can do what was asked, and answers every command by id.
  */
-export async function startCommandBus({ subscriber, redis, music, textChannelFor }: CommandBusOptions) {
+export async function startCommandBus({ subscriber, redis, music, ready, textChannelFor }: CommandBusOptions) {
   async function execute({ guildId, actor, command }: PlayerCommand): Promise<Outcome> {
+    // Tried anyway, a pause would take hold in the Bot alone and hold the song when the node is back.
+    if (!ready()) return fail("not-ready");
     const status = music.status(guildId);
     if (command.action === "play") {
       // The Backend names the requester's own channel for non-owners: if a Player started meanwhile in

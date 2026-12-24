@@ -20,7 +20,7 @@ const chrome = {
   userAgent: `${devices["Desktop Chrome"].userAgent} ${fakeDiscordBrowser(process.env.TEST_PARALLEL_INDEX ?? "")}`,
 };
 // These start the Bot or answer for the only one there is, so they run after the others, one by one.
-const ONE_BOT = /(bot-status|admin|admin-ii)\.spec\.ts$/;
+const ONE_BOT = /(bot-status|admin|admin-ii|full-chain)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./e2e",

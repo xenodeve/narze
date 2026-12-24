@@ -49,6 +49,9 @@ interface SessionData {
 /** setTimeout's longest delay; a longer one fires at once. */
 const MAX_DELAY = 2 ** 31 - 1;
 
+/** What the Bot says to the Backend here. */
+const CHANNELS = [Channels.guildEvents, Channels.botCommandResults, Channels.botKeysWritten];
+
 const guildRoom = (guildId: string) => `guild:${guildId}`;
 /** One room per signed-in user: their Library changes reach their other tabs (#107). */
 export const userRoom = (discordId: string) => `user:${discordId}`;
@@ -98,8 +101,29 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     this.subscriber.on("message", (channel: string, message: string) => {
       if (channel === Channels.guildEvents) this.onGuildEvent(message).catch(report("guild event"));
       if (channel === Channels.botCommandResults) this.relay.receive(message);
+      if (channel === Channels.botKeysWritten) this.readAgain();
     });
-    await this.subscriber.subscribe(Channels.guildEvents, Channels.botCommandResults);
+    await this.subscriber.subscribe(...CHANNELS);
+    this.subscriber.on("ready", () => void this.catchUp().catch(report("catch up")));
+  }
+
+  /**
+   * Redis was away and is back (#209). ioredis subscribes again by itself, but what was published in
+   * between is lost. The Bot may need longer to return than we do, so its botKeysWritten makes the tabs
+   * read once more.
+   */
+  private async catchUp(): Promise<void> {
+    // Answered once the channels are really back, so no event falls between this and the reads.
+    await this.subscriber.subscribe(...CHANNELS);
+    this.readAgain();
+  }
+
+  /** The Hot Cache starts over, and every signed-in tab reads again as after its own reconnect. */
+  private readAgain(): void {
+    this.players.forget();
+    for (const client of this.server.sockets.sockets.values()) {
+      if ((client.data as SessionData).guilds) client.emit(SocketEvents.sessionReady);
+    }
   }
 
   /** Refuses a bad token during the handshake, so the client gets `connect_error` and no socket. */

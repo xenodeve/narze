@@ -132,6 +132,22 @@ test("a Player being restored after a Bot restart says so until it plays (#103)"
   await expect(page.getByTestId("recovering")).toHaveCount(0);
 });
 
+test("a song whose Lavalink went away stands still and says it is coming back, after a reload too (#209)", async ({
+  page,
+}) => {
+  await signInThroughPopup(page, "Frank");
+  await page.goto(`/guilds/${GUILD}`);
+  await botPublishes(state("Waiting Song", { positionMs: 60_000, paused: true, recovering: true }));
+  await expect(page.getByTestId("now-title")).toHaveText("Waiting Song");
+  await expect(page.getByTestId("voice-status")).toHaveText("เสียงหลุด กำลังต่อใหม่…");
+  await expect(page.getByTestId("elapsed")).toHaveText("1:00");
+  await page.reload();
+  await expect(page.getByTestId("voice-status")).toHaveText("เสียงหลุด กำลังต่อใหม่…");
+  await botPublishes(state("Waiting Song", { positionMs: 60_000 }));
+  await expect(page.getByTestId("voice-status")).toHaveCount(0);
+  await expect(page.getByTestId("elapsed")).toHaveText(/^1:0[1-9]$/);
+});
+
 test("a voice drop shows while the Bot reconnects, and clears when it is back (#103, spec #28)", async ({ page }) => {
   const voice = async (type: string, data: Record<string, unknown>) =>
     redis.publish(

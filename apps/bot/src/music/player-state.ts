@@ -110,14 +110,15 @@ export function createPlayerPublisher(redis: Redis) {
     /**
      * On start: no Player survives a Bot restart until Queue Recovery (#103), so any state a
      * previous process left is removed and announced as gone, or the Backend would keep serving it.
+     * Later, when Redis returns (#209), the Players that are `alive` keep theirs.
      */
-    async sweep(): Promise<void> {
+    async sweep(alive: (guildId: string) => boolean = () => false): Promise<void> {
       const prefix = RedisKeys.playerState("");
       const stale = new Set<string>();
       for await (const keys of redis.scanStream({ match: `${prefix}*`, count: 100 })) {
         for (const key of keys as string[]) stale.add(key.slice(prefix.length));
       }
-      for (const guildId of stale) await this.gone(guildId);
+      for (const guildId of stale) if (!alive(guildId)) await this.gone(guildId);
     },
     async gone(guildId: string): Promise<void> {
       await redis
