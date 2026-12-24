@@ -397,7 +397,7 @@ test("a refused song says why and can be pressed again (#195)", async ({ page })
   // An owner is asked where the Bot should go; they would rather not say.
   await expect(page.getByRole("dialog", { name: "เลือกห้องเสียง" })).toBeVisible();
   await page.keyboard.press("Escape");
-  const why = page.getByText("เพิ่มไม่ได้: เข้าห้องเสียงก่อน บอทจะเข้าห้องเดียวกับคุณ");
+  const why = page.getByText("เพิ่มไม่ได้: เข้าห้องเสียงก่อน หรือเลือกห้องให้บอทที่หน้าเพลง");
   await expect(why).toBeVisible();
   await expect(lemon).toBeFocused();
   await expect(recent(page)).toHaveText([/^Lemon.*เล่น 1 วันก่อน$/]);

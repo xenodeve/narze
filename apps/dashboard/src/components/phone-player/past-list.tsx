@@ -1,15 +1,14 @@
 "use client";
 
 import { PlusSignIcon } from "@hugeicons/core-free-icons";
-import type { GuildSong, Track } from "@narze/shared";
-import { useEffect, useState } from "react";
+import type { GuildSong, PlayerState } from "@narze/shared";
 import { Cover } from "@/components/cover";
 import { IconButton } from "@/components/icon";
 import { LoadError } from "@/components/load-error";
 import { SkeletonRows } from "@/components/skeleton";
 import { addSong } from "@/lib/add-song";
 import { thaiTime } from "@/lib/format";
-import { guildSongs } from "@/lib/history";
+import { playOf, useGuildSongs } from "@/lib/use-guild-songs";
 
 export interface Past {
   /** Newest first, without the song that plays now. Null while they load. */
@@ -19,29 +18,13 @@ export interface Past {
   retry: () => void;
 }
 
-/** The last songs a server played (#197), asked for again when another one starts. */
-export function usePast(guildId: string, track: Track): Past {
-  const [songs, setSongs] = useState<Past["songs"]>(null);
-  const [more, setMore] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another song means the last one is past now; `attempt` asks again
-  useEffect(() => {
-    let live = true;
-    void guildSongs(guildId).then((page) => {
-      if (!live) return;
-      setSongs((was) => page?.songs ?? (Array.isArray(was) ? was : "failed"));
-      setMore(Boolean(page?.next));
-    });
-    return () => {
-      live = false;
-    };
-  }, [guildId, track.uri, attempt]);
-  const retry = () => {
-    setSongs(null);
-    setAttempt((n) => n + 1);
-  };
+/** The last songs a server played (#197). As `useGuildSongs`, mount it per Guild. */
+export function usePast(guildId: string, state: PlayerState): Past {
+  const { songs: page, retry } = useGuildSongs(guildId, playOf(state));
+  if (page === null || page === "failed") return { songs: page, more: false, retry };
+  const { songs, next } = page;
   // The song playing now is saved as it starts, so it may be the first of them already.
-  return { songs: Array.isArray(songs) && songs[0]?.uri === track.uri ? songs.slice(1) : songs, more, retry };
+  return { songs: songs[0]?.uri === state.current?.uri ? songs.slice(1) : songs, more: next !== null, retry };
 }
 
 /** Adds a song that was played once more. */

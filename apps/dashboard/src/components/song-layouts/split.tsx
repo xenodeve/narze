@@ -17,7 +17,7 @@ import { SkeletonRows } from "@/components/skeleton";
 import { addSong } from "@/lib/add-song";
 import { getChart, queryOf } from "@/lib/charts";
 import { thaiTime } from "@/lib/format";
-import { useGuildSongs } from "@/lib/use-guild-songs";
+import { playOf, useGuildSongs } from "@/lib/use-guild-songs";
 import { usePlayer } from "@/lib/use-player";
 import styles from "./layouts.module.css";
 
@@ -76,7 +76,7 @@ export function Split({ guildId, userId }: { guildId: string; userId: string }) 
 /** The songs played before the one that plays, folded away until asked for. The rest of them are on the History page. */
 function Past({ guildId, state, locked }: { guildId: string; state: PlayerState | null; locked: boolean }) {
   const playing = state?.current?.uri ?? "";
-  const { songs, retry } = useGuildSongs(guildId, playing);
+  const { songs, retry } = useGuildSongs(guildId, playOf(state));
   if (songs === null) return null;
   if (songs === "failed") return <LoadError onRetry={retry}>โหลดเพลงที่เล่นไปแล้วไม่ได้</LoadError>;
   // The newest is saved as it starts, so it may be the one that plays.

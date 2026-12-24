@@ -71,6 +71,8 @@ let owner: string | null = null;
 let loading: Promise<void> | null = null;
 let offSocket: (() => void) | null = null;
 const reads = newest();
+/** Hearts whose answer has not come. */
+let pressed = 0;
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const listener of listeners) listener();
@@ -87,7 +89,8 @@ function loadLikes(): Promise<void> {
     .then((res) => parsed<Like[]>(res, LikeSchema.array()))
     .then((list) => {
       // A load that finishes after the user changed belongs to nobody on screen.
-      if (owner !== forUser || (list && !reads.counts(ask))) return;
+      // One that finishes while a heart is on its way may not have it yet; the heart's answer loads them again (#212).
+      if (owner !== forUser || pressed > 0 || (list && !reads.counts(ask))) return;
       if (list) likes = list;
       failed = !list;
       emit();
@@ -163,6 +166,7 @@ export async function toggleLike(track: PlaylistTrack, on: boolean): Promise<voi
     : (likes ?? []).filter((l) => l.uri !== track.uri);
   reads.counts(reads.ask());
   emit();
+  pressed += 1;
   const res = await answer(
     on
       ? apiSend("PUT", "/api/library/likes", track)
@@ -175,6 +179,7 @@ export async function toggleLike(track: PlaylistTrack, on: boolean): Promise<voi
     likes = !on && previous ? [previous, ...rest].sort((a, b) => b.likedAt.localeCompare(a.likedAt)) : rest;
     emit();
   }
+  pressed -= 1;
   // What was read before this answer was dropped, and with it what another tab changed.
-  void loadLikes();
+  if (pressed === 0) void loadLikes();
 }

@@ -74,18 +74,29 @@ export const isRehandshake = (reason: string) => reason === "io client disconnec
 
 type Handler = (...args: never[]) => void;
 
+/** Between two tries to load the client library. */
+const RETRY_MS = 3_000;
+
 /** Subscribes to socket events once the shared socket exists; the returned function unsubscribes. */
 export function onSocketEvents(handlers: Record<string, Handler>): () => void {
   let detached = false;
   let off = () => {};
-  void getSocket().then((s) => {
-    if (detached) return;
-    const entries = Object.entries(handlers) as Array<[string, (...args: unknown[]) => void]>;
-    for (const [event, handler] of entries) s.on(event, handler);
-    off = () => {
-      for (const [event, handler] of entries) s.off(event, handler);
-    };
-  });
+  const attach = () =>
+    getSocket().then(
+      (s) => {
+        if (detached) return;
+        const entries = Object.entries(handlers) as Array<[string, (...args: unknown[]) => void]>;
+        for (const [event, handler] of entries) s.on(event, handler);
+        off = () => {
+          for (const [event, handler] of entries) s.off(event, handler);
+        };
+      },
+      // Its code did not load (#212): this part of the page still wants it.
+      () => {
+        if (!detached) setTimeout(attach, RETRY_MS);
+      },
+    );
+  void attach();
   return () => {
     detached = true;
     off();

@@ -484,6 +484,34 @@ test("a heart pressed while the likes load again keeps what another tab liked (#
   await expect(rows).toHaveCount(3, { timeout: 8000 });
 });
 
+test("two hearts pressed quickly both hold while the second is on its way (#212)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  let liked = songs.slice(0, 3);
+  let answered = 0;
+  await page.route("**/api/library/likes", (route) => route.fulfill({ json: liked }));
+  await page.route("**/api/library/likes?**", async (route) => {
+    const uri = new URL(route.request().url()).searchParams.get("uri");
+    await new Promise((done) => setTimeout(done, uri === songs[1]?.uri ? 3000 : 800));
+    liked = liked.filter((song) => song.uri !== uri);
+    answered += 1;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/library");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveCount(3);
+  // Both at once: a click by the test waits for the list to stand still, longer than the first answer takes.
+  await rows.getByRole("button", { name: /^ถูกใจ/ }).evaluateAll((hearts) => {
+    for (const heart of hearts.slice(0, 2)) (heart as HTMLElement).click();
+  });
+  await expect.poll(() => answered).toBe(1);
+  await page.waitForTimeout(700);
+  // Now, not in a while: the second answer would hide it.
+  expect([answered, await rows.count()]).toEqual([1, 1]);
+  await expect.poll(() => answered).toBe(2);
+  await expect(rows).toHaveCount(1);
+});
+
 test("the Library catches up when its connection is ready, at first and after it was lost (#218)", async ({
   page,
   context,

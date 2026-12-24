@@ -1,0 +1,292 @@
+import { setFakeDiscordUser } from "@narze/fake-discord";
+import {
+  Channels,
+  DEFAULT_REDIS_URL,
+  GuildEventTypes,
+  type GuildSong,
+  type ListeningSession,
+  PlayerCommandSchema,
+  type PlayerState,
+  RedisKeys,
+  sessionEvent,
+} from "@narze/shared";
+import { expect, type Page, test } from "@playwright/test";
+import Redis from "ioredis";
+import { currentGuild, signInThroughPopup } from "./support";
+
+/** The small faults the redesign's reviews found (#212), each as its own test. */
+const G = "962000000000000001";
+const VOICE = "962000000000000093";
+const mew = { id: "499820000000000001", username: "mew", globalName: "Mew" };
+const requester = { id: mew.id, name: "Mew", avatarUrl: null };
+const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
+const bot = redis.duplicate();
+let answer: { ok: boolean; error?: string; undo?: string } = { ok: true };
+let revision = 0;
+const EPOCH = `small-faults-${Date.now()}`;
+
+const event = (type: string, data: unknown) =>
+  redis.publish(
+    Channels.guildEvents,
+    JSON.stringify({ type, guildId: G, revision, sequence: revision, ts: Date.now(), data }),
+  );
+const lemon = {
+  uri: "https://www.youtube.com/watch?v=lemon",
+  source: "youtubemusic" as const,
+  title: "Lemon",
+  author: "Kenshi Yonezu",
+  durationMs: 240_000,
+  artworkUrl: null,
+  requester,
+};
+async function plays(over: Partial<PlayerState> = {}): Promise<void> {
+  revision += 1;
+  const state: PlayerState = {
+    guildId: G,
+    current: lemon,
+    positionMs: 0,
+    syncedAt: Date.now(),
+    paused: false,
+    volume: 15,
+    loop: "off",
+    twentyFourSeven: false,
+    queue: [],
+    revision,
+    epoch: EPOCH,
+    lastSeekAt: null,
+    voiceChannelId: VOICE,
+    ...over,
+  };
+  await redis.set(RedisKeys.playerState(G), JSON.stringify(state));
+  await event(GuildEventTypes.playerState, state);
+}
+async function summary(title: string): Promise<void> {
+  const data = { playing: true, queueLength: 0, voiceChannelId: VOICE, title };
+  await redis.set(RedisKeys.playerSummary(G), JSON.stringify(data));
+  await event(GuildEventTypes.playerSummary, data);
+}
+const signIn = async (page: Page, owner = false) => {
+  await setFakeDiscordUser(mew, [{ id: G, name: "Small Club", icon: null, owner }]);
+  await signInThroughPopup(page, "Mew");
+};
+/** Signs in with the server chosen, as the pages outside the song page need. */
+const enter = async (page: Page, owner = false) => {
+  await signIn(page, owner);
+  await page.goto(`/guilds/${G}`);
+  await expect(currentGuild(page)).toContainText("Small Club");
+};
+const servers = (page: Page) => page.getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" });
+
+test.beforeAll(async () => {
+  await redis.sadd(RedisKeys.botGuilds, G);
+  await bot.subscribe(Channels.botCommands);
+  bot.on("message", (_channel, raw) => {
+    const command = PlayerCommandSchema.parse(JSON.parse(raw));
+    if (command.guildId !== G) return;
+    void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ...answer }));
+  });
+});
+test.beforeEach(async () => {
+  answer = { ok: true };
+  await redis.del(RedisKeys.playerState(G), RedisKeys.playerSummary(G), RedisKeys.voiceStates(G));
+});
+test.afterAll(async () => {
+  await redis.srem(RedisKeys.botGuilds, G);
+  await redis.del(RedisKeys.playerState(G), RedisKeys.playerSummary(G), RedisKeys.voiceStates(G));
+  await bot.quit();
+  await redis.quit();
+});
+
+test("1: a song played again right after itself is a second row in the past songs", async ({ page }) => {
+  await redis.hset(RedisKeys.voiceStates(G), mew.id, VOICE);
+  const played = (id: string, ago: number): GuildSong => ({
+    id,
+    title: "Lemon",
+    author: lemon.author,
+    uri: lemon.uri,
+    thumbnail: null,
+    durationMs: lemon.durationMs,
+    playedAt: Date.now() - ago,
+    requester,
+  });
+  let songs = [played("first", 240_000)];
+  await page.route(`**/api/guilds/${G}/songs?**`, (route) => route.fulfill({ json: { songs, next: null } }));
+  await plays({ positionMs: 230_000, startedAt: Date.now() - 230_000 });
+  await enter(page);
+  await page.goto("/sessions");
+  await expect(page.getByTestId("timeline-now")).toContainText("Lemon");
+  const rows = page.getByTestId("timeline-song");
+  await expect(rows).toHaveCount(0);
+  // Longer than the wait for the song that was playing when the page opened.
+  await page.waitForTimeout(3000);
+
+  songs = [played("second", 0), ...songs];
+  await plays({ positionMs: 0, startedAt: Date.now() });
+  await expect(rows).toHaveCount(1, { timeout: 5000 });
+});
+
+test("2: an owner outside voice is told of both ways to choose a voice channel, away from the song page", async ({
+  page,
+}) => {
+  answer = { ok: false, error: "voice-channel-required" };
+  await enter(page, true);
+  await page.goto("/search");
+  await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill(lemon.uri);
+  await page.getByRole("button", { name: "เล่นลิงก์นี้" }).click();
+  await expect(page.getByText("เข้าห้องเสียงก่อน หรือเลือกห้องให้บอทที่หน้าเพลง")).toBeVisible();
+});
+
+test("4: a slow answer for the server list does not undo news that came meanwhile", async ({ page }) => {
+  await signIn(page);
+  let read = () => {};
+  const answered = new Promise<void>((done) => {
+    read = done;
+  });
+  await page.route("**/api/me/guilds", async (route) => {
+    const response = await route.fetch();
+    read();
+    await new Promise((done) => setTimeout(done, 3000));
+    await route.fulfill({ response });
+  });
+  await page.goto("/library");
+  await answered;
+  await page.waitForTimeout(1500);
+  await summary("Newer Song");
+  await expect(servers(page).getByRole("button", { name: /Small Club/ })).toBeVisible({ timeout: 6000 });
+  await expect(servers(page)).toContainText("Newer Song");
+});
+
+test("5: an open session page has the songs that started while it loaded or was offline", async ({ page }) => {
+  await signIn(page);
+  const id = `${G}-1700000000000`;
+  const start = Date.now() - 600_000;
+  const heard = (title: string, n: number) => ({
+    title,
+    author: "Narze Test",
+    uri: `https://www.youtube.com/watch?v=${title}`,
+    thumbnail: null,
+    durationMs: 200_000,
+    playedAt: start + n * 200_000,
+    requester,
+  });
+  const session = (...titles: string[]): ListeningSession => ({
+    id,
+    guildId: G,
+    guildName: "Small Club",
+    channelId: VOICE,
+    startTime: start,
+    endTime: null,
+    isActive: true,
+    tracks: titles.map(heard),
+    participants: [{ ...requester, joinedAt: start }],
+  });
+  let stored = session("One");
+  let slow = 3000;
+  await page.route(`**/api/sessions/${id}`, async (route) => {
+    const json = stored;
+    await new Promise((done) => setTimeout(done, slow));
+    await route.fulfill({ json });
+  });
+  let close = async () => {};
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    ws.connectToServer();
+    close = () => ws.close();
+  });
+  const asked = page.waitForRequest(`**/api/sessions/${id}`);
+  await page.goto(`/sessions/${id}`);
+  await asked;
+  await page.waitForTimeout(1500);
+  stored = session("One", "Two");
+  await event(GuildEventTypes.sessionUpdate, sessionEvent(stored));
+  const rows = page.getByTestId("session-track");
+  await expect(rows).toHaveText([/One/, /Two/], { timeout: 6000 });
+
+  slow = 0;
+  stored = session("One", "Two", "Three");
+  await close();
+  await expect(rows).toHaveText([/One/, /Two/, /Three/], { timeout: 8000 });
+});
+
+test("8: who may only watch is offered no way to play a link, an album or a whole playlist", async ({ page }) => {
+  await plays();
+  const at = "2026-12-25T00:00:00+00:00";
+  await page.route("**/api/catalog/album/a1", (route) =>
+    route.fulfill({
+      json: {
+        album: {
+          id: "a1",
+          name: "Bootleg",
+          artistName: "Kenshi Yonezu",
+          imageUrl: null,
+          spotifyUrl: "https://open.spotify.com/album/a1",
+        },
+        tracks: [],
+      },
+    }),
+  );
+  await page.route("**/api/library/playlists/p1", (route) =>
+    route.fulfill({
+      json: {
+        id: "p1",
+        name: "Mine",
+        description: null,
+        thumbnail: null,
+        sourcePlatform: "youtube",
+        sourceUrl: "https://www.youtube.com/playlist?list=p1",
+        tracks: [],
+        updatedAt: at,
+      },
+    }),
+  );
+  await enter(page);
+  await page.goto("/search");
+  await expect(page.getByText("เข้าห้องเสียงก่อนถึงจะเริ่มเล่นได้").first()).toBeVisible();
+  await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill(lemon.uri);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("button", { name: "เล่นลิงก์นี้" })).toHaveCount(0);
+
+  await page.goto("/album/a1");
+  await expect(page.getByRole("heading", { name: "Bootleg" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "เล่นทั้งอัลบั้ม" })).toHaveCount(0);
+
+  await page.goto("/library/p1");
+  await expect(page.getByRole("heading", { name: "Mine" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "เล่นทั้งหมด" })).toBeDisabled();
+});
+
+test("9: pressing undo by keyboard keeps the keyboard on the page", async ({ page }) => {
+  await redis.hset(RedisKeys.voiceStates(G), mew.id, VOICE);
+  answer = { ok: true, undo: "u1" };
+  await enter(page);
+  await page.goto("/search");
+  await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill(lemon.uri);
+  await page.getByRole("button", { name: "เล่นลิงก์นี้" }).click();
+  const undo = page.getByRole("button", { name: "เลิกทำ" });
+  await undo.focus();
+  await page.keyboard.press("Enter");
+  await expect(undo).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("MAIN");
+});
+
+test("11: the live connection comes back by itself after its code failed to load once", async ({ page }) => {
+  await signIn(page);
+  // The network is away for this file until the page has given up on it, also if it asks twice in a row.
+  let away = true;
+  let failed = 0;
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    const response = await route.fetch();
+    if (away && (await response.text()).includes("xhr poll error")) {
+      failed += 1;
+      return route.abort();
+    }
+    return route.fulfill({ response });
+  });
+  await page.goto("/library");
+  await expect(servers(page).getByRole("button", { name: /Small Club/ })).toBeVisible();
+  await expect.poll(() => failed).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+  away = false;
+  await page.waitForTimeout(5000);
+  await summary("Live Song");
+  await expect(servers(page)).toContainText("Live Song");
+});

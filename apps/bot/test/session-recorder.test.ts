@@ -331,12 +331,18 @@ describe("review fixes (#108)", () => {
   });
 });
 
-test("a recovered track does not join a session that is still open; it starts one after a Bot restart (#108 review)", async () => {
-  const { recorder, events } = rig();
+test("a recovered track is never a second play: not in the open session, nor in the one a Bot restart starts (#108 review, #212)", async () => {
+  const { recorder, events, store } = rig();
   await recorder.trackStarted(G, play("Idol"));
   await recorder.trackStarted(G, play("Idol"), true);
   expect(events.at(-1)?.session.trackCount).toBe(1);
   await recorder.ended(G);
   await recorder.trackStarted(G, play("Lemon"), true);
-  expect(events.at(-1)?.session).toMatchObject({ trackCount: 1, track: { title: "Lemon" } });
+  // Live again with who listens, but Lemon is in the session the restart closed.
+  expect(events.at(-1)?.session).toMatchObject({ isActive: true, trackCount: 0, track: null });
+  expect(events.at(-1)?.session.participants).not.toEqual([]);
+  expect(store.saves.at(-1)?.pending).toEqual([]);
+  await recorder.trackStarted(G, play("Gurenge"));
+  expect(events.at(-1)?.session).toMatchObject({ trackCount: 1, track: { title: "Gurenge" } });
+  expect(store.saves.at(-1)?.pending.map((t) => [t.seq, t.title])).toEqual([[0, "Gurenge"]]);
 });

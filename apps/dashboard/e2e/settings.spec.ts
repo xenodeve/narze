@@ -103,6 +103,13 @@ test("the Bot Owner changes the Music Channel and the outfit; other tabs and eve
   await expect(page.getByRole("switch", { name: "หูฟัง" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "บันทึกชุด" }).click();
   await expect(other.getByTestId("outfit-preview")).toHaveAttribute("data-hat", "crown", { timeout: 2000 });
+  // Saved again: a new message, or a screen reader says nothing (#212).
+  const said = page.getByText("บันทึกแล้ว");
+  await expect(said).toHaveCount(2);
+  await said.last().evaluate((message) => message.setAttribute("data-first", ""));
+  await page.getByRole("button", { name: "บันทึกชุด" }).click();
+  await expect(page.locator("[data-first]")).toHaveCount(0);
+  await expect(said).toHaveCount(2);
 
   // It sits on the song page while nothing plays.
   await page.goto(`/guilds/${G_SET}`);
@@ -212,7 +219,10 @@ test("I choose whether others see which songs I played: kept, and never shown as
   await toggle.click();
   await expect(saved).toHaveCSS("opacity", "0.5");
   expect(await under.boundingBox()).toEqual(there);
+  await saved.evaluate((said) => said.setAttribute("data-first", ""));
   answer();
+  // The same words, but a new message: a screen reader reads it out (#212).
+  await expect(privacy.locator("[data-first]")).toHaveCount(0);
   await expect(saved).toHaveCSS("opacity", "1");
   expect(await under.boundingBox()).toEqual(there);
   await expect(toggle).toHaveAttribute("aria-checked", "false");

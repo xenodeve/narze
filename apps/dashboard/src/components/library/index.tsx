@@ -39,6 +39,7 @@ import { newest } from "@/lib/newest";
 import { keysOf } from "@/lib/queue-keys";
 import { useFade } from "@/lib/use-fade";
 import { usePageGlide } from "@/lib/use-page-glide";
+import { useLocked } from "@/lib/use-player";
 import styles from "./library.module.css";
 
 // The supplied LatticeLoader (DESIGN.md): a timed operation with an outcome — here, the import.
@@ -439,6 +440,7 @@ type Edit = { change: Partial<Pick<Playlist, "name" | "tracks">>; done: string }
 
 function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?: string }) {
   const router = useRouter();
+  const locked = useLocked(guildId ?? "");
   const [playlist, setPlaylist] = useState<Playlist | "missing" | "failed" | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState("");
@@ -547,7 +549,7 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
             : "Playlist นี้สร้างในแอป กดเล่นทีละเพลงได้"}
         </p>
         <div className={styles.buttons}>
-          <button type="button" className="btn ink" onClick={playAll} disabled={!playlist.sourceUrl}>
+          <button type="button" className="btn ink" onClick={playAll} disabled={locked || !playlist.sourceUrl}>
             <Icon icon={PlayIcon} fill />
             เล่นทั้งหมด
           </button>

@@ -376,7 +376,7 @@ export function CatalogSearch({
       {!text && tips.length > 0 && permission?.canControl ? <Tips words={tips} onPick={setQuery} /> : null}
       {top && permission?.canControl === false ? <LockReason permission={permission} /> : null}
 
-      {link ? <LinkPlay link={text} onPlay={onPlay} /> : null}
+      {link ? <LinkPlay link={text} locked={permission?.canControl === false} onPlay={onPlay} /> : null}
       {best ? (
         <TopHit result={best} guildId={guildId ?? ""} onPlay={onPlay} />
       ) : top && meanwhile ? (

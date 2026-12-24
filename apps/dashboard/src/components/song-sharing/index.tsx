@@ -10,7 +10,8 @@ import styles from "./song-sharing.module.css";
 /** Whether others see which songs I played (#195). It shows what is saved, never a guess. Mounted per user. */
 export function SongSharing() {
   const [shared, setShared] = useState<boolean | "loading" | "failed">("loading");
-  const [note, setNote] = useState<"saved" | "failed" | null>(null);
+  /** The `id` is its key: the same words said again are a new message, which a screen reader reads out (#212). */
+  const [note, setNote] = useState<{ ok: boolean; id: number } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const id = useId();
@@ -46,7 +47,7 @@ export function SongSharing() {
     const stored = saved ?? (await songSharing());
     setSaving(false);
     setShared(stored?.shared ?? !next);
-    setNote(stored?.shared === next ? "saved" : "failed");
+    setNote((last) => ({ ok: stored?.shared === next, id: (last?.id ?? 0) + 1 }));
   };
   return (
     <>
@@ -57,12 +58,17 @@ export function SongSharing() {
         </span>
         <Switch id={id} checked={shared} onChange={(on) => void change(on)} />
       </label>
-      {note === "saved" ? (
-        <p role="status" className={`by enter ${styles.note}`} data-saving={saving || undefined}>
+      {note?.ok ? (
+        <p key={note.id} role="status" className={`by enter ${styles.note}`} data-saving={saving || undefined}>
           บันทึกแล้ว
         </p>
-      ) : note === "failed" ? (
-        <p role="alert" className={`by enter ${styles.note} ${styles.error}`} data-saving={saving || undefined}>
+      ) : note ? (
+        <p
+          key={note.id}
+          role="alert"
+          className={`by enter ${styles.note} ${styles.error}`}
+          data-saving={saving || undefined}
+        >
           บันทึกไม่สำเร็จ ลองอีกครั้ง
         </p>
       ) : null}

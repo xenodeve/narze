@@ -7,7 +7,16 @@ import { isSoundCloudLink, isSpotifyCollectionLink, useSources } from "@/lib/cat
 const isPlaylistLink = (text: string) => /^https?:\/\/\S+(list=|\/playlist\/|\/album\/)/i.test(text);
 
 /** What a pasted link offers in place of search results: it plays as one item, or says why it cannot yet. */
-export function LinkPlay({ link, onPlay }: { link: string; onPlay: (item: PlayTarget) => void }) {
+export function LinkPlay({
+  link,
+  locked,
+  onPlay,
+}: {
+  link: string;
+  /** This user may only watch here; the page says why. */
+  locked: boolean;
+  onPlay: (item: PlayTarget) => void;
+}) {
   const sources = useSources();
   const soon =
     isSoundCloudLink(link) && sources?.soundcloud !== true
@@ -19,7 +28,7 @@ export function LinkPlay({ link, onPlay }: { link: string; onPlay: (item: PlayTa
     <p role="status" className="empty">
       {soon}
     </p>
-  ) : (
+  ) : locked ? null : (
     <button type="button" className="btn ink" onClick={() => onPlay({ title: link, query: link })}>
       {isPlaylistLink(link) ? "เล่น Playlist นี้" : "เล่นลิงก์นี้"}
     </button>

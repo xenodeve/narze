@@ -233,6 +233,52 @@ describe("playing from Discord against Fake Lavalink (#100)", () => {
     expect((await eventually(stored, (s) => s?.volume === 80))?.volume).toBe(80);
   });
 
+  test("a paused song stands still in all that is told or saved, though the node still reports it (#212)", async () => {
+    const saved: number[] = [];
+    music = createMusic({
+      lavalink,
+      publisher: createPlayerPublisher(redis),
+      snapshots: {
+        save: async (snapshot) => void saved.push(snapshot.positionMs),
+        get: async () => null,
+        all: async () => [],
+        clear: async () => {},
+      },
+      announce: async () => {},
+      now: () => clock,
+    });
+    await play("lemon");
+    await eventually(stored, (s) => s?.current?.title === "Lemon");
+    await music.seek(GUILD, 30_000);
+    await music.togglePause(GUILD);
+    // As a playerUpdate that came ten seconds ago leaves it.
+    const player = lavalink.getPlayer(GUILD);
+    if (!player) throw new Error("nothing plays");
+    player.lastPosition = 30_000;
+    player.lastPositionChange = Date.now() - 10_000;
+    await music.setVolume(GUILD, 60);
+    expect((await eventually(stored, (s) => s?.volume === 60))?.positionMs).toBe(30_000);
+    expect(saved.at(-1)).toBe(30_000);
+    expect(music.status(GUILD)?.positionMs).toBe(30_000);
+  });
+
+  test("a song that plays again right after itself is another play; a pause or a seek is not (#212)", async () => {
+    await play("lemon");
+    const first = await eventually(stored, (s) => s?.current?.title === "Lemon");
+    expect(first?.startedAt).toBe(clock);
+    const started = clock;
+    clock += 60_000;
+    await music.togglePause(GUILD);
+    await music.togglePause(GUILD);
+    await music.seek(GUILD, 10_000);
+    await play("lemon");
+    expect((await eventually(stored, (s) => s?.queue.length === 1))?.startedAt).toBe(started);
+    fake.finishTrack(GUILD);
+    const second = await eventually(stored, (s) => s?.queue.length === 0);
+    expect(second?.current?.title).toBe("Lemon");
+    expect((await eventually(stored, (s) => s?.startedAt === clock))?.startedAt).toBe(clock);
+  });
+
   test("/skip on an empty queue destroys the player and removes the published state", async () => {
     await play("lemon");
     await eventually(stored, (s) => s !== null);

@@ -14,6 +14,7 @@ import type { PlayTarget } from "@/components/select-server";
 import { Tabs } from "@/components/tabs";
 import { initial } from "@/lib/format";
 import { getSession, listSessions, sessionLength, useSessionEvents } from "@/lib/history";
+import { readsWithNews } from "@/lib/newest";
 import { useUserId } from "@/lib/session";
 import { onSocketEvents } from "@/lib/socket";
 import { useGuildIconUrl } from "@/lib/use-guilds";
@@ -180,23 +181,43 @@ export function SessionPage({ id }: { id: string }) {
   return <SignedIn>{(play, guild) => <SessionDetail id={id} play={play} guildId={guild?.id} />}</SignedIn>;
 }
 
+function withEvent(session: ListeningSession, event: SessionEvent): ListeningSession {
+  const { trackCount: _, ...summary } = summaryOf(event);
+  // An event carries only the newest track, which the session may have already.
+  const { track } = event;
+  const added = track && !session.tracks.some((t) => t.playedAt === track.playedAt) ? [track] : [];
+  return { ...session, ...summary, tracks: [...session.tracks, ...added] };
+}
+
 function SessionDetail({ id, play, guildId }: { id: string; play: (target: PlayTarget) => void; guildId?: string }) {
   const [session, setSession] = useState<ListeningSession | "missing" | "failed" | null>(null);
+  const reads = useRef(readsWithNews<SessionEvent>());
   useEffect(() => {
-    void getSession(id).then((found) => setSession(found ?? "failed"));
+    let live = true;
+    const load = async () => {
+      const answer = await reads.current.read(() => getSession(id));
+      if (!live || !answer) return;
+      const { found, since } = answer;
+      setSession((shown) => {
+        if (found && found !== "missing") return since.reduce(withEvent, found);
+        // A refresh that fails keeps what is shown; only a first load reports it.
+        return found ?? (shown && shown !== "missing" ? shown : "failed");
+      });
+    };
+    void load();
+    // Songs that started while the socket was down were missed (#212).
+    const off = onSocketEvents({ [SocketEvents.sessionReady]: () => void load() });
+    return () => {
+      live = false;
+      off();
+    };
   }, [id]);
   useSessionEvents(
     useCallback(
       (event: SessionEvent) => {
         if (event.id !== id) return;
-        setSession((current) => {
-          if (current === null || typeof current === "string") return current;
-          const { trackCount: _, ...summary } = summaryOf(event);
-          // An event carries only the newest track; it is new unless it was already the last.
-          const last = current.tracks.at(-1);
-          const added = event.track && event.track.playedAt !== last?.playedAt ? [event.track] : [];
-          return { ...current, ...summary, tracks: [...current.tracks, ...added] };
-        });
+        reads.current.tell(event);
+        setSession((shown) => (shown === null || typeof shown === "string" ? shown : withEvent(shown, event)));
       },
       [id],
     ),

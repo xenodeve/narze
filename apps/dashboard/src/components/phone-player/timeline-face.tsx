@@ -37,7 +37,7 @@ export default function TimelineFace({ guildId, player, state, track, onAdd }: F
   const { permission } = player;
   const { canControl } = permission;
   const { paused, message, run, togglePause } = usePlayback(guildId, state);
-  const { songs } = usePast(guildId, track);
+  const { songs } = usePast(guildId, state);
   const past = Array.isArray(songs) ? songs.toReversed() : [];
 
   /**

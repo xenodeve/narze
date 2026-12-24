@@ -90,10 +90,12 @@ function BotOwner({ ownerId }: { ownerId: string }) {
 }
 
 function useStatus() {
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [status, setStatus] = useState<{ ok: boolean; text: string; id: number } | null>(null);
   return {
     status,
-    report: (error: string | null) => setStatus(error ? { ok: false, text: error } : { ok: true, text: "บันทึกแล้ว" }),
+    // The `id` is its key: the same words said again are a new message, which a screen reader reads out (#212).
+    report: (error: string | null) =>
+      setStatus((last) => ({ ok: !error, text: error ?? "บันทึกแล้ว", id: (last?.id ?? 0) + 1 })),
   };
 }
 
@@ -141,7 +143,7 @@ function MusicChannel({ view, onSave }: { view: SettingsView; onSave: (c: Settin
         บันทึก Music Channel
       </button>
       {status ? (
-        <p role="status" className={`${status.ok ? styles.ok : styles.error} enter`}>
+        <p key={status.id} role="status" className={`${status.ok ? styles.ok : styles.error} enter`}>
           {status.text}
         </p>
       ) : null}
@@ -216,7 +218,7 @@ function Outfit({ view, onSave }: { view: SettingsView; onSave: (c: SettingsUpda
         บันทึกชุด
       </button>
       {status ? (
-        <p role="status" className={`${status.ok ? styles.ok : styles.error} enter`}>
+        <p key={status.id} role="status" className={`${status.ok ? styles.ok : styles.error} enter`}>
           {status.text}
         </p>
       ) : null}

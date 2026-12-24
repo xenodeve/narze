@@ -1,6 +1,6 @@
 "use client";
 
-import { type GuildSongPage, SocketEvents, withNewest, withOlder } from "@narze/shared";
+import { type GuildSongPage, type PlayerState, SocketEvents, withNewest, withOlder } from "@narze/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { guildSongs } from "./history";
 import { onSocketEvents } from "./socket";
@@ -8,9 +8,13 @@ import { onSocketEvents } from "./socket";
 /** The Bot tells of a new song first and saves it right after: by then it is in the list. */
 const SAVED_AFTER_MS = 2_000;
 
+/** Names what plays now: the same song right after itself is another play (#212). Empty when nothing plays. */
+export const playOf = (state: PlayerState | null): string =>
+  state?.current ? `${state.current.uri} ${state.startedAt ?? ""}` : "";
+
 /**
- * The songs played in one Guild (#197), and older ones on request. `playing` is the live song's
- * address, undefined until known: a change means the list has a new song. Mount it per Guild (`key`),
+ * The songs played in one Guild (#197), and older ones on request. `playing` is what plays now (`playOf`),
+ * undefined until known: a change means the list has a new song. Mount it per Guild (`key`),
  * so an answer for the last Guild has no list to land in.
  */
 export function useGuildSongs(guildId: string, playing: string | undefined) {
