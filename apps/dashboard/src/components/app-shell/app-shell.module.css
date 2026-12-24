@@ -72,9 +72,13 @@
   padding: 20px var(--gutter) calc(20px + var(--dock-h));
 }
 
-/* The columns reach both edges of any window; on a very wide one the rows of a page stay readable. A layout that
-   fills the page itself has the menu as icons (#199). */
+/* The columns reach both edges of any window; on a very wide one the rows of a page stay readable: in the middle
+   beside the Queue, next to the menu without it. A layout that fills the page itself has the menu as icons (#199). */
 .body:not([data-menu]) .content {
+  padding-right: max(var(--gutter), calc(100% - var(--max) - var(--gutter)));
+}
+
+.body:has(> [data-queue-column]) .content {
   padding-inline: max(var(--gutter), calc((100% - var(--max)) / 2));
 }
 
@@ -94,7 +98,8 @@
   }
 
   /* The Queue comes after the song here, and ends the page instead. */
-  .body:not([data-menu]) .content {
+  .body:not([data-menu]) .content,
+  .body:has(> [data-queue-column]) .content {
     padding-inline: var(--gutter);
   }
 

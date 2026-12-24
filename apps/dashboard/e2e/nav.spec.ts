@@ -3,7 +3,7 @@ import { DEFAULT_REDIS_URL, RedisKeys } from "@narze/shared";
 import { expect, type Locator, test } from "@playwright/test";
 import Redis from "ioredis";
 import { AUTH_STORAGE_KEY } from "../src/lib/supabase";
-import { currentGuild, signInThroughPopup, stubDiscordCdn } from "./support";
+import { currentGuild, settled, signInThroughPopup, stubDiscordCdn } from "./support";
 
 const G_ICON = "945000000000000001";
 const G_PLAIN = "945000000000000002";
@@ -342,6 +342,15 @@ test("the columns reach both edges of a wide window, and a page's rows stay read
     expect((column?.x ?? 0) + (column?.width ?? 0), `Queue at ${width}px`).toBeGreaterThanOrEqual(width - 1);
     const field = await page.locator("main").getByRole("combobox").or(page.locator("main input")).first().boundingBox();
     expect(field?.width, `rows at ${width}px`).toBeLessThanOrEqual(1360);
+  }
+  // Without a Queue beside it a page starts where the menu ends, as in the design.
+  await page.goto("/settings");
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible();
+  for (const width of [1440, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settled(page);
+    expect((await heading.boundingBox())?.x, `settings at ${width}px`).toBe(248);
   }
 });
 
