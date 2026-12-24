@@ -42,6 +42,10 @@
     background-color var(--t1) var(--ease);
 }
 
+.key :global(.ico) {
+  transition: translate var(--t1) var(--ease);
+}
+
 /* The shared round button, as a key. */
 .keys .pause {
   grid-column: span 2;

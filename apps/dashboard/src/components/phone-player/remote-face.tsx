@@ -32,7 +32,7 @@ export default function RemoteFace({ guildId, player: { permission }, state, tra
           <PauseButton className={`${styles.key} ${styles.pause}`} icon={44} paused={paused} onClick={togglePause}>
             {paused ? "เล่นต่อ" : "พัก"}
           </PauseButton>
-          <button type="button" className={styles.key} onClick={() => void run({ action: "skip" })}>
+          <button type="button" className={`skip ${styles.key}`} onClick={() => void run({ action: "skip" })}>
             <Icon icon={NextIcon} size={36} fill />
             ข้าม
           </button>

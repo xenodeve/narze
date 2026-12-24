@@ -7,6 +7,12 @@
   padding: 16px var(--px) 12px;
 }
 
+/* Under the bar's, on its way up: it is on screen already. */
+:global([data-sliding]) .art > img:only-child {
+  opacity: 1;
+  transition: none;
+}
+
 .art {
   flex: 0 1 min(100vw - 2 * var(--px), max(120px, 100dvh - 480px));
   align-self: center;

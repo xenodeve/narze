@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { Account } from "@/components/account";
 import { LoadError } from "@/components/load-error";
@@ -24,6 +24,8 @@ import { Room } from "./room";
 const SignIn = dynamic(() => import("@/components/sign-in").then((m) => m.SignIn));
 // Only for a page of a server that is not the user's own.
 const VisitedGuild = dynamic(() => import("./visited-guild").then((m) => m.VisitedGuild), { ssr: false });
+// Only on a phone (#140).
+const ServerSheet = dynamic(() => import("./server-sheet").then((m) => m.ServerSheet), { ssr: false });
 
 function Sidebar({
   userId,
@@ -75,6 +77,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Rendered once by the (app) layout (#168), so the Guild comes from the path, not from a page.
   const pathname = usePathname();
   const guildId = /^\/guilds\/([^/]+)/.exec(pathname)?.[1] ?? "";
+  // The page itself: on a phone the address can change without it (phone-player).
+  const page = useSelectedLayoutSegments().join("/");
   const router = useRouter();
   const userId = useUserId();
   const guilds = useGuilds(userId);
@@ -86,24 +90,31 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [member, guildId]);
   // On a page of a server that is not theirs, the Current Guild's name would be the wrong one.
   const guild = current.status === "ready" && (member || !guildId) ? current.guild : null;
+  // The server picked here, while its own page is on the way: the player is that server's at once, as its name is.
+  const [picked, setPicked] = useState<{ from: string; id: string } | null>(null);
+  if (picked && picked.from !== pathname) setPicked(null);
   // What the playing bar and the Queue are of: the server whose page this is, else the current one.
-  const room = guildId || (current.status === "ready" ? (current.guild?.id ?? "") : "");
+  const room = picked?.id || guildId || (current.status === "ready" ? (current.guild?.id ?? "") : "");
+  const its = guilds.status === "ready" ? guilds.guilds.find((g) => g.id === room) : undefined;
   const [covered, setCovered] = useState(false);
   const songPage = guildId !== "" && pathname === `/guilds/${guildId}`;
   // A layout that has the Queue and the controls of its own (#199): the shell must not show them twice.
   const layout = useSongLayout();
   const wide = useWide();
   const ownLayout = wide && (pathname === "/rooms" || (songPage && layout !== "sheet"));
+  const [switching, setSwitching] = useState(false);
   const change = (id: string) => {
+    setSwitching(false);
     setCurrentGuild(id);
     // A server's own page has to follow; every other page stays where it is.
-    if (guildId && id !== guildId) router.push(pathname.replace(guildId, id));
+    if (!guildId || id === guildId) return;
+    setPicked({ from: pathname, id });
+    router.push(pathname.replace(guildId, id));
   };
   const visited =
     guildId && guilds.status === "ready" && !member ? <VisitedGuild key={guildId} guildId={guildId} /> : null;
   // The open player covers the top bar with a row of its own, which names the server too.
-  const server =
-    guild && guilds.status === "ready" ? <GuildSwitch guild={guild} guilds={guilds.guilds} onPick={change} /> : visited;
+  const server = guild ? <GuildSwitch guild={guild} onOpen={() => setSwitching(true)} /> : visited;
   return (
     <div className={styles.shell}>
       {/* Here from the first paint, so the page under it does not jump; CSS hides it on a wide screen. */}
@@ -140,9 +151,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Takes focus from whatever leaves with it (use-focus-handover). */}
           <main className={styles.content} tabIndex={-1} inert={covered}>
             {wide && visited ? <div className={styles.visited}>{visited}</div> : null}
-            {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
+            {/* Keyed by the page, so every page change (a new server included) enters with DESIGN.md's
                 `page` motion; a search-param change (a tab) does not replay it (#172). */}
-            <div key={pathname} className={styles.page} data-testid="page">
+            <div key={page} className={styles.page} data-testid="page">
               {/* A press loads the page again, which also gets the new code after a deploy (#192). */}
               {session.status === "failed" ? <LoadError>โหลดบัญชีของคุณไม่ได้</LoadError> : children}
             </div>
@@ -159,14 +170,24 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       {userId && room ? (
         <Room
-          key={room}
           guildId={room}
           userId={userId}
+          playing={Boolean(its?.playing || its?.title)}
+          arriving={picked !== null}
           songPage={songPage || ownLayout}
           server={server}
           onCover={setCovered}
         />
       ) : null}
+      {wide || guilds.status !== "ready" ? null : (
+        <ServerSheet
+          open={switching}
+          onClose={() => setSwitching(false)}
+          guilds={guilds.guilds}
+          currentId={guild?.id}
+          onPick={change}
+        />
+      )}
       {userId ? <Landing userId={userId} pathname={pathname} /> : null}
       {userId ? <AddedToast key={userId} guildId={room} /> : null}
       {session.status === "signed-in" ? <BottomNav inert={covered} /> : null}

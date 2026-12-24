@@ -25,7 +25,7 @@ export function QueueBody({ guildId, player, state, track, up, onAdd }: FaceProp
   const { message, run } = playback;
   const [volume, setVolume] = useState(false);
   return (
-    <div className={styles.queueBody} inert={!up}>
+    <div className={`enter ${styles.queueBody}`} inert={!up}>
       <SongStrip by state={state} track={track} permission={permission} playback={playback} />
       <div className={styles.list} data-queue-list>
         {canControl ? null : <LockReason permission={permission} />}
@@ -33,7 +33,7 @@ export function QueueBody({ guildId, player, state, track, up, onAdd }: FaceProp
         <PastSongs guildId={guildId} track={track} canControl={canControl} />
       </div>
       {message ? (
-        <p role="alert" className={`${styles.message} ${styles.inset}`}>
+        <p role="alert" className={`enter ${styles.message} ${styles.inset}`}>
           {message}
         </p>
       ) : null}

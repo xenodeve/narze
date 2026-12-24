@@ -2,9 +2,10 @@
 
 import type { PlayerState, Track } from "@narze/shared";
 import { PauseButton, SkipButton } from "@/components/controls/parts";
-import { Cover } from "@/components/cover";
 import { LikeButton, libraryTrack } from "@/components/like-button";
 import { Hair } from "@/components/now-playing/seek";
+import { SongPicture } from "@/components/playing-bar/song-picture";
+import { SWAP_SMALL, useFade } from "@/lib/use-fade";
 import type { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
 import styles from "./song-strip.module.css";
@@ -29,10 +30,11 @@ export function SongStrip({
 }) {
   const { paused, run, togglePause } = playback;
   const artist = track.author || "ไม่ทราบชื่อศิลปิน";
+  const words = useFade<HTMLDivElement>(track.uri, SWAP_SMALL);
   return (
     <div className={styles.strip}>
-      <Cover className={styles.cover} size={48} artwork={track.artworkUrl} uri={track.uri} />
-      <div className="tx">
+      <SongPicture className={styles.cover} size={48} track={track} />
+      <div ref={words} className="tx">
         {heading ? (
           <h1 className={styles.title} data-testid="now-title">
             {track.title}
@@ -58,15 +60,16 @@ export function SongStrip({
  * place of what is under the title, so nothing below moves.
  */
 export function SongBeside({ track, by, message }: { track: Track; by?: boolean; message: string | null }) {
+  const words = useFade<HTMLDivElement>(track.uri, SWAP_SMALL);
   return (
     <div className={styles.beside}>
-      <Cover className={styles.picture} size={88} artwork={track.artworkUrl} uri={track.uri} />
-      <div className="tx">
+      <SongPicture className={styles.picture} size={88} track={track} />
+      <div ref={words} className="tx">
         <h1 className={styles.name} data-testid="now-title">
           {track.title}
         </h1>
         {message ? (
-          <p role="alert" className={styles.said} data-testid="control-message">
+          <p role="alert" className={`enter ${styles.said}`} data-testid="control-message">
             {message}
           </p>
         ) : (

@@ -3,13 +3,12 @@
 import type { Track } from "@narze/shared";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { loadFace } from "@/components/phone-player/faces";
-import { Skeleton } from "@/components/skeleton";
 import { useTrackNotifications } from "@/lib/notifications";
 import { readPhoneMode } from "@/lib/phone-mode";
 import { dropPlayerEntry } from "@/lib/player-history";
-import { usePlayer } from "@/lib/use-player";
+import { type PlayerView, usePlayer } from "@/lib/use-player";
 import { usePresence } from "@/lib/use-presence";
 import { useWide } from "@/lib/use-wide";
 import styles from "./room.module.css";
@@ -32,9 +31,18 @@ function TrackNotifier({ guildId, track }: { guildId: string; track: Track | nul
   return null;
 }
 
+/** The bar's and the phone player's way out (playing-bar.module.css, phone-player/slide.ts). */
+const LEAVE_MS = 320;
+/** The whole of a Sheet's way down (components/sheet). */
+const SHEET_MS = 360;
+
 interface RoomProps {
   guildId: string;
   userId: string;
+  /** The list of servers has a song for it, which is there before the Player is. */
+  playing: boolean;
+  /** Its page is on the way, and the last server's is still there. */
+  arriving: boolean;
   songPage: boolean;
   /** Its name, for the top row of the phone's player. */
   server: ReactNode;
@@ -42,15 +50,51 @@ interface RoomProps {
   onCover: (covered: boolean) => void;
 }
 
+type Ready = Extract<PlayerView, { status: "ready" }>;
+
+interface Seen {
+  guildId: string;
+  song: boolean;
+  started: boolean;
+  songPage: boolean;
+  left: boolean;
+  /** The last one with a song. */
+  last: Ready | undefined;
+}
+
 /**
  * One Guild's Player while the user moves between pages (#187). Always mounted, so its live
  * subscription outlives every page; it notifies of new songs and shows the playing bar, which on a
- * phone unfolds into the whole player (#188).
+ * phone unfolds into the whole player (#188). Another server takes the same place, so that player stays
+ * open over the change.
  */
-export function Room({ guildId, userId, songPage, server, onCover }: RoomProps) {
+export function Room({ guildId, userId, playing, arriving, songPage, server, onCover }: RoomProps) {
   const view = usePlayer(guildId, userId);
   const wide = useWide();
-  const track = view.status === "ready" ? (view.state?.current ?? null) : null;
+  const ready = view.status === "ready" ? view : null;
+  const track = ready?.state?.current ?? null;
+  // How this server was a moment ago says what is news. Each stays true for as long as it is on screen: the code
+  // of what shows it may come later.
+  const seen = useRef<Seen>(undefined);
+  const before = seen.current?.guildId === guildId ? seen.current : undefined;
+  /** The music began here, and was not found playing. */
+  const started = track !== null && before !== undefined && (!before.song || before.started);
+  /** The song page had the song until now. */
+  const left = !songPage && before !== undefined && (before.songPage || before.left);
+  useEffect(() => {
+    if (!ready) return;
+    seen.current = { guildId, song: track !== null, started, songPage, left, last: track ? ready : before?.last };
+  });
+  // When the music ends, the last song is what goes.
+  const kept = usePresence(track ? guildId : null, LEAVE_MS).value === guildId;
+  const last = ready && !track && kept ? before?.last : undefined;
+  const leaving = last !== undefined;
+  const player = track ? ready : (last ?? null);
+  useLayoutEffect(() => {
+    if (!leaving || !document.activeElement?.closest("[data-leaving]")) return;
+    // Once the page can be reached again.
+    setTimeout(() => document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true }));
+  }, [leaving]);
   // Nothing to unfold any more: the next song must not open the player over a page by itself, nor over one the
   // user goes back to.
   const idle = view.status === "ready" && !track;
@@ -62,7 +106,7 @@ export function Room({ guildId, userId, songPage, server, onCover }: RoomProps) 
   }, [idle]);
   // Here, not in the player, so the last song can end while the next one is being picked.
   const [adding, setAdding] = useState(false);
-  const sheet = usePresence(adding ? true : null).value;
+  const sheet = usePresence(adding ? true : null, SHEET_MS).value;
   // It belongs to the page it was opened over: Back takes both away.
   const pathname = usePathname();
   const [page, setPage] = useState(pathname);
@@ -71,35 +115,42 @@ export function Room({ guildId, userId, songPage, server, onCover }: RoomProps) 
     setAdding(false);
   }
 
-  if (view.status !== "ready") return null;
-  const { state, permission } = view;
+  const held = !track && (view.status === "loading" ? playing || arriving : ready !== null && arriving);
+  const song = player?.state?.current;
   return (
     <>
-      <TrackNotifier guildId={guildId} track={track} />
-      {!state || !track ? null : !wide ? (
+      {ready ? <TrackNotifier key={guildId} guildId={guildId} track={track} /> : null}
+      {!wide && (player || held) ? (
         <Suspense
           fallback={
-            songPage ? (
-              <div className={styles.waiting} role="status" aria-busy="true" aria-label="กำลังโหลดเพลง">
-                <Skeleton />
-              </div>
+            songPage && !started ? (
+              <div className={styles.waiting} role="status" aria-busy="true" aria-label="กำลังโหลดเพลง" />
             ) : null
           }
         >
           <PhonePlayer
             guildId={guildId}
-            player={view}
-            state={state}
-            track={track}
+            player={player}
             songPage={songPage}
             server={server}
+            started={started}
+            leaving={leaving}
             onCover={onCover}
             setAdding={setAdding}
           />
         </Suspense>
-      ) : songPage ? null : (
-        <NowBar guildId={guildId} state={state} track={track} permission={permission} />
-      )}
+      ) : null}
+      {wide && !songPage && player?.state && song ? (
+        <NowBar
+          key={guildId}
+          guildId={guildId}
+          state={player.state}
+          track={song}
+          permission={player.permission}
+          fresh={started || left}
+          leaving={leaving}
+        />
+      ) : null}
       {sheet ? <AddSheet guildId={guildId} open={adding} onClose={() => setAdding(false)} /> : null}
     </>
   );

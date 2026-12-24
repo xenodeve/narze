@@ -8,6 +8,7 @@ import { artistsOf, OftenList, useOften } from "@/components/often";
 import { Sheet } from "@/components/sheet";
 import { SkeletonRows } from "@/components/skeleton";
 import { addSong } from "@/lib/add-song";
+import { lift } from "@/lib/slide";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
 import type { FaceProps } from "./faces";
 import shared from "./phone-player.module.css";
@@ -38,12 +39,22 @@ export default function SearchFace({ guildId, player, state, track }: FaceProps)
   useEffect(() => {
     const view = window.visualViewport;
     if (!view) return;
+    let was = 0;
     const fit = () => {
+      const el = face.current;
       // Zoomed in, what is out of sight is not the keyboard's.
-      const covered = view.scale > 1 ? 0 : Math.round(window.innerHeight - view.height - view.offsetTop);
-      face.current?.style.setProperty("--keyboard", `${Math.max(0, covered)}px`);
+      const covered = view.scale > 1 ? 0 : Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop));
+      // It says so on every scroll as well.
+      if (!el || covered === was) return;
+      was = covered;
+      const field = el.querySelector("input")?.parentElement;
+      const land = field && lift(field);
+      el.style.setProperty("--keyboard", `${covered}px`);
       // Less than any keyboard is the browser's own bars, coming and going.
-      face.current?.toggleAttribute("data-typing", covered > 120);
+      const typing = covered > 120;
+      el.toggleAttribute("data-typing", typing);
+      if (typing) el.setAttribute("data-typed", "");
+      land?.(160);
     };
     fit();
     view.addEventListener("resize", fit);
@@ -65,7 +76,7 @@ export default function SearchFace({ guildId, player, state, track }: FaceProps)
       <div className={styles.now}>
         <SongStrip heading state={state} track={track} permission={permission} playback={playback} />
         {message ? (
-          <p role="alert" className={`${shared.message} ${shared.inset}`} data-testid="control-message">
+          <p role="alert" className={`enter ${shared.message} ${shared.inset}`} data-testid="control-message">
             {message}
           </p>
         ) : null}
