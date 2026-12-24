@@ -3,8 +3,16 @@ import { EventEmitter } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type FakeLavalink, startFakeLavalink } from "@narze/fake-lavalink";
-import { DEFAULT_REDIS_URL, type PlayerState, PlayerStateSchema, RedisKeys } from "@narze/shared";
+import { type FakeLavalink, type FakeLavalinkOptions, startFakeLavalink } from "@narze/fake-lavalink";
+import {
+  Channels,
+  DEFAULT_REDIS_URL,
+  type GuildEvent,
+  GuildEventTypes,
+  type PlayerState,
+  PlayerStateSchema,
+  RedisKeys,
+} from "@narze/shared";
 import Redis from "ioredis";
 import type { LavalinkManager } from "lavalink-client";
 import { createLavalink } from "../src/lavalink";
@@ -135,8 +143,8 @@ let dir: string;
 let snapshots: SnapshotStore;
 let bot: Bot;
 
-const startNode = async () => {
-  fake = await startFakeLavalink({ password: "pw", port, catalog: CATALOG });
+const startNode = async (options: Partial<FakeLavalinkOptions> = {}) => {
+  fake = await startFakeLavalink({ password: "pw", port, catalog: CATALOG, ...options });
   port = fake.port;
 };
 const connected = () => until("the node is ready", () => bot.watch.ready() && fake.sessionIds().length > 0);
@@ -193,6 +201,29 @@ test("the Bot is ready for commands only once the node can search", async () => 
   await until("ready", () => bot.watch.ready());
   expect(await bot.play(PLAYING, "lemon")).toMatchObject({ kind: "started" });
 });
+
+for (const failure of ["empty", "json"] as const) {
+  test(`a node whose first /v4/info fails (${failure}) while its socket stays open is used once it answers`, async () => {
+    await threeGuilds();
+    await bot.music.flush();
+    fake.stop();
+    await away();
+    await startNode({ infoFailures: [failure, failure] });
+    await until("Lemon plays on the new node", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+    await until("the node counts as back", () => bot.log.at(-1) === "[bot] lavalink node main connected");
+    expect(bot.watch.ready()).toBe(true);
+    expect(await bot.play(PLAYING, "pretender")).toMatchObject({ kind: "queued" });
+    // The music was not cut for it.
+    expect(fake.sessionIds()).toHaveLength(1);
+
+    await bot.kill();
+    fake.stop();
+    await startNode({ infoFailures: [failure] });
+    bot = await startBot(port, snapshots);
+    await until("ready", () => bot.watch.ready());
+    await until("Queue Recovery", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+  }, 15_000);
+}
 
 describe("Lavalink restarts under a running Bot (#209)", () => {
   test("a short absence: every Guild goes on where it was, once, and the paused one stays paused", async () => {
@@ -338,6 +369,53 @@ describe("Lavalink restarts under a running Bot (#209)", () => {
     expect(fake.player(PLAYING)?.position).toBeLessThan(1000);
     await until("the Dashboard sees it play", async () => (await stateOf(PLAYING))?.recovering === undefined);
     expect(await stateOf(PLAYING)).toMatchObject({ paused: false, current: { title: "Idol" }, queue: [] });
+    // Nobody heard it before: announced and counted like any other song, unlike the one that goes on.
+    await until("Gurenge goes on", () => bot.started.length === 2);
+    expect(bot.started).toContainEqual({ guildId: PLAYING, title: "Idol", recovered: false });
+    expect(bot.started).toContainEqual({ guildId: PAUSED, title: "Gurenge", recovered: true });
+    await until("a notice", () => bot.notices.length > 0);
+    expect(bot.notices).toEqual([expect.stringContaining("Idol")]);
+  }, 15_000);
+
+  test("a node that dies without a word: the song goes back to where it was last heard, not past its end", async () => {
+    await threeGuilds();
+    const player = bot.lavalink.getPlayer(PLAYING);
+    if (!player) throw new Error("no Player");
+    // The heartbeat finds a dead connection after up to a minute; the last update is as old.
+    await bot.music.seek(PLAYING, 200_000);
+    player.lastPositionChange = Date.now() - 55_000;
+    fake.stop();
+    await away();
+    await startNode();
+    await until("Lemon plays on the new node", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+    expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(200_000);
+    expect(fake.player(PLAYING)?.position).toBeLessThanOrEqual(205_000);
+  }, 15_000);
+
+  test("voice that drops just before the node does ends as reconnected, not failed", async () => {
+    await threeGuilds();
+    const voice: string[] = [];
+    const listener = redis.duplicate();
+    await listener.subscribe(Channels.guildEvents);
+    listener.on("message", (_channel, raw) => {
+      const event = JSON.parse(raw) as GuildEvent;
+      if (event.guildId === PLAYING && event.type.startsWith("voice:")) voice.push(event.type);
+    });
+    try {
+      fake.closeVoice(PLAYING, 4014, true);
+      await until("the drop is announced", () => voice.length === 1);
+      fake.stop();
+      await away();
+      // Past the reconnect, which has no node to seek on.
+      await Bun.sleep(2700);
+      expect(voice).toEqual([GuildEventTypes.voiceDisconnect]);
+      await startNode();
+      await until("Lemon plays on the new node", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+      await until("the drop ends", () => voice.length > 1);
+      expect(voice).toEqual([GuildEventTypes.voiceDisconnect, GuildEventTypes.voiceReconnected]);
+    } finally {
+      await listener.quit();
+    }
   }, 15_000);
 
   test("a Player that had no voice connection yet asks Discord for one, and its song comes back", async () => {
@@ -352,18 +430,84 @@ describe("Lavalink restarts under a running Bot (#209)", () => {
     await until("it has a voice connection", () => fake.player(PLAYING)?.voice.token === "t");
   }, 15_000);
 
-  test("a song the new node refuses ends in its own Guild only, and the Dashboard is told", async () => {
+  test("a song the new node refuses is dropped alone: the next one plays, and is announced", async () => {
     await threeGuilds();
+    await bot.play(PLAYING, "pretender");
     const current = bot.lavalink.getPlayer(PLAYING)?.queue.current;
     if (!current) throw new Error("nothing plays");
     fake.stop();
     await away();
     current.encoded = "not a track";
     await startNode();
-    await until("the other Guild is back", () => fake.player(PAUSED)?.track?.info.title === "Gurenge");
-    await until("the Dashboard is told", async () => (await stateOf(PLAYING)) === null);
-    expect(await bot.play(PLAYING, "idol")).toMatchObject({ kind: "started" });
+    await until("Idol plays on the new node", () => fake.player(PLAYING)?.track?.info.title === "Idol");
+    expect(fake.player(PLAYING)).toMatchObject({ paused: false, volume: 40, voice: { token: "t" } });
+    expect(fake.player(PLAYING)?.position).toBeLessThan(1000);
+    await until("the Dashboard sees it play", async () => (await stateOf(PLAYING))?.recovering === undefined);
+    const state = await stateOf(PLAYING);
+    expect(state).toMatchObject({ paused: false, twentyFourSeven: true, current: { title: "Idol" } });
+    expect(state?.queue.map((t) => t.title)).toEqual(["Pretender"]);
+    await until("it is counted", () => bot.started.some((s) => s.guildId === PLAYING));
+    expect(bot.started).toContainEqual({ guildId: PLAYING, title: "Idol", recovered: false });
+    await until("a notice", () => bot.notices.length > 0);
+    expect(bot.notices).toEqual([expect.stringContaining("Idol")]);
+    await bot.music.flush();
+    expect((await snapshots.all()).find((s) => s.guildId === PLAYING)?.current?.info.title).toBe("Idol");
   }, 15_000);
+
+  test("a refused song with nothing queued: the Bot waits with 24/7 on, and leaves without it", async () => {
+    await threeGuilds();
+    await bot.music.clear(PLAYING);
+    fake.stop();
+    await away();
+    await startNode({ refusals: { [PLAYING]: [400], [PAUSED]: [400] } });
+    await until("the other one leaves", async () => (await stateOf(PAUSED)) === null);
+    await until("an Idle Player", async () => (await stateOf(PLAYING))?.recovering === undefined);
+    expect(await stateOf(PLAYING)).toMatchObject({ current: null, queue: [], twentyFourSeven: true });
+    expect(bot.left).toEqual([PAUSED]);
+    expect(await bot.play(PLAYING, "idol")).toMatchObject({ kind: "started" });
+    expect(fake.player(PLAYING)).toMatchObject({ track: { info: { title: "Idol" } }, voice: { token: "t" } });
+  }, 15_000);
+
+  test("a refused song paused for hours: the next one is there, paused, and starts when asked", async () => {
+    await threeGuilds();
+    await bot.play(PAUSED, "idol");
+    bot.later(STALE_AFTER_MS + 1000);
+    fake.stop();
+    await away();
+    await startNode({ refusals: { [PAUSED]: [400] } });
+    await until("Idol is on the new node", () => fake.player(PAUSED)?.track?.info.title === "Idol");
+    await until("the Dashboard sees it", async () => (await stateOf(PAUSED))?.recovering === undefined);
+    await Bun.sleep(200);
+    expect(fake.player(PAUSED)).toMatchObject({ paused: true });
+    expect(bot.music.status(PAUSED)).toMatchObject({ paused: true, current: { title: "Idol" } });
+    expect(await stateOf(PAUSED)).toMatchObject({ paused: true });
+    await bot.music.togglePause(PAUSED);
+    expect(fake.player(PAUSED)?.paused).toBe(false);
+  }, 15_000);
+
+  test("a node that fails one request is asked again: the song comes back at its place", async () => {
+    await threeGuilds();
+    fake.stop();
+    await away();
+    await startNode({ refusals: { [PLAYING]: [503] } });
+    await until("Lemon plays on the new node", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+    expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
+    expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
+  }, 15_000);
+
+  test("a node that goes on failing costs no Queue: it comes back with the next node", async () => {
+    await threeGuilds();
+    fake.stop();
+    await away();
+    await startNode({ refusals: { [PLAYING]: Array(9).fill(503) } });
+    await until("the Dashboard is told", async () => (await stateOf(PLAYING)) === null, 8000);
+    fake.stop();
+    await away();
+    await startNode();
+    await until("Lemon plays on the next node", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+    expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
+    expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
+  }, 20_000);
 });
 
 describe("a Bot that starts while Lavalink is away (#209)", () => {

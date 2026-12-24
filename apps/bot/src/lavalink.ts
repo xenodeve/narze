@@ -10,6 +10,9 @@ export interface LavalinkConfig {
   retryDelayMs?: number;
 }
 
+/** Between two tries to read the info of a node that is connected. */
+const INFO_RETRY_MS = 2000;
+
 /** A Player whose node may be away: lavalink-client leaves both failures below to nobody (#209). */
 class BotPlayer extends Player {
   /** Without its node the library removes the Player but never says so, and the Dashboard keeps showing it. */
@@ -58,7 +61,24 @@ export function createLavalink(config: LavalinkConfig): LavalinkManager {
   for (const node of manager.nodeManager.nodes.values()) {
     const socket = node as unknown as { open(): Promise<void> };
     const open = socket.open.bind(node);
-    socket.open = () => open().catch((error: Error) => void manager.nodeManager.emit("error", node, error));
+    const report = (error: Error) => void manager.nodeManager.emit("error", node, error);
+    socket.open = () => open().catch(report);
+    // The library asks once. A failure while the socket stays open would leave a node that plays but counts as
+    // away until the Bot restarts (#209), and one answered in JSON would pass for the info itself.
+    const fetchInfo = node.fetchInfo.bind(node);
+    node.fetchInfo = async () => {
+      for (let tries = 0; ; tries++) {
+        try {
+          const info = await fetchInfo();
+          if (info.sourceManagers) return info;
+          throw new Error(`/v4/info: ${(info as { message?: string }).message}`);
+        } catch (error) {
+          if (!node.connected) throw error;
+          if (tries === 0) report(error as Error);
+          await Bun.sleep(config.retryDelayMs ?? INFO_RETRY_MS);
+        }
+      }
+    };
   }
   return manager;
 }

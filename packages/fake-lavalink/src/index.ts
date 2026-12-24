@@ -27,6 +27,10 @@ export interface FakeLavalinkOptions {
   playlists?: Array<{ name: string; url: string; tracks: FakeCatalogTrack[] }>;
   /** How long /v4/info takes: a node that has only just started. */
   infoDelayMs?: number;
+  /** The first answers of /v4/info are errors: a node on a loaded machine. `json` as Lavalink words one. */
+  infoFailures?: Array<"empty" | "json">;
+  /** Per Guild: the first PATCHes that name a track are refused with these statuses, one each. */
+  refusals?: Record<string, number[]>;
 }
 
 interface LavalinkTrack {
@@ -122,6 +126,8 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
   const sockets = new Map<string, ServerWebSocket<SocketData>>();
   const players = new Map<string, FakePlayer>();
   const searches: string[] = [];
+  const infoFailures = [...(options.infoFailures ?? [])];
+  const refusals = structuredClone(options.refusals ?? {});
   const catalog = (options.catalog ?? []).map(toLavalinkTrack);
   const info = {
     version: { semver: "4.0.0-fake", major: 4, minor: 0, patch: 0, preRelease: "fake", build: null },
@@ -182,6 +188,8 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     const requested = trackBody && "encoded" in trackBody ? trackBody.encoded : body.encodedTrack;
     const previous = current.track;
     if (typeof requested === "string") {
+      const refusal = refusals[guildId]?.shift();
+      if (refusal) return refuse(refusal, "Refused by the test");
       const decoded = decode(requested);
       if (!decoded) return refuse(400, "Bad track");
       current.track = { encoded: requested, info: decoded, pluginInfo: {}, userData: {} };
@@ -232,6 +240,9 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
       }
       if (pathname === "/v4/info") {
         if (options.infoDelayMs) await Bun.sleep(options.infoDelayMs);
+        const failure = infoFailures.shift();
+        if (failure === "json") return refuse(500, "Not ready");
+        if (failure) return new Response(null, { status: 500 });
         return Response.json(info);
       }
       if (pathname === "/version") return new Response(info.version.semver);
