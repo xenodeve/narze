@@ -147,7 +147,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 
 ## 7. Motion recipes
 
-Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unless a row says otherwise; a few moments keep the time written in their row. Only `transform`, `scale`, `rotate`, `translate`, `opacity` and colours move. What arrives fades or rises, what leaves is cut, unless a row says so. Nothing bounces, nothing makes a press wait, and nothing plays again because someone else did something. Reduced motion shows the end state at once (the toast keeps its short fade). `ui.css` has the shared classes; a script moves things only through `lib/slide.ts`, `lib/use-fade.ts` and `lib/use-glide.ts`, which start from the place on screen now.
+Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unless a row says otherwise; a few moments keep the time written in their row. Only `transform`, `scale`, `rotate`, `translate`, `opacity` and colours move; the blurs and the one height below are older and get no company. What arrives fades or rises, what leaves is cut, unless a row says so. Nothing bounces, nothing makes a press wait, and nothing plays again because someone else did something. Reduced motion shows the end state at once (the toast keeps its short fade). `ui.css` has the shared classes; a script moves things only through `lib/slide.ts`, `lib/use-fade.ts` and `lib/use-glide.ts`, which start from the place on screen now.
 
 | Moment | Recipe |
 |---|---|
@@ -342,7 +342,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 
 ## 7. สูตรการเคลื่อนไหว
 
-เวลามีสามค่า คือ 160 ms (`--t1`), 320 (`--t2`) และ 420 (`--t-glide`) ใช้ `--ease` ถ้าแถวนั้นไม่ได้บอกเป็นอย่างอื่น มีบางจังหวะที่ใช้เวลาตามที่เขียนไว้ในแถวของมัน สิ่งที่ขยับได้มีแค่ `transform`, `scale`, `rotate`, `translate`, `opacity` และสี ของที่เข้ามาจะค่อย ๆ ปรากฏหรือลอยขึ้น ของที่ออกไปหายทันที เว้นแต่แถวนั้นบอกไว้ ไม่มีอะไรเด้ง ไม่มีอะไรทำให้การกดต้องรอ และไม่มีอะไรเล่นซ้ำเพราะคนอื่นทำอะไร เมื่อผู้ใช้ตั้งลดการเคลื่อนไหวไว้ จะเห็นสภาพสุดท้ายทันที (toast ยังจางเข้าออกสั้น ๆ) class ที่ใช้ร่วมกันอยู่ใน `ui.css` ส่วน script ขยับของผ่าน `lib/slide.ts`, `lib/use-fade.ts` และ `lib/use-glide.ts` เท่านั้น ซึ่งเริ่มจากตำแหน่งที่อยู่บนจอตอนนั้น
+เวลามีสามค่า คือ 160 ms (`--t1`), 320 (`--t2`) และ 420 (`--t-glide`) ใช้ `--ease` ถ้าแถวนั้นไม่ได้บอกเป็นอย่างอื่น มีบางจังหวะที่ใช้เวลาตามที่เขียนไว้ในแถวของมัน สิ่งที่ขยับได้มีแค่ `transform`, `scale`, `rotate`, `translate`, `opacity` และสี ส่วนเบลอและความสูงหนึ่งจุดในตารางเป็นของเดิม ไม่เพิ่มอีก ของที่เข้ามาจะค่อย ๆ ปรากฏหรือลอยขึ้น ของที่ออกไปหายทันที เว้นแต่แถวนั้นบอกไว้ ไม่มีอะไรเด้ง ไม่มีอะไรทำให้การกดต้องรอ และไม่มีอะไรเล่นซ้ำเพราะคนอื่นทำอะไร เมื่อผู้ใช้ตั้งลดการเคลื่อนไหวไว้ จะเห็นสภาพสุดท้ายทันที (toast ยังจางเข้าออกสั้น ๆ) class ที่ใช้ร่วมกันอยู่ใน `ui.css` ส่วน script ขยับของผ่าน `lib/slide.ts`, `lib/use-fade.ts` และ `lib/use-glide.ts` เท่านั้น ซึ่งเริ่มจากตำแหน่งที่อยู่บนจอตอนนั้น
 
 | จังหวะ | สูตร |
 |---|---|
