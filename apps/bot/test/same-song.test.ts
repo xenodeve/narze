@@ -1,0 +1,31 @@
+import { expect, test } from "bun:test";
+import { sameSong } from "../src/music/same-song";
+
+const wanted = { title: "จีบใหม่", artists: ["BENT KITTITAT"], durationMs: 233_000 };
+const of = (author: string, title: string, seconds: number) => ({ info: { author, title, duration: seconds * 1000 } });
+
+test("the artist's own upload is taken, wherever it stands", () => {
+  const right = of("BENT KITTITAT - Topic", "จีบใหม่", 233);
+  expect(sameSong(wanted, [of("Mercury Goldfish", "จีบใหม่ (Reboot)", 246), of("X", "จีบใหม่", 232), right])).toBe(right);
+});
+
+test("two of title, artist and length are enough", () => {
+  // Named in another script.
+  const idol = { title: "アイドル", artists: ["YOASOBI"], durationMs: 213_000 };
+  expect(sameSong(idol, [of("YOASOBI", "Idol", 214)])).not.toBeNull();
+  expect(sameSong(wanted, [of("เบนท์ กิตติทัต", "จีบใหม่", 233)])).not.toBeNull();
+  // A music video is longer.
+  expect(sameSong(wanted, [of("BENT KITTITAT", "จีบใหม่", 260)])).not.toBeNull();
+});
+
+test("one is not: a namesake, another song of the artist, a song that happens to be as long", () => {
+  expect(sameSong(wanted, [of("Somebody", "จีบใหม่", 180)])).toBeNull();
+  expect(sameSong(wanted, [of("BENT KITTITAT", "รักแฟน", 155)])).toBeNull();
+  expect(sameSong(wanted, [of("Somebody", "ลาก่อน", 233)])).toBeNull();
+  expect(sameSong(wanted, [])).toBeNull();
+});
+
+test("when only the title is known it has to be the same, whatever its case and spaces", () => {
+  expect(sameSong({ title: "Lemon" }, [of("A", "Lemon Tree", 100), of("B", " LEMON ", 100)])?.info.author).toBe("B");
+  expect(sameSong({ title: "จีบใหม่" }, [of("Mercury Goldfish", "จีบใหม่ (Reboot)", 246)])).toBeNull();
+});

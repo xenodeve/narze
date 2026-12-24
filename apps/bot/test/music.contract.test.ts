@@ -109,8 +109,7 @@ beforeEach(async () => {
       jump: async (_guildId, _revision, data) => jumpSpy(data),
     },
     epoch: "test-epoch",
-    oembedTitle: async (url) =>
-      /open\.spotify\.com\/(track|playlist)\/lemon/.test(url) ? "Lemon - Kenshi Yonezu" : null,
+    oembedTitle: async (url) => (/open\.spotify\.com\/(track|playlist)\/lemon/.test(url) ? "Lemon" : null),
     announce: async (channelId, notice) => {
       notices.push({ channelId, notice });
     },
@@ -303,6 +302,87 @@ describe("web controls on the engine (#101)", () => {
   test("a Spotify playlist Lavalink cannot load is not found, never a song that shares its name", async () => {
     lavalink.nodeManager.leastUsedNodes()[0]?.info?.sourceManagers.push("spotify");
     expect(await play("https://open.spotify.com/playlist/lemon")).toEqual({ kind: "error", reason: "not-found" });
+  });
+});
+
+describe("a Spotify link that does not load (#220)", () => {
+  const LINK = "https://open.spotify.com/track/jeebmai";
+  const TWIN = { title: "จีบใหม่ (Reboot)", author: "Mercury Goldfish", uri: "https://yt.test/twin", lengthMs: 246_000 };
+  const NAMESAKE = { title: "จีบใหม่", author: "Somebody Else", uri: "https://yt.test/namesake", lengthMs: 180_000 };
+  const RIGHT = { title: "จีบใหม่", author: "BENT KITTITAT", uri: "https://yt.test/right", lengthMs: 233_400 };
+  const facts = { title: "จีบใหม่", artists: ["BENT KITTITAT"], durationMs: 233_000 };
+  let node: FakeLavalink;
+  let warned: string[];
+  const consoleWarn = console.warn;
+
+  /** A node with these songs, whose first `failures` loads of the link fail. */
+  async function rig(
+    catalog: Array<typeof RIGHT & { sourceName?: string }>,
+    failures: number,
+    spotifyTrack?: () => Promise<typeof facts | null>,
+    sourceManagers = ["youtube", "spotify"],
+  ) {
+    fake.stop();
+    node = await startFakeLavalink({
+      password: "pw",
+      catalog,
+      sourceManagers,
+      loadFailures: { [LINK]: failures },
+    });
+    fake = node;
+    lavalink = await connect();
+    music = createMusic({
+      lavalink,
+      publisher: createPlayerPublisher(redis),
+      oembedTitle: async () => "จีบใหม่",
+      spotifyTrack,
+      announce: async () => {},
+      now: () => clock,
+    });
+  }
+  beforeEach(() => {
+    warned = [];
+    console.warn = (...line: unknown[]) => void warned.push(line.join(" "));
+  });
+  afterEach(() => {
+    console.warn = consoleWarn;
+  });
+
+  test("is tried once more, and why it failed is in the log", async () => {
+    await rig([TWIN, { ...RIGHT, uri: LINK, sourceName: "spotify" }], 1);
+    expect(await play(LINK)).toMatchObject({ kind: "started", track: { author: "BENT KITTITAT", uri: LINK } });
+    expect(warned.join("\n")).toContain("Fake source failed");
+  });
+
+  test("plays the same song, not one that shares its name", async () => {
+    // Named so that the search finds them too: YouTube Music does answer songs of others.
+    const by = " BENT KITTITAT";
+    const others = [TWIN, NAMESAKE].map((song) => ({ ...song, title: `${song.title}${by} cover`, lengthMs: 180_000 }));
+    await rig([...others, RIGHT], 9, async () => facts);
+    expect(await play(LINK)).toMatchObject({ kind: "started", track: { author: "BENT KITTITAT" } });
+    expect(node.searches().at(-1)).toBe("ytmsearch:จีบใหม่ BENT KITTITAT");
+  });
+
+  test("on a node without Spotify, where no link loads, is not asked for twice", async () => {
+    await rig([TWIN, RIGHT], 0, async () => facts, ["youtube"]);
+    expect(await play(LINK)).toMatchObject({ kind: "started", track: { author: "BENT KITTITAT" } });
+    expect(node.searches()).toEqual(["ytmsearch:จีบใหม่ BENT KITTITAT"]);
+  });
+
+  test("a song named after an address is not loaded from there", async () => {
+    await rig([RIGHT], 9, async () => ({ ...facts, title: "http://169.254.169.254/latest" }));
+    expect(await play(LINK)).toEqual({ kind: "error", reason: "not-found" });
+    expect(node.searches()).toEqual([LINK, LINK]);
+  });
+
+  test("is not found when only its title is known and no result has exactly that title", async () => {
+    await rig([TWIN], 9);
+    expect(await play(LINK)).toEqual({ kind: "error", reason: "not-found" });
+  });
+
+  test("without the artist, a result with exactly that title is taken", async () => {
+    await rig([TWIN, RIGHT], 9, async () => null);
+    expect(await play(LINK)).toMatchObject({ kind: "started", track: { author: "BENT KITTITAT" } });
   });
 });
 

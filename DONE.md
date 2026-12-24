@@ -6,6 +6,16 @@
 
 ---
 
+## #220 A Spotify song no longer plays another song with the same name (2026-12-25, branch `fix/220-spotify-same-song`)
+
+**Goal:** adding a song found on Spotify plays that song (reported: another artist's song with a similar name played).
+
+**Root cause:** the running Lavalink had no Spotify source, so every Spotify track link took the fallback of spec #70: a search by the oEmbed title, which has no artist, and the first result. Nothing said so in the log.
+
+**Change:** the Bot asks the Spotify Web API which song the link names, searches YouTube Music by title and artist, and takes a result only when two of title, artist and length agree (`same-song.ts`). Without credentials only exactly the same title counts. A failed load is logged, and tried once more when the node has Spotify. No match is "not found".
+
+**Validated:** tests red first. Against a real Lavalink and Spotify, 40 songs: the old fallback found 38, the new one 40. **Not checked:** the running Bot, until it is rolled out. The reason why a node *with* Spotify would refuse a link was not seen.
+
 ## #184 The Dashboard redesign for phone and desktop (2026-12-24, branch `feat/184-redesign`)
 
 **Goal:** the chosen design on every page, a phone version made for one hand, careful motion, and every system tested (#185-#199, #207, #208, #209).

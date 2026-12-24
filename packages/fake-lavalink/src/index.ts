@@ -29,6 +29,8 @@ export interface FakeLavalinkOptions {
   infoDelayMs?: number;
   /** The first answers of /v4/info are errors: a node on a loaded machine. `json` as Lavalink words one. */
   infoFailures?: Array<"empty" | "json">;
+  /** By identifier: how many of its first loads fail, as a source that answers with an error (#220). */
+  loadFailures?: Record<string, number>;
   /** Per Guild: the first PATCHes that name a track are refused with these statuses, one each. */
   refusals?: Record<string, number[]>;
 }
@@ -144,8 +146,14 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     for (const socket of sockets.values()) socket.send(JSON.stringify(payload));
   };
 
+  const loadFailures = { ...options.loadFailures };
   function loadTracks(identifier: string) {
     searches.push(identifier);
+    const left = loadFailures[identifier] ?? 0;
+    if (left > 0) {
+      loadFailures[identifier] = left - 1;
+      return { loadType: "error", data: { message: "Fake source failed", severity: "suspicious", cause: "fake" } };
+    }
     const playlist = options.playlists?.find((p) => p.url === identifier);
     if (playlist) {
       return {

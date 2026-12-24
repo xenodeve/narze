@@ -9,6 +9,7 @@ import type { Notice } from "./format";
 import { type PlayerPublisher, toPlayerState } from "./player-state";
 import { playlistDisplayName, resolveQuery, SPOTIFY_COLLECTION } from "./query";
 import type { QueueSnapshot, SnapshotStore, StoredTrack } from "./queue-snapshot";
+import { type SongFacts, sameSong } from "./same-song";
 import { toTrack } from "./track";
 
 /** Spec #6/#19: a new Player starts at volume 15. */
@@ -65,6 +66,8 @@ export interface MusicOptions {
   epoch?: string;
   /** Title of a Spotify URL from its public oEmbed, for links Lavalink cannot resolve (spec #70). */
   oembedTitle?: (url: string) => Promise<string | null>;
+  /** The song a Spotify track link names, from the Web API (#220); null without credentials. */
+  spotifyTrack?: (url: string) => Promise<SongFacts | null>;
   publisher: Pick<PlayerPublisher, "publish" | "gone" | "jump" | "voice">;
   /** Posts a notice in a text channel; `false` when that channel cannot take it. */
   announce: (channelId: string, notice: Notice) => Promise<boolean | void>;
@@ -189,6 +192,7 @@ export function createMusic({
   announce,
   epoch = crypto.randomUUID(),
   oembedTitle = spotifyOembedTitle,
+  spotifyTrack = async () => null,
   now = Date.now,
   snapshots,
   voiceRetryMs = [1000, 500],
@@ -475,31 +479,46 @@ export function createMusic({
     }
   }
 
+  /** The song of a Spotify track link among YouTube Music's results; never another that shares its name (#220). */
+  async function lookFor(player: Player, link: string, requester: Requester): Promise<LavalinkTrack | null> {
+    let facts = await spotifyTrack(link);
+    if (!facts) {
+      const title = await oembedTitle(link);
+      facts = title ? { title } : null;
+    }
+    // Whoever named the song could have named it after an address: that is not a search, and is not loaded.
+    const text = facts && resolveQuery([facts.title, facts.artists?.[0]].filter(Boolean).join(" "), []);
+    if (!facts || !text?.ok || !text.source) return null;
+    const { tracks } = await player.search({ query: text.query, source: text.source }, requester);
+    return sameSong(facts, tracks as LavalinkTrack[]);
+  }
+
   async function search(player: Player, query: string, requester: Requester) {
     const resolved = resolveQuery(query, sourceManagers());
     if (!resolved.ok) return { error: resolved.reason } as const;
     const isSpotifyLink = /spotify\.com\//i.test(resolved.query);
-    // lavalink-client refuses a Spotify link outright when the node has no Spotify source.
-    let result = await player
-      .search(
-        resolved.source ? { query: resolved.query, source: resolved.source } : { query: resolved.query },
-        requester,
-      )
-      .catch((error: unknown) => {
-        if (isSpotifyLink) return { tracks: [] as unknown[] };
-        throw error;
-      });
-    // Spec #70: a Spotify track link the node cannot resolve is searched again by its oEmbed title.
+    const load = () =>
+      player
+        .search(
+          resolved.source ? { query: resolved.query, source: resolved.source } : { query: resolved.query },
+          requester,
+        )
+        .catch((error: unknown) => {
+          // lavalink-client refuses a Spotify link outright when the node has no Spotify source.
+          if (isSpotifyLink) return { tracks: [] as unknown[], exception: error as { message?: string } | null };
+          throw error;
+        });
+    let result = await load();
+    if (result.tracks.length === 0 && isSpotifyLink) {
+      const { exception } = result as { exception?: { message?: string } | null };
+      warn(`load ${resolved.query}`)(exception?.message ?? "nothing found");
+      if (sourceManagers().includes("spotify")) result = await load();
+    }
+    // Spec #70: a Spotify track link the node cannot resolve is looked for on YouTube Music.
     // A playlist's, album's or artist's title would find some song that shares the name.
     if (result.tracks.length === 0 && isSpotifyLink && !SPOTIFY_COLLECTION.test(resolved.query)) {
-      const title = await oembedTitle(resolved.query);
-      const text = title ? resolveQuery(title.replace(" - ", " "), sourceManagers()) : null;
-      if (text?.ok) {
-        result = await player.search(
-          text.source ? { query: text.query, source: text.source } : { query: text.query },
-          requester,
-        );
-      }
+      const song = await lookFor(player, resolved.query, requester);
+      result = { tracks: song ? [song] : [], exception: null };
     }
     const tracks = result.tracks as LavalinkTrack[];
     const listed = (result as { loadType?: string; playlist?: { name?: string } | null }).loadType === "playlist";
