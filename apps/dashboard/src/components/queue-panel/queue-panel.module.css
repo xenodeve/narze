@@ -32,25 +32,48 @@
   font-size: 1.125rem;
 }
 
+/* A row that leaves is placed by it. */
+.list {
+  position: relative;
+}
+
 /* Enter, exit and reorder motion is in the component (motion/react, #174): a CSS entrance here
    replayed on every row whenever the hidden Queue tab was shown again. */
 .item {
   position: relative;
+  z-index: 0;
   border-bottom: 1px solid var(--line);
+  /* One that is dropped stays over the others until it has landed. */
+  transition: z-index var(--t2) step-end;
 }
 
 .item:last-child {
   border-bottom: 0;
 }
 
-/* Clips the row only while it folds away (motion sets the height), so focus rings and the
-   drop line are never cut at rest (#174). */
-.item[style*="height"] {
-  overflow: clip;
+/* The held row, over the others, goes with the pointer. `translate`: `transform` is motion/react's, which takes
+   it home from there. */
+.item[data-dragging] {
+  z-index: 1;
+  translate: 0 var(--dy);
+  transition: none;
 }
 
-.item[data-dragging] {
+.item[data-dragging] > * {
   opacity: 0.45;
+  transition: none;
+}
+
+@property --dy {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item[data-dragging] {
+    translate: none;
+  }
 }
 
 /* The drop position: a 2px accent line above the row the track will land before. */
@@ -67,17 +90,6 @@
 .dropEnd {
   position: relative;
   height: 0;
-}
-
-.item[data-jumping] {
-  animation: jump var(--t2) var(--ease) forwards;
-}
-
-@keyframes jump {
-  to {
-    opacity: 0;
-    transform: translateY(-12px) scale(0.98);
-  }
 }
 
 /* The supplied SwipeRow clips what is in it: wider than the list by what the handle reaches past its edge. */
@@ -98,6 +110,11 @@
 
 .item :global(.hit):focus-visible {
   outline-offset: -2px;
+}
+
+/* Its red shows along the edge of a row that glides by parts of a pixel. */
+.item :global(.swipe-row__rail) {
+  inset-block: 1px;
 }
 
 /* 64px with the line between the songs, which is the item's: the row slides over it. */
@@ -146,7 +163,6 @@
 
 .invite {
   padding-bottom: 16px;
-  animation: fade var(--t2) var(--ease) backwards;
 }
 
 .invite > :global(.sub) {
@@ -177,12 +193,6 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
 }
 
 .dialog {
