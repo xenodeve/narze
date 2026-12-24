@@ -42,8 +42,8 @@
     padding-block: 4px;
   }
 
-  .top img,
-  .top :global([data-testid="cover-plain"]) {
+  /* The picture. */
+  .top > :first-child > :first-child {
     width: 64px;
     height: 64px;
   }

@@ -64,7 +64,13 @@
   min-width: 0;
 }
 
-.strip :is(img, [data-testid="cover-plain"]) {
+.picture {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r1);
+}
+
+.strip .picture {
   width: 48px;
   height: 48px;
 }
@@ -88,6 +94,13 @@
   backdrop-filter: blur(16px);
   /* A swipe up on it unfolds the player (#188): not a scroll, nor a pull-to-refresh. */
   touch-action: pan-x pinch-zoom;
+}
+
+.keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
 }
 
 /* A blur under what moves is drawn again in every frame. */

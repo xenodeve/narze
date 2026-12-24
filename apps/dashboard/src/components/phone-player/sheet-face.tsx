@@ -58,7 +58,7 @@ export default function SheetFace({ guildId, player: { permission }, state, trac
           <LockReason permission={permission} testId="control-reason" />
         )}
         {message ? (
-          <p role="alert" className={shared.message} data-testid="control-message">
+          <p role="alert" className={`enter ${shared.message}`} data-testid="control-message">
             {message}
           </p>
         ) : null}

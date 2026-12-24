@@ -33,7 +33,7 @@ export function QueueBody({ guildId, player, state, track, up, onAdd }: FaceProp
         <PastSongs guildId={guildId} track={track} canControl={canControl} />
       </div>
       {message ? (
-        <p role="alert" className={`${styles.message} ${styles.inset}`}>
+        <p role="alert" className={`enter ${styles.message} ${styles.inset}`}>
           {message}
         </p>
       ) : null}

@@ -9,9 +9,11 @@ import { Cover } from "@/components/cover";
 import { IconButton } from "@/components/icon";
 import { Meta } from "@/components/now-playing/meta";
 import { Seek } from "@/components/now-playing/seek";
+import { SongPicture } from "@/components/playing-bar/song-picture";
 import { thaiTime } from "@/lib/format";
 import { keysOf } from "@/lib/queue-keys";
 import { useFocusHandover } from "@/lib/use-focus-handover";
+import { useGlide } from "@/lib/use-glide";
 import { usePlayback } from "@/lib/use-playback";
 import type { FaceProps } from "./faces";
 import { AddAgain, usePast } from "./past-list";
@@ -71,6 +73,9 @@ export default function TimelineFace({ guildId, player, state, track, onAdd }: F
     if (moved) box.current.scrollTop += moved;
     above.current = now.current.offsetTop;
   });
+  // After that, and among themselves: what came above them is not their own way.
+  const upcoming = useRef<HTMLOListElement>(null);
+  useGlide(upcoming, keys);
 
   const [away, setAway] = useState(false);
   useEffect(() => {
@@ -103,7 +108,7 @@ export default function TimelineFace({ guildId, player, state, track, onAdd }: F
           <li ref={now} className={styles.now} tabIndex={-1} aria-current="true">
             <span className={styles.time}>ตอนนี้</span>
             <div className={styles.playing}>
-              <Cover className={styles.art} size={302} artwork={track.artworkUrl} uri={track.uri} />
+              <SongPicture className={styles.art} size={302} track={track} />
               <Meta track={track} />
               <Seek
                 key={track.uri}
@@ -113,16 +118,21 @@ export default function TimelineFace({ guildId, player, state, track, onAdd }: F
               {canControl ? <Volume state={state} run={run} /> : null}
             </div>
           </li>
-          {state.queue.map((song, i) => (
-            <Upcoming
-              key={keys[i]}
-              song={song}
-              index={i}
-              time={paused ? "พักอยู่" : timeOf(times[i])}
-              run={canControl ? run : undefined}
-              onUp={() => void moveUp(i, song.uri)}
-            />
-          ))}
+          <li className={styles.next}>
+            <ol ref={upcoming} aria-label="ถัดไป">
+              {state.queue.map((song, i) => (
+                <Upcoming
+                  key={keys[i]}
+                  id={keys[i]}
+                  song={song}
+                  index={i}
+                  time={paused ? "พักอยู่" : timeOf(times[i])}
+                  run={canControl ? run : undefined}
+                  onUp={() => void moveUp(i, song.uri)}
+                />
+              ))}
+            </ol>
+          </li>
           <li className={styles.end}>
             <span className={`num ${styles.time}`}>{paused || state.loop !== "off" ? "" : timeOf(times.at(-1))}</span>
             <span className="sub">{LINE_END[state.loop]}</span>
@@ -130,12 +140,14 @@ export default function TimelineFace({ guildId, player, state, track, onAdd }: F
         </ol>
       </div>
       {away ? (
-        <button type="button" className={`btn slim ink ${styles.back}`} onClick={back}>
-          กลับไปที่ตอนนี้
-        </button>
+        <div className={`enter ${styles.back}`}>
+          <button type="button" className="btn slim ink" onClick={back}>
+            กลับไปที่ตอนนี้
+          </button>
+        </div>
       ) : null}
       {message ? (
-        <p role="alert" className={`${shared.message} ${shared.inset}`} data-testid="control-message">
+        <p role="alert" className={`enter ${shared.message} ${shared.inset}`} data-testid="control-message">
           {message}
         </p>
       ) : null}
@@ -168,12 +180,14 @@ function Words({ title, by, author }: { title: string; by: string | undefined; a
 }
 
 function Upcoming({
+  id,
   song,
   index,
   time,
   run,
   onUp,
 }: {
+  id: string | undefined;
   song: Track;
   index: number;
   time: string;
@@ -188,11 +202,11 @@ function Upcoming({
     const beside = [leaving.nextElementSibling, leaving.previousElementSibling];
     return (
       beside.map((el) => el?.querySelector<HTMLElement>(`[data-act="${act}"]`)).find(Boolean) ??
-      leaving.closest("ol")?.querySelector<HTMLElement>('[aria-current="true"]')
+      leaving.closest("[data-own-scroll]")?.querySelector<HTMLElement>('[aria-current="true"]')
     );
   });
   return (
-    <li ref={row} data-testid="timeline-next">
+    <li ref={row} data-key={id} data-testid="timeline-next">
       <span className={`num ${styles.time}`}>{time}</span>
       <Cover artwork={song.artworkUrl} uri={song.uri} />
       <Words title={song.title} by={song.requester.name} author={song.author} />

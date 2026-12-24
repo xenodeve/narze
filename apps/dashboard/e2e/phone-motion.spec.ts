@@ -426,3 +426,160 @@ test("another server picked with the Queue up keeps it up, with nothing of the l
   await expect(player(page)).toHaveCount(0);
   await expect(page.locator("main").getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
 });
+
+/** Another mode, by the name the picker gives it. */
+async function choose(page: Page, name: RegExp): Promise<void> {
+  await page.getByRole("button", { name: "เลือกโหมด" }).click();
+  const picker = page.getByRole("dialog", { name: "เลือกโหมด" });
+  await picker.getByRole("button", { name }).click();
+  await expect(picker).toHaveCount(0);
+}
+
+/** What a script moves in every frame, by its class. */
+const played = (page: Page) =>
+  watch(page, () =>
+    document.getAnimations().flatMap((a) => {
+      const el = (a.effect as KeyframeEffect | null)?.target;
+      return a.constructor === Animation && a.playState === "running" && el ? [el.className || el.localName] : [];
+    }),
+  );
+
+test("the next song comes over the last one in the bar, once, and a page that loads plays nothing (#208)", async ({
+  page,
+}) => {
+  await onSearch(page);
+  await expect(page).toHaveURL("/search");
+  await page.addInitScript(() => {
+    const all: string[] = [];
+    (window as unknown as { __played: string[] }).__played = all;
+    const look = () => {
+      for (const a of document.getAnimations()) {
+        const el = (a.effect as KeyframeEffect | null)?.target;
+        // A heart that learns it is liked may take its colour.
+        const colour = a instanceof CSSTransition && !["opacity", "transform"].includes(a.transitionProperty);
+        if (el?.closest("[data-playing-bar]") && !colour) all.push(el.className);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.reload();
+    await expect(bar(page)).toContainText("Lemon");
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => (window as unknown as { __played: string[] }).__played)).toEqual([]);
+  }
+
+  const next = await played(page);
+  await publish("Gurenge");
+  await expect(bar(page)).toContainText("Gurenge");
+  await page.waitForTimeout(600);
+  expect((await next()).flat()).toContain("tx");
+  await expect(bar(page).locator("img")).toHaveCount(2);
+  await expect(bar(page).locator("img").last()).toHaveCSS("opacity", "1");
+  // The same song again, paused or with another Queue, is not a new one.
+  const same = await played(page);
+  await publish("Gurenge", ["Idol"]);
+  await page.waitForTimeout(400);
+  expect((await same()).flat()).toEqual([]);
+  await publish("Idol");
+  await expect(bar(page)).toContainText("Idol");
+  await page.waitForTimeout(600);
+  expect(await bar(page).locator("img").count()).toBeLessThanOrEqual(2);
+});
+
+test("a mode is marked at the press, and the mark goes back when it does not load (#208)", async ({ page }) => {
+  let give = () => {};
+  const asked = new Promise<void>((resolve) => {
+    give = resolve;
+  });
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await asked;
+    await route.abort();
+  });
+  await page.getByRole("button", { name: "เลือกโหมด" }).click();
+  const picker = page.getByRole("dialog", { name: "เลือกโหมด" });
+  await picker.getByRole("button", { name: /เส้นเวลา/ }).click();
+  const marked = picker.locator("[aria-current]");
+  await expect(marked).toHaveText(/เส้นเวลา/);
+  await expect(player(page)).toHaveAttribute("data-face", "sheet");
+  give();
+  await expect(picker.getByRole("alert")).toBeVisible();
+  await expect(marked).toHaveText(/แผ่นเลื่อน/);
+});
+
+test("in the timeline the next songs move up from where they were, and now stays where it is (#208)", async ({
+  page,
+}) => {
+  await publish("Lemon", ["Idol", "Yoru", "Racing"]);
+  await choose(page, /เส้นเวลา/);
+  const rows = page.getByTestId("timeline-next");
+  await expect(rows).toHaveCount(3);
+  const place = (text: string) =>
+    rows.filter({ hasText: text }).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  await expect.poll(async () => (await moving(page)).length).toBe(0);
+  const was = await place("Yoru");
+  const look = () =>
+    watch(page, () => {
+      const top = (el: Element | null | undefined) => el && Math.round(el.getBoundingClientRect().top);
+      const all = [...document.querySelectorAll('[data-testid="timeline-next"]')];
+      return [
+        top(document.querySelector('[data-own-scroll] [aria-current="true"]')),
+        top(all.find((el) => el.textContent?.includes("Yoru"))),
+        all.length,
+      ];
+    });
+  const seen = await look();
+  await publish("Idol", ["Yoru", "Racing"]);
+  await expect(rows).toHaveCount(2);
+  await page.waitForTimeout(500);
+  const way = await seen();
+  expect(new Set(way.map(([now]) => now)).size).toBe(1);
+  const tops = way.filter(([, , count]) => count === 2).map(([, top]) => top as number);
+  // The first frame after it is still where it was, and it gets there on its own.
+  expect(tops[0]).toBeGreaterThan(was - 40);
+  expect(tops.at(-1)).toBeLessThan(was - 50);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const still = await look();
+  await publish("Yoru", ["Racing"]);
+  await expect(rows).toHaveCount(1);
+  await page.waitForTimeout(300);
+  expect((await still()).length).toBeLessThanOrEqual(2);
+});
+
+test("over a keyboard the field moves once, and what made room for it is back afterwards (#208)", async ({ page }) => {
+  await choose(page, /ค้นหานำ/);
+  const field = page.getByRole("searchbox");
+  await expect(field).toBeVisible();
+  const box = () => field.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const rest = await box();
+  /** Says that the keyboard is `height` high, three times over as a browser does, and counts what is written. */
+  const keyboard = (height: number) =>
+    page.evaluate(async (covered) => {
+      const view = window.visualViewport as VisualViewport;
+      let writes = 0;
+      const face = document.querySelector("[data-own-scroll]")?.parentElement as Element;
+      const watcher = new MutationObserver((all) => {
+        writes += all.length;
+      });
+      watcher.observe(face, { attributes: true });
+      Object.defineProperty(view, "height", { configurable: true, get: () => innerHeight - covered });
+      view.dispatchEvent(new Event("resize"));
+      const top = document.querySelector('input[type="search"]')?.getBoundingClientRect().top;
+      await Promise.resolve();
+      const once = writes;
+      view.dispatchEvent(new Event("scroll"));
+      view.dispatchEvent(new Event("scroll"));
+      await Promise.resolve();
+      return { top: Math.round(top ?? 0), again: writes - once };
+    }, height);
+  const song = page.getByTestId("now-title");
+  expect(await keyboard(300)).toEqual({ top: rest, again: 0 });
+  await expect(song).toBeHidden();
+  await expect.poll(box).toBe(rest - 300);
+  expect(await keyboard(0)).toEqual({ top: rest - 300, again: 0 });
+  await expect(song).toBeVisible();
+  await expect.poll(box).toBe(rest);
+});

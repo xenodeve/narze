@@ -7,7 +7,6 @@ import { Account } from "@/components/account";
 import { LoadError } from "@/components/load-error";
 import { QueueColumn } from "@/components/queue-column";
 import { RoomList } from "@/components/room-list";
-import { Sheet } from "@/components/sheet";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { useSession, useUserId } from "@/lib/session";
 import { useSongLayout } from "@/lib/song-layout";
@@ -25,6 +24,8 @@ import { Room } from "./room";
 const SignIn = dynamic(() => import("@/components/sign-in").then((m) => m.SignIn));
 // Only for a page of a server that is not the user's own.
 const VisitedGuild = dynamic(() => import("./visited-guild").then((m) => m.VisitedGuild), { ssr: false });
+// Only on a phone (#140).
+const ServerSheet = dynamic(() => import("./server-sheet").then((m) => m.ServerSheet), { ssr: false });
 
 function Sidebar({
   userId,
@@ -178,11 +179,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           onCover={setCovered}
         />
       ) : null}
-      {/* Here, not beside the name that opens it: there are two of those, and it outlives both. */}
       {wide || guilds.status !== "ready" ? null : (
-        <Sheet open={switching} title="เปลี่ยนเซิร์ฟเวอร์" onClose={() => setSwitching(false)}>
-          <RoomList guilds={guilds.guilds} currentId={guild?.id} onPick={change} />
-        </Sheet>
+        <ServerSheet
+          open={switching}
+          onClose={() => setSwitching(false)}
+          guilds={guilds.guilds}
+          currentId={guild?.id}
+          onPick={change}
+        />
       )}
       {userId ? <Landing userId={userId} pathname={pathname} /> : null}
       {userId ? <AddedToast key={userId} guildId={room} /> : null}

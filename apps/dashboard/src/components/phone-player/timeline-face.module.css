@@ -28,8 +28,18 @@
   min-height: 64px;
 }
 
+.line .next {
+  display: block;
+  min-height: 0;
+}
+
+/* Where useGlide measures from. */
+.next > ol {
+  position: relative;
+}
+
 /* The line itself, behind the middle of the pictures. */
-.line li:not(.now, .end)::before {
+.line li:not(.now, .next, .end)::before {
   content: "";
   position: absolute;
   inset-block: 0;
@@ -89,13 +99,10 @@
 }
 
 .art {
-  display: block;
   width: 100%;
-  height: auto;
   max-height: 24dvh;
   border-radius: var(--r3);
   aspect-ratio: 16 / 10;
-  object-fit: cover;
 }
 
 .up {

@@ -15,7 +15,7 @@ import {
 } from "react";
 import { IconButton } from "@/components/icon";
 import { VoiceLine, voiceOf } from "@/components/now-playing/voice-line";
-import { Mini } from "@/components/playing-bar";
+import { Mini } from "@/components/playing-bar/mini";
 import { SkeletonRows } from "@/components/skeleton";
 import { type PhoneMode, setPhoneMode, usePhoneMode } from "@/lib/phone-mode";
 import { dropPlayerEntry, hasPlayerEntry, pushPlayerEntry } from "@/lib/player-history";
@@ -28,7 +28,7 @@ import { useVoiceSheetOpen } from "@/lib/voice";
 import { faceOf, loadFace } from "./faces";
 import { ModePicker } from "./mode-picker";
 import styles from "./phone-player.module.css";
-import { GLIDE_MS, leave, letGo, msFor, place, rest, type Way, yOf } from "./slide";
+import { GLIDE_MS, leave, letGo, msFor, place, rest, type Trip, tripOf, type Way, yOf } from "./slide";
 
 const QueueWaiting = () => (
   <div className={styles.queueBody}>
@@ -51,9 +51,7 @@ interface PhonePlayerProps {
   /** Null while another server's is on its way: what is open stays open, with nothing in it yet. */
   player: Ready | null;
   songPage: boolean;
-  /** News, not what a page load finds: the bar rises. */
-  fresh: boolean;
-  /** The first song after none: the player rises from where the bar would be. */
+  /** The music began while the page was looked at: the player, or the bar, rises when it first comes. */
   started: boolean;
   /** The music ended: it goes, and is out of the way from now on. */
   leaving: boolean;
@@ -76,7 +74,6 @@ export function PhonePlayer({
   guildId,
   player,
   songPage,
-  fresh,
   started,
   leaving,
   server,
@@ -97,14 +94,20 @@ export function PhonePlayer({
   /** The others have the Queue on screen already, or behind a button of their own. */
   const pulls = mode === "sheet" || mode === "remote";
   const [picking, setPicking] = useState(false);
-  if (!open && (up || picking)) {
+  /** The mode pressed, until its code is here. */
+  const [asked, setAsked] = useState<PhoneMode | null>(null);
+  /** The server whose player a mode was picked in: its controls rise, and not again when it is unfolded. */
+  const [picked, setPicked] = useState<string | null>(null);
+  if (!open && (up || picking || picked)) {
     setUp(false);
     setPicking(false);
+    setPicked(null);
   }
   /** Which of the two sheets a finger moves now. */
   const [dragging, setDragging] = useState<"player" | "queue" | null>(null);
   /** Both the player and the bar are on screen: during a drag, and until the slide after it ends. */
   const [both, setBoth] = useState(started && open);
+  const rises = useRef(started && open);
   const [was, setWas] = useState({ open, leaving });
   if (was.open !== open || was.leaving !== leaving) {
     setWas({ open, leaving });
@@ -113,9 +116,25 @@ export function PhonePlayer({
   const root = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const queue = useRef<HTMLElement>(null);
-  /** The player's slide: whether one is on, where a finger has it (0 open, 1 folded), and how long it takes. */
-  const slide = useRef({ on: false, k: 0, ms: GLIDE_MS });
-  const parts = () => ({ sheet: sheet.current, bar: root.current?.querySelector<HTMLElement>("[data-mini]") });
+  /** The player's slide: whether one is on, where a finger has it (0 open, 1 folded), how long it takes, and its picture's way. */
+  const slide = useRef<{ on: boolean; k: number; ms: number; trip: Trip | null }>({
+    on: false,
+    k: 0,
+    ms: GLIDE_MS,
+    trip: null,
+  });
+  const parts = () => {
+    const find = (what: string) => root.current?.querySelector<HTMLElement>(what);
+    const picture = (where: string) => find(`${where} :is(img, [data-testid="cover-plain"])`)?.parentElement;
+    return {
+      sheet: sheet.current,
+      bar: find("[data-mini]"),
+      head: find("[data-player-head]"),
+      // The first picture of these is the song's. The timeline has scrolled, and search first has it on top already.
+      cover: mode === "timeline" || mode === "search" ? null : picture("[data-face-box]"),
+      small: picture("[data-mini]"),
+    };
+  };
   /** How far down the player goes: what is left of the screen above the bar and the bottom menu. */
   const travel = () =>
     root.current ? Number.parseFloat(getComputedStyle(root.current).getPropertyValue("--travel")) : 0;
@@ -128,20 +147,22 @@ export function PhonePlayer({
       return leave(parts());
     }
     if (!both) {
-      Object.assign(now, { on: false, ms: GLIDE_MS });
+      Object.assign(now, { on: false, ms: GLIDE_MS, trip: null });
       return rest(parts());
     }
+    now.trip ??= tripOf(parts());
     // One of the two is on screen since this moment: it joins the other where that is.
-    if (dragging === "player") return place(parts(), now.k, travel());
+    if (dragging === "player") return place(parts(), now.k, travel(), now.trip);
     if (!now.on) {
       const { bar } = parts();
-      place(parts(), open ? 1 : 0, travel());
+      place(parts(), open ? 1 : 0, travel(), now.trip);
       // There was no bar yet to rise from.
-      if (started && bar) bar.style.opacity = "0";
+      if (rises.current && bar) bar.style.opacity = "0";
+      rises.current = false;
       if (sheet.current) yOf(sheet.current);
     }
     now.on = true;
-    place(parts(), open ? 0 : 1, travel(), now.ms);
+    place(parts(), open ? 0 : 1, travel(), now.trip, now.ms);
     const timer = setTimeout(() => setBoth(false), now.ms + REST_MS);
     return () => clearTimeout(timer);
   }, [both, dragging, open, leaving]);
@@ -190,24 +211,29 @@ export function PhonePlayer({
   const [failed, setFailed] = useState(false);
   const pick = async (next: PhoneMode) => {
     wanted.current = next;
+    setAsked(next);
     setFailed(false);
     try {
       await loadFace(next);
     } catch {
       if (wanted.current !== next) return;
       // The picker says so, whichever button asked.
+      setAsked(null);
       setFailed(true);
       setPicking(true);
       return;
     }
     if (wanted.current !== next) return;
     setPhoneMode(next);
+    setAsked(null);
+    setPicked(guildId);
     setPicking(false);
     // What was asked for is under it.
     turn(false);
   };
   const closePicker = () => {
     wanted.current = undefined;
+    setAsked(null);
     setPicking(false);
   };
 
@@ -320,7 +346,7 @@ export function PhonePlayer({
         queue.current?.style.setProperty("transform", `translateY(min(${at(y)}px, var(--down)))`);
       else {
         slide.current.k = at(y) / far;
-        place(parts(), slide.current.k, far);
+        place(parts(), slide.current.k, far, slide.current.trip);
       }
     };
     const end = (ev: PointerEvent) => {
@@ -373,7 +399,7 @@ export function PhonePlayer({
             track={song.track}
             permission={song.player.permission}
             // One that comes back under the player is not new.
-            fresh={fresh && !both}
+            fresh={started && !both}
             leaving={leaving}
             covered={open}
             onUnfold={() => change(true)}
@@ -429,7 +455,14 @@ export function PhonePlayer({
                 <VoiceLine voice={voice} />
               </div>
             ) : null}
-            <div ref={face} className={styles.face} data-peek={pulls || undefined} inert={up}>
+            <div
+              ref={face}
+              className={styles.face}
+              data-face-box
+              data-peek={pulls || undefined}
+              data-picked={picked === guildId || undefined}
+              inert={up}
+            >
               {Face && song ? <Face key={`${guildId} ${mode}`} {...song} /> : null}
             </div>
             {pulls ? (
@@ -449,18 +482,25 @@ export function PhonePlayer({
                     onClick={() => turn(!up)}
                     aria-label={up ? "ย่อคิวลง" : undefined}
                   >
-                    {up || !song ? null : (
-                      <>
+                    {song ? (
+                      <span className={styles.words}>
                         <span className="sr-only">เปิดคิว </span>
                         <span className="tx">
                           <b>{next ? `ถัดไป ${next.title}` : canControl ? "เพลงต่อไปเอาอะไรดี" : "ยังไม่มีเพลงต่อไป"}</b>
                         </span>
                         <small className="num">{waiting} ในคิว</small>
-                      </>
-                    )}
+                      </span>
+                    ) : null}
                   </button>
-                  {!up && canControl ? (
-                    <IconButton icon={PlusSignIcon} line label="เพิ่มเพลง" aria-haspopup="dialog" onClick={add} />
+                  {canControl ? (
+                    <IconButton
+                      icon={PlusSignIcon}
+                      line
+                      label="เพิ่มเพลง"
+                      aria-haspopup="dialog"
+                      inert={up}
+                      onClick={add}
+                    />
                   ) : null}
                 </div>
                 {!body ? null : rows && song ? <QueueBody key={guildId} {...song} up={up} /> : <QueueWaiting />}
@@ -469,7 +509,14 @@ export function PhonePlayer({
           </section>
         ) : null}
       </div>
-      <ModePicker open={picking} mode={mode} failed={failed} onPick={(next) => void pick(next)} onClose={closePicker} />
+      <ModePicker
+        open={picking}
+        mode={mode}
+        asked={asked}
+        failed={failed}
+        onPick={(next) => void pick(next)}
+        onClose={closePicker}
+      />
     </>
   );
 }

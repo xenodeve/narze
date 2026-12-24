@@ -12,6 +12,7 @@ import { SkeletonRows } from "@/components/skeleton";
 import { Tabs } from "@/components/tabs";
 import { addSong } from "@/lib/add-song";
 import { useMood } from "@/lib/mood";
+import { useFade } from "@/lib/use-fade";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
 import type { FaceProps } from "./faces";
 import { PastList, usePast } from "./past-list";
@@ -37,6 +38,7 @@ export default function SplitFace({ guildId, player, state, track }: FaceProps) 
   const [picture] = useCover(track.artworkUrl, track.uri);
   const mood = useMood(track, picture?.src);
   const [half, setHalf] = useState<Half>("queue");
+  const box = useFade<HTMLDivElement>(half);
   return (
     <div className={styles.split}>
       <section
@@ -73,7 +75,7 @@ export default function SplitFace({ guildId, player, state, track }: FaceProps) 
         />
       </div>
       {/* Its own box each time, so every half starts at its top. */}
-      <div key={half} className={styles.half} role="tabpanel" aria-label={HALVES[half]} data-own-scroll>
+      <div ref={box} key={half} className={styles.half} role="tabpanel" aria-label={HALVES[half]} data-own-scroll>
         {half === "queue" ? (
           <QueuePanel guildId={guildId} player={player} />
         ) : half === "add" ? (

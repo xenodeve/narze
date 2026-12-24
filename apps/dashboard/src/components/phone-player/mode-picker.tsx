@@ -25,12 +25,15 @@ const ABOUT: Record<PhoneMode, { name: string; what: string; icon: typeof Search
 export function ModePicker({
   open,
   mode,
+  asked,
   failed,
   onPick,
   onClose,
 }: {
   open: boolean;
   mode: PhoneMode;
+  /** The one pressed, while it loads: the mark is there already. */
+  asked: PhoneMode | null;
   /** The last one picked did not load. */
   failed: boolean;
   onPick: (mode: PhoneMode) => void;
@@ -40,19 +43,20 @@ export function ModePicker({
     <Sheet open={open} title="เลือกโหมด" onClose={onClose}>
       {/* A reload, as the bundler may keep a failed load for as long as the page is open. */}
       {failed ? (
-        <p role="alert" className={styles.message}>
+        <p role="alert" className={`enter ${styles.message}`}>
           เปิดโหมดนี้ไม่ได้ โหลดหน้าใหม่แล้วลองอีกครั้ง
         </p>
       ) : null}
       <ul>
         {PHONE_MODES.map((value) => {
           const { name, what, icon } = ABOUT[value];
+          const on = value === (asked ?? mode);
           return (
             <li key={value}>
               <button
                 type="button"
                 className={styles.choice}
-                aria-current={mode === value || undefined}
+                aria-current={on || undefined}
                 onClick={() => onPick(value)}
               >
                 <Icon icon={icon} size={24} />
@@ -60,7 +64,11 @@ export function ModePicker({
                   <b>{name}</b>
                   <small>{what}</small>
                 </span>
-                {mode === value ? <Icon icon={Tick02Icon} /> : null}
+                {on ? (
+                  <span className={`ico ${asked ? "enter" : ""}`}>
+                    <Icon icon={Tick02Icon} />
+                  </span>
+                ) : null}
               </button>
             </li>
           );

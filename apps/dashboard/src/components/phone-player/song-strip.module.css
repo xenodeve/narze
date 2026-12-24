@@ -9,11 +9,9 @@
 }
 
 .cover {
-  flex: none;
   width: 48px;
   height: 48px;
   border-radius: var(--r1);
-  object-fit: cover;
 }
 
 .title {
@@ -33,11 +31,9 @@
 }
 
 .picture {
-  flex: none;
   width: 88px;
   height: 88px;
   border-radius: var(--r2);
-  object-fit: cover;
 }
 
 .name {

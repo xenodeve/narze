@@ -36,6 +36,8 @@
   flex-direction: column;
   overflow: clip;
   background: var(--bg);
+  /* Nothing to see at rest, and there all the same: with it the letters are drawn as in the design (#207). */
+  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0);
   /* Also at rest, so that what is fixed in it stays in it. */
   transform: translateY(0);
   /* Up and down is ours: no scroll, no pull-to-refresh. Sideways and pinching stay the browser's. */
@@ -120,6 +122,19 @@
   padding-bottom: var(--peek);
 }
 
+.face[data-picked] > * {
+  transition:
+    opacity var(--t1) var(--ease),
+    transform var(--t2) var(--ease);
+}
+
+@starting-style {
+  .face[data-picked] > * {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 /* The song's own colour, behind it. */
 .glow {
   position: relative;
@@ -184,7 +199,7 @@
   inset: 0 0 auto;
   z-index: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   height: var(--peek);
   padding-bottom: env(safe-area-inset-bottom);
   border-radius: inherit;
@@ -210,17 +225,42 @@
 }
 
 .edge > :global(.ib) {
-  margin: 10px var(--px) 0 -6px;
+  margin: 19px var(--px) 0 -6px;
+  transition:
+    transform var(--t1) var(--ease),
+    background-color var(--t1) var(--ease),
+    opacity var(--t1) var(--ease) 200ms,
+    visibility 0s;
 }
 
 .pull {
   display: flex;
   flex: 1;
-  align-items: center;
+  align-items: flex-start;
   align-self: stretch;
-  gap: 12px;
   min-width: 0;
   padding: 10px var(--px) 0;
+}
+
+/* In the same place from the top while the edge is the handle, and until it is down again. */
+.words {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 62px;
+  transition:
+    opacity var(--t1) var(--ease) 200ms,
+    visibility 0s;
+}
+
+.queue[data-up="true"] :is(.words, .edge > :global(.ib)) {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--t1) var(--ease),
+    visibility 0s var(--t1);
 }
 
 .pull:not(:last-child) {
@@ -357,6 +397,7 @@
   min-height: 60px;
   padding: 0 10px;
   border-radius: var(--r2);
+  transition: background-color var(--t1) var(--ease);
 }
 
 .choice[aria-current="true"] {
@@ -371,4 +412,8 @@
   .choice:hover {
     background: var(--fill);
   }
+}
+
+.choice:active {
+  background: var(--press);
 }

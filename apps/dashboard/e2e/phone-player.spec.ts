@@ -698,7 +698,7 @@ test("closing the add sheet gives the focus back to the open player, also where 
 
   // So it does from the button in the Queue, put away meanwhile.
   await pullUp(page).click();
-  await queue(page).getByRole("button", { name: "เพิ่มเพลง" }).click();
+  await queue(page).locator("button:not([inert])", { hasText: "เพิ่มเพลง" }).click();
   await page.keyboard.press("Escape");
   await expect(add).toHaveCount(0);
   await expect.poll(() => player(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);

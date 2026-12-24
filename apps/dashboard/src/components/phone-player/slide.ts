@@ -34,9 +34,35 @@ export function msFor(left: number, travel: number, speed: number): number {
   return Math.max(SHORTEST_MS, Math.min(ms, flicked));
 }
 
+type El = HTMLElement | null | undefined;
 interface Parts {
-  sheet: HTMLElement | null;
-  bar: HTMLElement | null | undefined;
+  sheet: El;
+  bar: El;
+  /** The player's top row, which the picture passes. */
+  head: El;
+  /** The song's picture in the player, where it travels, and in the bar. */
+  cover: El;
+  small: El;
+}
+
+/** The way of the player's picture to its place in the bar. */
+export interface Trip {
+  x: number;
+  y: number;
+  scale: number;
+}
+
+/** Read once, as a slide begins: both pictures measured from the sheet each is in, wherever those are now. */
+export function tripOf({ sheet, bar, cover, small }: Parts): Trip | null {
+  if (!sheet || !bar || !cover || !small) return null;
+  cover.style.transform = "";
+  const [a, b] = [sheet.getBoundingClientRect(), bar.getBoundingClientRect()];
+  const [from, to] = [cover.getBoundingClientRect(), small.getBoundingClientRect()];
+  return {
+    x: to.left - b.left - from.left + a.left,
+    y: to.top - b.top - from.top + a.top,
+    scale: to.width / from.width,
+  };
 }
 
 /**
@@ -44,16 +70,21 @@ interface Parts {
  * is let go. Written on the few parts that move, so nothing inside them is styled again. The bar shows once the
  * player is almost down on it.
  */
-export function place({ sheet, bar }: Parts, k: number, travel: number, ms = 0): void {
-  const [fade, wait] = k === 1 ? [ms * 0.3, ms * 0.24] : [80, 0];
-  const put = (el: HTMLElement | null | undefined, opacity: number, transform = "") => {
+export function place({ sheet, bar, head, cover }: Parts, k: number, travel: number, trip: Trip | null, ms = 0): void {
+  const down = k === 1;
+  const put = (el: El, style: Partial<CSSStyleDeclaration>, fade = 0, wait = 0) => {
     if (!el) return;
-    el.style.transition = ms ? `transform ${ms}ms ${EASE}, opacity ${fade}ms ${EASE} ${wait}ms` : "none";
-    el.style.opacity = String(opacity);
-    el.style.transform = transform;
+    const transition = ms ? `transform ${ms}ms ${EASE}, opacity ${fade}ms ${EASE} ${wait}ms` : "none";
+    Object.assign(el.style, { transition, ...style });
   };
-  put(sheet, Math.min(1, (1 - k) * 4), `translateY(${k * travel}px)`);
-  put(bar, Math.max(0, (k - 0.75) * 4));
+  const [fade, wait] = down ? [ms * 0.3, ms * 0.24] : [80, 0];
+  put(sheet, { opacity: `${Math.min(1, (1 - k) * 4)}`, transform: `translateY(${k * travel}px)` }, fade, wait);
+  put(bar, { opacity: `${Math.max(0, (k - 0.75) * 4)}` }, fade, wait);
+  if (!trip) return;
+  const { x, y, scale } = trip;
+  const transform = `translate(${k * x}px, ${k * y}px) scale(${1 - k * (1 - scale)})`;
+  put(cover, { transform, transformOrigin: "0 0", willChange: "transform" });
+  put(head, { opacity: `${Math.max(0, 1 - k * 2)}` }, ms * 0.24, down ? 0 : ms * 0.12);
 }
 
 /** Off the screen, once the music ended. The bar goes by its own stylesheet. */
@@ -65,6 +96,6 @@ export function leave({ sheet, bar }: Parts): void {
 }
 
 /** At rest nothing is written on them: the stylesheet says where they are. */
-export function rest({ sheet, bar }: Parts): void {
-  for (const el of [sheet, bar]) el?.removeAttribute("style");
+export function rest({ sheet, bar, head, cover }: Parts): void {
+  for (const el of [sheet, bar, head, cover]) el?.removeAttribute("style");
 }

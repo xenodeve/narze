@@ -52,6 +52,16 @@ interface RoomProps {
 
 type Ready = Extract<PlayerView, { status: "ready" }>;
 
+interface Seen {
+  guildId: string;
+  song: boolean;
+  started: boolean;
+  songPage: boolean;
+  left: boolean;
+  /** The last one with a song. */
+  last: Ready | undefined;
+}
+
 /**
  * One Guild's Player while the user moves between pages (#187). Always mounted, so its live
  * subscription outlives every page; it notifies of new songs and shows the playing bar, which on a
@@ -63,16 +73,23 @@ export function Room({ guildId, userId, playing, arriving, songPage, server, onC
   const wide = useWide();
   const ready = view.status === "ready" ? view : null;
   const track = ready?.state?.current ?? null;
-  // How this server was a moment ago says what is news: a bar that comes after the first look, the first song.
-  const seen = useRef<{ guildId: string; song: boolean; last: Ready | null }>(undefined);
+  // How this server was a moment ago says what is news. Each stays true for as long as it is on screen: the code
+  // of what shows it may come later.
+  const seen = useRef<Seen>(undefined);
   const before = seen.current?.guildId === guildId ? seen.current : undefined;
+  /** The music began here, and was not found playing. */
+  const started = track !== null && before !== undefined && (!before.song || before.started);
+  /** The song page had the song until now. */
+  const left = !songPage && before !== undefined && (before.songPage || before.left);
   useEffect(() => {
-    if (ready) seen.current = { guildId, song: track !== null, last: track ? ready : (before?.last ?? null) };
+    if (!ready) return;
+    seen.current = { guildId, song: track !== null, started, songPage, left, last: track ? ready : before?.last };
   });
   // When the music ends, the last song is what goes.
   const kept = usePresence(track ? guildId : null, LEAVE_MS).value === guildId;
-  const leaving = Boolean(ready && !track && kept && before?.last);
-  const player = leaving ? (before?.last ?? null) : track ? ready : null;
+  const last = ready && !track && kept ? before?.last : undefined;
+  const leaving = last !== undefined;
+  const player = track ? ready : (last ?? null);
   useLayoutEffect(() => {
     if (!leaving || !document.activeElement?.closest("[data-leaving]")) return;
     // Once the page can be reached again.
@@ -98,7 +115,6 @@ export function Room({ guildId, userId, playing, arriving, songPage, server, onC
     setAdding(false);
   }
 
-  const started = track !== null && before?.song === false;
   const held = !track && (view.status === "loading" ? playing || arriving : ready !== null && arriving);
   const song = player?.state?.current;
   return (
@@ -117,7 +133,6 @@ export function Room({ guildId, userId, playing, arriving, songPage, server, onC
             player={player}
             songPage={songPage}
             server={server}
-            fresh={before !== undefined}
             started={started}
             leaving={leaving}
             onCover={onCover}
@@ -132,7 +147,7 @@ export function Room({ guildId, userId, playing, arriving, songPage, server, onC
           state={player.state}
           track={song}
           permission={player.permission}
-          fresh={before !== undefined}
+          fresh={started || left}
           leaving={leaving}
         />
       ) : null}
