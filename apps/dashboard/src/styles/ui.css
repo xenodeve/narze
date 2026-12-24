@@ -485,6 +485,8 @@ input[type="range"]:disabled::-moz-range-thumb {
   font-size: 1.25rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  /* The marks over a cut third line of Thai are in the last pixel; no letter of the second reaches it. */
+  clip-path: inset(0 0 1px);
   /* Track title swap (DESIGN.md §7). */
   animation: swap 280ms var(--ease) backwards;
 }
