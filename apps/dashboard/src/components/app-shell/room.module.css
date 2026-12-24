@@ -5,9 +5,3 @@
   z-index: 11;
   background: var(--bg);
 }
-
-.waiting > span {
-  position: absolute;
-  inset: 0;
-  border-radius: 0;
-}

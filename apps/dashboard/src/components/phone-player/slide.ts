@@ -56,6 +56,14 @@ export function place({ sheet, bar }: Parts, k: number, travel: number, ms = 0):
   put(bar, Math.max(0, (k - 0.75) * 4));
 }
 
+/** Off the screen, once the music ended. The bar goes by its own stylesheet. */
+export function leave({ sheet, bar }: Parts): void {
+  bar?.removeAttribute("style");
+  if (!sheet) return;
+  sheet.style.transition = `transform 320ms ${EASE}`;
+  sheet.style.transform = "translateY(100%)";
+}
+
 /** At rest nothing is written on them: the stylesheet says where they are. */
 export function rest({ sheet, bar }: Parts): void {
   for (const el of [sheet, bar]) el?.removeAttribute("style");

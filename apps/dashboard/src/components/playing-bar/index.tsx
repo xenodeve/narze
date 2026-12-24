@@ -17,6 +17,10 @@ interface BarProps {
   state: PlayerState;
   track: Track;
   permission: Permission;
+  /** It comes while the page is looked at, so it rises from the edge. */
+  fresh: boolean;
+  /** The music ended: it goes, and nothing makes room for it any more. */
+  leaving: boolean;
 }
 
 /** The picture and the words; a press anywhere on them is a press on `open`, which holds the title. */
@@ -43,7 +47,7 @@ const Said = ({ children }: { children: ReactNode }) => (
  * screen but its own (#187, DESIGN.md §4). Without Control Permission the reason is there instead of the
  * buttons.
  */
-export function NowBar({ guildId, state, track, permission }: BarProps) {
+export function NowBar({ guildId, state, track, permission, fresh, leaving }: BarProps) {
   const playback = usePlayback(guildId, state);
   const { message, run, dismiss } = playback;
   usePassingMessage(message, dismiss);
@@ -63,7 +67,16 @@ export function NowBar({ guildId, state, track, permission }: BarProps) {
   }, []);
   const { canControl } = permission;
   return (
-    <section ref={root} className={styles.now} aria-label="เพลงที่กำลังเล่น" data-playing-bar data-testid="playing-bar">
+    <section
+      ref={root}
+      className={styles.now}
+      aria-label="เพลงที่กำลังเล่น"
+      inert={leaving}
+      data-playing-bar={!leaving || undefined}
+      data-enter={(fresh && !leaving) || undefined}
+      data-leaving={leaving || undefined}
+      data-testid="playing-bar"
+    >
       <div className={styles.strip}>
         <Song
           track={track}
@@ -106,6 +119,8 @@ export function Mini({
   state,
   track,
   permission,
+  fresh,
+  leaving,
   covered,
   onUnfold,
 }: BarProps & {
@@ -124,7 +139,9 @@ export function Mini({
       aria-label="เพลงที่กำลังเล่น"
       inert={covered}
       data-mini
-      data-playing-bar
+      data-playing-bar={!leaving || undefined}
+      data-enter={(fresh && !leaving) || undefined}
+      data-leaving={leaving || undefined}
       data-testid="playing-bar"
     >
       <Song

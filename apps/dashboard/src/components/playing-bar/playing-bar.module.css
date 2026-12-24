@@ -12,6 +12,22 @@
   border-top: 1px solid var(--line);
 }
 
+/* It rises from the bottom edge, and goes back there with the music (DESIGN.md §7 `dock`). */
+:is(.now, .mini)[data-enter] {
+  transition: transform var(--t2) var(--ease);
+}
+
+@starting-style {
+  :is(.now, .mini)[data-enter] {
+    transform: translateY(100%);
+  }
+}
+
+:is(.now, .mini)[data-leaving] {
+  transform: translateY(100%);
+  transition: transform var(--t1) var(--ease);
+}
+
 /* As wide as the shell above it. */
 .now {
   display: grid;

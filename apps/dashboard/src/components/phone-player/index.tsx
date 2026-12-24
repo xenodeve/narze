@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowDown01Icon, DashboardSquare01Icon, PlusSignIcon, RemoteControlIcon } from "@hugeicons/core-free-icons";
-import type { PlayerState, Track } from "@narze/shared";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import {
@@ -21,6 +20,7 @@ import { SkeletonRows } from "@/components/skeleton";
 import { type PhoneMode, setPhoneMode, usePhoneMode } from "@/lib/phone-mode";
 import { dropPlayerEntry, hasPlayerEntry, pushPlayerEntry } from "@/lib/player-history";
 import { axisOf } from "@/lib/swipe";
+import { useFade } from "@/lib/use-fade";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import type { PlayerView } from "@/lib/use-player";
 import { usePresence } from "@/lib/use-presence";
@@ -28,7 +28,7 @@ import { useVoiceSheetOpen } from "@/lib/voice";
 import { faceOf, loadFace } from "./faces";
 import { ModePicker } from "./mode-picker";
 import styles from "./phone-player.module.css";
-import { GLIDE_MS, letGo, msFor, place, rest, type Way, yOf } from "./slide";
+import { GLIDE_MS, leave, letGo, msFor, place, rest, type Way, yOf } from "./slide";
 
 const QueueWaiting = () => (
   <div className={styles.queueBody}>
@@ -48,10 +48,15 @@ const REST_MS = 40;
 
 interface PhonePlayerProps {
   guildId: string;
-  player: Ready;
-  state: PlayerState;
-  track: Track;
+  /** Null while another server's is on its way: what is open stays open, with nothing in it yet. */
+  player: Ready | null;
   songPage: boolean;
+  /** News, not what a page load finds: the bar rises. */
+  fresh: boolean;
+  /** The first song after none: the player rises from where the bar would be. */
+  started: boolean;
+  /** The music ended: it goes, and is out of the way from now on. */
+  leaving: boolean;
   /** Its server's name, for the top row. */
   server: ReactNode;
   onCover: (covered: boolean) => void;
@@ -67,9 +72,22 @@ interface PhonePlayerProps {
  * song, and pulled up it covers all but the top row. What fills the player is the mode chosen in that row
  * (#198, ./faces); folding, the history, Escape and the swipes are the same in all of them.
  */
-export function PhonePlayer({ guildId, player, state, track, songPage, server, onCover, setAdding }: PhonePlayerProps) {
-  const { permission } = player;
-  const next = state.queue[0];
+export function PhonePlayer({
+  guildId,
+  player,
+  songPage,
+  fresh,
+  started,
+  leaving,
+  server,
+  onCover,
+  setAdding,
+}: PhonePlayerProps) {
+  const add = useCallback(() => setAdding(true), [setAdding]);
+  const state = player?.state;
+  const track = state?.current;
+  const song = player && state && track ? { guildId, player, state, track, onAdd: add } : null;
+  const next = state?.queue[0];
   const pathname = usePathname();
   const [open, setOpen] = useState(() => songPage || hasPlayerEntry());
   /** The Queue is pulled up over the player. */
@@ -86,10 +104,10 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
   /** Which of the two sheets a finger moves now. */
   const [dragging, setDragging] = useState<"player" | "queue" | null>(null);
   /** Both the player and the bar are on screen: during a drag, and until the slide after it ends. */
-  const [both, setBoth] = useState(false);
-  const [was, setWas] = useState(open);
-  if (was !== open) {
-    setWas(open);
+  const [both, setBoth] = useState(started && open);
+  const [was, setWas] = useState({ open, leaving });
+  if (was.open !== open || was.leaving !== leaving) {
+    setWas({ open, leaving });
     setBoth(true);
   }
   const root = useRef<HTMLDivElement>(null);
@@ -104,6 +122,11 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
   // biome-ignore lint/correctness/useExhaustiveDependencies: `parts` and `travel` only read the page
   useLayoutEffect(() => {
     const now = slide.current;
+    if (leaving) {
+      // The next song may come before it is gone, and it goes back up from there.
+      now.on = true;
+      return leave(parts());
+    }
     if (!both) {
       Object.assign(now, { on: false, ms: GLIDE_MS });
       return rest(parts());
@@ -111,14 +134,17 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
     // One of the two is on screen since this moment: it joins the other where that is.
     if (dragging === "player") return place(parts(), now.k, travel());
     if (!now.on) {
+      const { bar } = parts();
       place(parts(), open ? 1 : 0, travel());
+      // There was no bar yet to rise from.
+      if (started && bar) bar.style.opacity = "0";
       if (sheet.current) yOf(sheet.current);
     }
     now.on = true;
     place(parts(), open ? 0 : 1, travel(), now.ms);
     const timer = setTimeout(() => setBoth(false), now.ms + REST_MS);
     return () => clearTimeout(timer);
-  }, [both, dragging, open]);
+  }, [both, dragging, open, leaving]);
 
   // Back, Forward and a new page say what is open. After Next's own update of the history entry.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `pathname` exists only to run this again
@@ -149,11 +175,15 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
   }, []);
 
   useLayoutEffect(() => {
-    onCover(open);
+    onCover(open && !leaving);
     return () => onCover(false);
-  }, [open, onCover]);
+  }, [open, leaving, onCover]);
 
-  const add = useCallback(() => setAdding(true), [setAdding]);
+  const waiting = state?.queue.length ?? 0;
+  const canControl = player?.permission.canControl ?? false;
+  const voice = player && voiceOf(player.state, player.voice);
+  /** Another server's song comes to an empty screen. */
+  const face = useFade<HTMLDivElement>(song ? guildId : null);
 
   /** The mode on its way: the player changes once its code is here, and to the last one asked for. */
   const wanted = useRef<PhoneMode>(undefined);
@@ -185,7 +215,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
   const pull = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   useFocusHandover(root);
-  // Another server was picked in the top row: the player with that button is gone, and this one is here.
+  // It came over the page that had the focus.
   useEffect(() => {
     if (document.activeElement === document.body) sheet.current?.focus({ preventScroll: true });
   }, []);
@@ -323,7 +353,9 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
         className={styles.root}
         data-drag={dragging || undefined}
         data-sliding={both || undefined}
-        data-player-over={open || dragging || undefined}
+        data-player-over={(!leaving && (open || dragging)) || undefined}
+        data-leaving={leaving || undefined}
+        inert={leaving}
         onPointerDown={startSwipe}
         onDragStart={(e) => e.preventDefault()}
         onClickCapture={(e) => {
@@ -332,12 +364,16 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
           e.stopPropagation();
         }}
       >
-        {!open || both ? (
+        {song && (!open || both) ? (
           <Mini
+            key={guildId}
             guildId={guildId}
-            state={state}
-            track={track}
-            permission={permission}
+            state={song.state}
+            track={song.track}
+            permission={song.player.permission}
+            // One that comes back under the player is not new.
+            fresh={fresh && !both}
+            leaving={leaving}
             covered={open}
             onUnfold={() => change(true)}
           />
@@ -351,7 +387,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
             inert={!open}
             aria-label="เครื่องเล่น"
             // What is docked stays as it was for the page underneath (tokens.css).
-            data-playing-bar
+            data-playing-bar={!leaving || undefined}
             data-testid="phone-player"
           >
             <div className={styles.head} data-player-head>
@@ -365,7 +401,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
                   onClick={() => turn(true)}
                   inert={up}
                 >
-                  คิว <span className="num">{state.queue.length}</span>
+                  คิว <span className="num">{waiting}</span>
                 </button>
               ) : null}
               <span className={styles.modes}>
@@ -387,15 +423,13 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
                 />
               </span>
             </div>
-            {voiceOf(state, player.voice) ? (
+            {voice ? (
               <div className={styles.inset}>
-                <VoiceLine voice={voiceOf(state, player.voice)} />
+                <VoiceLine voice={voice} />
               </div>
             ) : null}
-            <div className={styles.face} data-peek={pulls || undefined} inert={up}>
-              {Face ? (
-                <Face key={mode} guildId={guildId} player={player} state={state} track={track} onAdd={add} />
-              ) : null}
+            <div ref={face} className={styles.face} data-peek={pulls || undefined} inert={up}>
+              {Face && song ? <Face key={`${guildId} ${mode}`} {...song} /> : null}
             </div>
             {pulls ? (
               <section
@@ -414,27 +448,21 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
                     onClick={() => turn(!up)}
                     aria-label={up ? "ย่อคิวลง" : undefined}
                   >
-                    {up ? null : (
+                    {up || !song ? null : (
                       <>
                         <span className="sr-only">เปิดคิว </span>
                         <span className="tx">
-                          <b>
-                            {next ? `ถัดไป ${next.title}` : permission.canControl ? "เพลงต่อไปเอาอะไรดี" : "ยังไม่มีเพลงต่อไป"}
-                          </b>
+                          <b>{next ? `ถัดไป ${next.title}` : canControl ? "เพลงต่อไปเอาอะไรดี" : "ยังไม่มีเพลงต่อไป"}</b>
                         </span>
-                        <small className="num">{state.queue.length} ในคิว</small>
+                        <small className="num">{waiting} ในคิว</small>
                       </>
                     )}
                   </button>
-                  {!up && permission.canControl ? (
+                  {!up && canControl ? (
                     <IconButton icon={PlusSignIcon} line label="เพิ่มเพลง" aria-haspopup="dialog" onClick={add} />
                   ) : null}
                 </div>
-                {!body ? null : rows ? (
-                  <QueueBody guildId={guildId} player={player} state={state} track={track} up={up} onAdd={add} />
-                ) : (
-                  <QueueWaiting />
-                )}
+                {!body ? null : rows && song ? <QueueBody key={guildId} {...song} up={up} /> : <QueueWaiting />}
               </section>
             ) : null}
           </section>

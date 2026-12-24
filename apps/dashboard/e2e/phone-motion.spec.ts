@@ -201,18 +201,16 @@ test("folded on its server's page it shows Home once: what is under it stays, an
 /** The player's slide, stopped `ms` after it begins. */
 const stopSlideAt = (page: Page, ms: number) =>
   page.evaluate((at) => {
-    addEventListener(
-      "transitionrun",
-      (e) => {
-        const el = e.target as Element;
-        if (!el.matches('[data-testid="phone-player"]')) return;
-        for (const a of el.getAnimations()) {
-          a.pause();
-          a.currentTime = at;
-        }
-      },
-      { once: true, capture: true },
-    );
+    const stop = (e: Event) => {
+      const el = e.target as Element;
+      if (!el.matches('[data-testid="phone-player"]')) return;
+      removeEventListener("transitionrun", stop, true);
+      for (const a of el.getAnimations()) {
+        a.pause();
+        a.currentTime = at;
+      }
+    };
+    addEventListener("transitionrun", stop, true);
   }, ms);
 
 const topOf = (page: Page) => player(page).evaluate((el) => Math.round(el.getBoundingClientRect().top));
@@ -295,4 +293,136 @@ test("how a finger lets go decides, not how far it once was (#208)", async ({ pa
     [50, 10],
   ]);
   await expect(player(page)).toHaveCount(0);
+});
+
+test("the first song brings the player up from below, and a page that loads with one just has it (#208)", async ({
+  page,
+}) => {
+  await page.goto(`/guilds/${QUIET}`);
+  await expect(page.locator("main").getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
+  // Its code is here: the first look at a song would wait for it.
+  await publish("Racing", [], QUIET);
+  await expect(player(page)).toBeVisible();
+  await publish(null, [], QUIET);
+  await expect(player(page)).toHaveCount(0);
+
+  const seen = await tops(page);
+  await publish("Lemon", [], QUIET);
+  await expect(player(page)).toBeVisible();
+  await page.waitForTimeout(600);
+  const way = ((await seen()) as Array<number | null>).filter((top) => top !== null);
+  expect(way[0]).toBeGreaterThan(200);
+  expect(way.at(-1)).toBe(0);
+  await expect(bar(page)).toHaveCount(0);
+
+  await page.addInitScript(() => {
+    const all: number[] = [];
+    (window as unknown as { __tops: number[] }).__tops = all;
+    const look = () => {
+      const el = document.querySelector('[data-testid="phone-player"]');
+      if (el) all.push(Math.round(el.getBoundingClientRect().top));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.reload();
+  await expect(page.getByTestId("now-title")).toHaveText("Lemon");
+  await page.waitForTimeout(500);
+  expect(new Set(await page.evaluate(() => (window as unknown as { __tops: number[] }).__tops))).toEqual(new Set([0]));
+});
+
+test("when the music ends the player goes down out of the way, and the page is there at once (#208)", async ({
+  page,
+}) => {
+  await onSearch(page);
+  await unfold(page).click();
+  await expect(bar(page)).toHaveCount(0);
+  const seen = await watch(page, () => {
+    const el = document.querySelector<HTMLElement>('[data-testid="phone-player"]');
+    return [
+      el ? Math.round(el.getBoundingClientRect().top) : null,
+      // In the way: of a finger, and of what clears the bar.
+      el ? !el.closest("[inert]") : false,
+      document.querySelector("main")?.hasAttribute("inert"),
+      document.querySelector("[data-playing-bar]") !== null,
+    ] as const;
+  });
+  await publish(null);
+  await expect(player(page)).toHaveCount(0);
+  const way = await seen();
+  const leaving = way.filter(([top]) => top !== null && top > 0);
+  expect(leaving.length).toBeGreaterThan(2);
+  expect(leaving.some(([, blocks, inert, docked]) => blocks || inert || docked)).toBe(false);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.localName)).toBe("main");
+  // The next song is a bar here, not an open player; it comes up from the edge, and goes back down.
+  await publish("Gurenge");
+  await expect(bar(page)).toContainText("Gurenge");
+  await expect(player(page)).toHaveCount(0);
+  await expect.poll(async () => (await moving(page)).length).toBe(0);
+  const low = await watch(page, () => {
+    const el = document.querySelector('[data-testid="playing-bar"]');
+    return el && Math.round(el.getBoundingClientRect().top);
+  });
+  await publish(null);
+  await expect(bar(page)).toHaveCount(0);
+  await publish("Idol");
+  await expect(bar(page)).toContainText("Idol");
+  await page.waitForTimeout(500);
+  const moves = (await low()) as Array<number | null>;
+  const rest = moves[0] as number;
+  expect(moves.at(-1)).toBe(rest);
+  const gone = moves.indexOf(null);
+  expect(moves.slice(0, gone).some((top) => top !== null && top > rest)).toBe(true);
+  expect(moves[gone + 1]).toBeGreaterThan(rest);
+});
+
+test("another server picked with the Queue up keeps it up, with nothing of the last one under the new name (#207)", async ({
+  page,
+}) => {
+  await pullUp(page).click();
+  await expect(queue(page).getByTestId("queue-row")).toHaveCount(2);
+  await page.route(`**/api/guilds/${THERE}/player`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.fallback();
+  });
+  await player(page)
+    .getByRole("button", { name: /Pocket Room/ })
+    .click();
+  const servers = page.getByRole("dialog", { name: "เปลี่ยนเซิร์ฟเวอร์" });
+  await page.waitForTimeout(400);
+  const seen = await watch(page, () => {
+    const el = document.querySelector('[data-testid="phone-player"]');
+    return {
+      name: el?.querySelector("[data-player-head] b")?.textContent,
+      songs: [...(el?.querySelectorAll('[data-testid="queue-row"] b, [data-testid="now-title"]') ?? [])]
+        .map((b) => b.textContent)
+        .join(),
+      up: el?.querySelector('[data-testid="phone-queue"]')?.getAttribute("data-up"),
+      closing: document.querySelector("dialog:not([open])") !== null,
+    };
+  });
+  await servers.getByRole("button", { name: /Game Night/ }).click();
+  await expect(queue(page).getByTestId("queue-row")).toHaveCount(2);
+  await expect(page).toHaveURL(`/guilds/${THERE}`);
+  await expect(queue(page)).toContainText("Racing");
+  await page.waitForTimeout(500);
+  const way = await seen();
+  // The player and its Queue were there in every frame, each name with its own songs, or none yet.
+  expect([...new Set(way.map(({ name, songs, up }) => [name, songs, up].join(" | ")))]).toEqual([
+    "Pocket Room | Lemon,Idol,Yoru | true",
+    "Game Night |  | true",
+    "Game Night | Gurenge,Racing,Pretender | true",
+  ]);
+  // The sheet of servers went down as any other.
+  expect(way.some(({ closing }) => closing)).toBe(true);
+  await expect(servers).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.closest("[data-player-head]") !== null)).toBe(true);
+
+  // One where nothing plays has no player to keep.
+  await player(page)
+    .getByRole("button", { name: /Game Night/ })
+    .click();
+  await servers.getByRole("button", { name: /Reading Room/ }).click();
+  await expect(player(page)).toHaveCount(0);
+  await expect(page.locator("main").getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
 });
