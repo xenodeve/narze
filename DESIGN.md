@@ -122,7 +122,7 @@ House components. The shared ones are global classes in `apps/dashboard/src/styl
 | `Badge` | mono 0.6875rem pill; status tint via 55 % border / 80 % text; closed set: `live idle offline ok warn danger` |
 | `Card` | r3, surface, 1px line, no shadow |
 | `Dialog` | `<dialog>`; enter 200 ms y 8→0, scale .98→1; veil black 45 % |
-| `Toast` | 240 ms y 8, scale .98; an ink pill with `--bg` text, menu shadow, `aria-live="polite"`; 3.2 s, or 10 s with its one 44px underlined button (undo, #191), and it stays while that button is focused or under the pointer. On a wide screen 20px above the bottom edge, 116px with the playing bar; at ≤ 900px 64px from the top, 200px with the Queue up, 96px from the bottom over an empty Queue, or 132px from the bottom in search first, clear of the controls there. How adding a song went is said by one toast in the app shell, with the song's place in the Queue (`เพิ่มแล้ว อยู่ลำดับที่ 8`) and its undo, so both stay when the page changes; it names the server only when that is no longer the one on screen (#207) |
+| `Toast` | §7; an ink pill with `--bg` text, menu shadow, `aria-live="polite"`; 3.2 s, or 10 s with its one 44px underlined button (undo, #191), and it stays while that button is focused or under the pointer. On a wide screen 20px above the bottom edge, 116px with the playing bar; at ≤ 900px 64px from the top, 200px with the Queue up, 96px from the bottom over an empty Queue, or 132px from the bottom in search first, clear of the controls there. How adding a song went is said by one toast in the app shell, with the song's place in the Queue (`เพิ่มแล้ว อยู่ลำดับที่ 8`) and its undo, so both stay when the page changes; it names the server only when that is no longer the one on screen (#207) |
 | `Chart` | HTML/CSS bars, zero-based, written values, hidden `<table>` |
 
 Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the rest are vendored into `apps/dashboard/src/components/vendor/`. All are kept as supplied and re-tokenised to Strata colours through their CSS variables:
@@ -147,13 +147,28 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 
 ## 7. Motion recipes
 
+Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unless a row says otherwise; a few moments keep the time written in their row. Only `transform`, `scale`, `rotate`, `translate`, `opacity` and colours move. What arrives fades or rises, what leaves is cut, unless a row says so. Nothing bounces, nothing makes a press wait, and nothing plays again because someone else did something. Reduced motion shows the end state at once (the toast keeps its short fade). `ui.css` has the shared classes; a script moves things only through `lib/slide.ts`, `lib/use-fade.ts` and `lib/use-glide.ts`, which start from the place on screen now.
+
 | Moment | Recipe |
 |---|---|
+| Press | a disc, a pill, a tab: scale .96. An icon with nothing around it: the icon alone, .88. A whole row: the fill `--press`, no scale. 160 ms both ways |
+| Skip, restart pressed | also the icon: 3px to the right; −40° round. 160 ms |
+| Hover, selected | colours, 160 ms |
+| One button, two icons (play and pause, repeat and repeat one, plus and tick) | `IconPair`: opacity 0 → 1 and scale .8 → 1 in one place, the other in reverse, 160 ms; it turns round from where it is |
+| Heart, bell | the fill fades, 160 ms |
+| Slider held | its thumb at 1.25, 160 ms |
+| Seek let go | no motion, a hold: the bar and the time stay where they were let go until the server says the song is there. A refusal, or 5 s without an answer, puts them back |
+| A box that is shown | `.enter`: opacity, 160 ms; `.rise`: also 8px up, 320 ms. One box, never its rows |
+| Words that change in place | `useFade`: opacity, 160 ms, once per change; never on load, nor when a hidden parent is shown |
+| A list whose rows changed place | `useGlide`: each row in view glides 320 ms to its place, a new one enters as `row`. The Queue has its own (below) |
+| Waiting for content | shimmer: a light band moves across, 1.4 s, linear; still with reduced motion |
+| Toast | in 240 ms, 8px from the edge it is near, scale .98 → 1; out 160 ms, 4px back to that edge. One pill for one operation: its words change with `useFade` (กำลังเพิ่ม → เพิ่มแล้ว → its undo). When the controls near it move, it glides to its new place, 320 ms |
 | Route change | `page`: 260 ms, blur 6px → 0, scale .985 → 1 |
 | Phone player folds or unfolds | slides 420 ms `--ease` between the screen and the playing bar; follows the finger during a swipe |
 | Queue sheet opens or closes | slides 420 ms `--ease`; follows the finger during a swipe |
-| Track title changes | `swap`: 280 ms, blur sharpen |
-| Artwork changes | crossfade 420 ms |
+| Song changes: its words | title, artist and requester together: opacity, with blur 6px → 0 on a large title, 280 ms |
+| Song changes: its picture | crossfade 420 ms `--ease-soft`, once the new one has loaded |
+| Song changes: the glow | 800 ms `--ease-soft`, one trip: the old colour stays until the new picture's is known. The colour is the most telling one in the picture, by how strong and how light it is and how much of it there is; a picture without colour has a calm grey |
 | Track added to queue | `row`: 360 ms from −6px |
 | Queue reorder | layout move 320 ms `--ease` |
 | Idle ↔ playing | `phase`: 420 ms `--ease-soft`, 8px and blur 4px, the words 60 ms after the picture |
@@ -302,7 +317,7 @@ component ที่เราสร้างเอง ตัวที่ใช้
 | `Badge` | pill ตัว mono 0.6875rem สีสถานะได้จากขอบ 55 % / ตัวอักษร 80 % ชุดสถานะปิดตายไว้ที่ `live idle offline ok warn danger` |
 | `Card` | r3, พื้น surface, เส้น 1px, ไม่มีเงา |
 | `Dialog` | ใช้ `<dialog>` เข้าฉาก 200 ms y 8→0, scale .98→1 ม่านดำ 45 % |
-| `Toast` | 240 ms y 8, scale .98 pill เติมหมึก ตัวอักษรสี `--bg`, เงาแบบเมนู, `aria-live="polite"` อยู่ 3.2 วินาที หรือ 10 วินาทีเมื่อมีปุ่มขีดเส้นใต้สูง 44px หนึ่งปุ่ม (เลิกทำ, #191) และไม่หายไประหว่างที่ปุ่มถูกโฟกัสหรือชี้อยู่ บนจอกว้างห่างขอบล่าง 20px หรือ 116px เมื่อมีแถบเพลง ที่จอ ≤ 900px ห่างขอบบน 64px, 200px เมื่อเปิดคิว ห่างขอบล่าง 96px เมื่อคิวที่เปิดว่าง หรือ 132px ในโหมดค้นหานำ เพื่อไม่บังปุ่มควบคุมตรงนั้น ผลของการเพิ่มเพลงบอกด้วย toast เดียวใน app shell พร้อมลำดับของเพลงในคิว (`เพิ่มแล้ว อยู่ลำดับที่ 8`) และปุ่มเลิกทำ ทั้งคู่จึงยังอยู่เมื่อเปลี่ยนหน้า และบอกชื่อเซิร์ฟเวอร์เฉพาะตอนที่เซิร์ฟเวอร์บนจอไม่ใช่ที่เพลงเข้าไปแล้ว (#207) |
+| `Toast` | §7 pill เติมหมึก ตัวอักษรสี `--bg`, เงาแบบเมนู, `aria-live="polite"` อยู่ 3.2 วินาที หรือ 10 วินาทีเมื่อมีปุ่มขีดเส้นใต้สูง 44px หนึ่งปุ่ม (เลิกทำ, #191) และไม่หายไประหว่างที่ปุ่มถูกโฟกัสหรือชี้อยู่ บนจอกว้างห่างขอบล่าง 20px หรือ 116px เมื่อมีแถบเพลง ที่จอ ≤ 900px ห่างขอบบน 64px, 200px เมื่อเปิดคิว ห่างขอบล่าง 96px เมื่อคิวที่เปิดว่าง หรือ 132px ในโหมดค้นหานำ เพื่อไม่บังปุ่มควบคุมตรงนั้น ผลของการเพิ่มเพลงบอกด้วย toast เดียวใน app shell พร้อมลำดับของเพลงในคิว (`เพิ่มแล้ว อยู่ลำดับที่ 8`) และปุ่มเลิกทำ ทั้งคู่จึงยังอยู่เมื่อเปลี่ยนหน้า และบอกชื่อเซิร์ฟเวอร์เฉพาะตอนที่เซิร์ฟเวอร์บนจอไม่ใช่ที่เพลงเข้าไปแล้ว (#207) |
 | `Chart` | แท่ง HTML/CSS เริ่มที่ศูนย์ เขียนค่ากำกับ มี `<table>` ซ่อนไว้ให้ screen reader |
 
 component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เป็นแพ็กเกจ npm ส่วนที่เหลือคัดลอกมาไว้ใน `apps/dashboard/src/components/vendor/` ทุกตัวคงไว้ตามที่ได้มา แต่ map สีเข้า token ของ Strata ผ่านตัวแปร CSS ของมันเอง):
@@ -327,13 +342,28 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 
 ## 7. สูตรการเคลื่อนไหว
 
+เวลามีสามค่า คือ 160 ms (`--t1`), 320 (`--t2`) และ 420 (`--t-glide`) ใช้ `--ease` ถ้าแถวนั้นไม่ได้บอกเป็นอย่างอื่น มีบางจังหวะที่ใช้เวลาตามที่เขียนไว้ในแถวของมัน สิ่งที่ขยับได้มีแค่ `transform`, `scale`, `rotate`, `translate`, `opacity` และสี ของที่เข้ามาจะค่อย ๆ ปรากฏหรือลอยขึ้น ของที่ออกไปหายทันที เว้นแต่แถวนั้นบอกไว้ ไม่มีอะไรเด้ง ไม่มีอะไรทำให้การกดต้องรอ และไม่มีอะไรเล่นซ้ำเพราะคนอื่นทำอะไร เมื่อผู้ใช้ตั้งลดการเคลื่อนไหวไว้ จะเห็นสภาพสุดท้ายทันที (toast ยังจางเข้าออกสั้น ๆ) class ที่ใช้ร่วมกันอยู่ใน `ui.css` ส่วน script ขยับของผ่าน `lib/slide.ts`, `lib/use-fade.ts` และ `lib/use-glide.ts` เท่านั้น ซึ่งเริ่มจากตำแหน่งที่อยู่บนจอตอนนั้น
+
 | จังหวะ | สูตร |
 |---|---|
+| กด | วงกลม pill แท็บ: scale .96 ไอคอนที่ไม่มีอะไรล้อม: เฉพาะตัวไอคอน .88 ทั้งแถว: เติมพื้น `--press` ไม่ย่อ 160 ms ทั้งไปและกลับ |
+| กดข้าม, เริ่มใหม่ | ไอคอนขยับด้วย: ไปทางขวา 3px, หมุน −40° 160 ms |
+| ชี้เมาส์, ถูกเลือก | สี 160 ms |
+| ปุ่มเดียวสองไอคอน (เล่นกับหยุด, วนซ้ำกับวนเพลงเดียว, บวกกับติ๊กถูก) | `IconPair`: opacity 0 → 1 และ scale .8 → 1 ในที่เดียวกัน อีกตัวทำกลับกัน 160 ms กดซ้ำกลางทางก็วกกลับจากตรงนั้น |
+| หัวใจ, กระดิ่ง | สีข้างในค่อย ๆ เข้มหรือจาง 160 ms |
+| จับแถบเลื่อนอยู่ | ปุ่มจับโตเป็น 1.25 ใน 160 ms |
+| ปล่อยแถบเวลาเพลง | ไม่มีการเคลื่อนไหว แต่ค้างไว้: แถบกับเวลาอยู่ตรงที่ปล่อยจนกว่าเซิร์ฟเวอร์จะบอกว่าเพลงไปถึงแล้ว ถ้าถูกปฏิเสธ หรือไม่มีคำตอบใน 5 วินาที จะกลับไปที่เดิม |
+| กล่องที่ถูกแสดง | `.enter`: opacity 160 ms ส่วน `.rise`: ลอยขึ้น 8px ด้วย 320 ms ใช้กับกล่องเดียว ไม่ใช้กับทีละแถว |
+| ตัวหนังสือที่เปลี่ยนอยู่กับที่ | `useFade`: opacity 160 ms หนึ่งครั้งต่อการเปลี่ยนหนึ่งครั้ง ไม่เล่นตอนโหลดหน้า และไม่เล่นเมื่อกล่องแม่ที่ซ่อนอยู่กลับมาแสดง |
+| รายการที่แถวเปลี่ยนตำแหน่ง | `useGlide`: แถวที่มองเห็นอยู่เลื่อนไปที่ของมันใน 320 ms แถวใหม่เข้ามาแบบ `row` ส่วนคิวมีของตัวเอง (ด้านล่าง) |
+| กำลังรอเนื้อหา | shimmer: แถบสว่างเลื่อนผ่าน 1.4 วินาที ความเร็วคงที่ อยู่นิ่งเมื่อตั้งลดการเคลื่อนไหว |
+| Toast | เข้า 240 ms จาก 8px ฝั่งขอบจอที่อยู่ใกล้, scale .98 → 1 ออก 160 ms ถอย 4px กลับไปทางขอบเดิม งานหนึ่งครั้งมี pill เดียว: ข้อความเปลี่ยนด้วย `useFade` (กำลังเพิ่ม → เพิ่มแล้ว → ผลของการเลิกทำ) เมื่อปุ่มควบคุมใกล้ ๆ ขยับ มันเลื่อนไปที่ใหม่ใน 320 ms |
 | เปลี่ยนหน้า | `page`: 260 ms, เบลอ 6px → 0, scale .985 → 1 |
 | ย่อหรือกางหน้าเพลงบนมือถือ | เลื่อน 420 ms ด้วย `--ease` ระหว่างเต็มจอกับแถบเพลง ระหว่างปัดเลื่อนตามนิ้ว |
 | เปิดหรือปิดแผ่นคิว | เลื่อน 420 ms ด้วย `--ease` ระหว่างปัดเลื่อนตามนิ้ว |
-| ชื่อเพลงเปลี่ยน | `swap`: 280 ms, เบลอแล้วคมขึ้น |
-| ปกเปลี่ยน | crossfade 420 ms |
+| เปลี่ยนเพลง: ตัวหนังสือ | ชื่อเพลง ศิลปิน และคนขอเปลี่ยนพร้อมกัน: opacity และชื่อตัวใหญ่เบลอ 6px → 0 ด้วย 280 ms |
+| เปลี่ยนเพลง: ปก | crossfade 420 ms `--ease-soft` เมื่อภาพใหม่โหลดเสร็จแล้ว |
+| เปลี่ยนเพลง: แสงนวล | 800 ms `--ease-soft` เที่ยวเดียว: สีเดิมอยู่จนกว่าจะรู้สีของภาพใหม่ สีที่ใช้คือสีที่บอกตัวตนของภาพได้มากที่สุด ดูจากความสด ความสว่าง และพื้นที่ของมัน ภาพที่ไม่มีสีใช้สีเทานิ่ง ๆ |
 | เพิ่มเพลงเข้าคิว | `row`: 360 ms จาก −6px |
 | สลับลำดับคิว | ย้ายตำแหน่ง 320 ms `--ease` |
 | ว่าง ↔ มีเพลงเล่น | `phase`: 420 ms `--ease-soft`, เลื่อน 8px และเบลอ 4px ตัวหนังสือตามหลังปก 60 ms |
