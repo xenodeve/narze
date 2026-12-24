@@ -290,6 +290,51 @@ test("before typing there are artists to try, while typing the sources, which mo
       expect(reach, `${await tab.textContent()} at ${width}`).toBe(true);
     }
   }
+  // Another source, while it is asked and once it has answered: nothing is anywhere else, also not the pill pressed.
+  for (const [width, name] of [
+    [1440, "YouTube"],
+    [390, "YouTube Music"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    const tab = sources.getByRole("tab", { name, exact: true });
+    await tab.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    const places = () =>
+      Promise.all([card, heading, page.getByTestId("song-row").first(), tab].map((what) => what.boundingBox()));
+    const before = await places();
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/api/search?**", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const asked = page.waitForRequest(/\/api\/search\?/);
+    const answered = page.waitForResponse(/\/api\/search\?/);
+    await tab.click();
+    await asked;
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(await places(), `asked at ${width}`).toEqual(before);
+    answer();
+    await answered;
+    await expect(page.getByLabel("กำลังค้นหา")).toHaveCount(0);
+    expect(await places(), `answered at ${width}`).toEqual(before);
+    await page.unroute("**/api/search?**");
+  }
+  // The microphone is drawn 37px wide and takes a press in 44 (#207).
+  const mic = page.getByRole("main").getByRole("button", { name: "สั่งด้วยเสียง" });
+  expect(
+    await mic.evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      const [x, y] = [left + width / 2, top + height / 2];
+      return [
+        [-21, 0],
+        [21, 0],
+        [0, -21],
+        [0, 21],
+      ].map(([dx = 0, dy = 0]) => el.contains(document.elementFromPoint(x + dx, y + dy)));
+    }),
+  ).toEqual([true, true, true, true]);
   // A phone has no room to spare for words to try.
   await page.setViewportSize({ width: 390, height: 844 });
   await box.fill("");
