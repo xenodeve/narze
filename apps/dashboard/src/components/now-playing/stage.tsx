@@ -44,7 +44,7 @@ export function Stage({
   outfit?: AvatarOutfit;
   /** Under the Bot at rest: what to do about it. */
   idle?: ReactNode;
-  /** Everything but the picture. */
+  /** A song's words and controls. Not the resting stage: with no picture beside it, a fade is an empty stage. */
   box?: RefObject<HTMLDivElement | null>;
 }) {
   const notify = useNotifyChoice(guildId);
@@ -94,7 +94,7 @@ export function Stage({
           </div>
         </>
       ) : (
-        <div ref={box} className={styles.ctl}>
+        <div className={styles.ctl}>
           <Idle outfit={outfit} locked={!permission.canControl} />
           {state?.recovering ? (
             <p className="by" data-testid="recovering" role="status">
