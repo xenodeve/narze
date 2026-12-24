@@ -27,7 +27,11 @@ const JUMP = { opacity: 0, y: -12, scale: 0.98, transition: { duration: 0.32, ea
 const HOME = { opacity: 1, y: 0, scale: 1 };
 
 // Touch: swipe a row to remove it (the supplied SwipeRow); client-only, like every supplied canvas/gesture.
-const SwipeRow = dynamic(() => import("@/components/vendor/swipe-row/SwipeRow"), { ssr: false });
+const SwipeRow = dynamic(() => import("@/components/vendor/swipe-row/SwipeRow"), {
+  ssr: false,
+  // As high as the row it stands for: without it the songs lie on each other, then glide apart under the finger.
+  loading: () => <div className="row" />,
+});
 
 // A Queue with songs never loads it (#187).
 const EmptyQueue = dynamic(() => import("./empty-queue").then((m) => m.EmptyQueue), {

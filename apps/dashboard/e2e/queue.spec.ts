@@ -337,6 +337,48 @@ test("a page with a song and its Queue does not load the empty Queue or the voic
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
 
+  test("the songs are in their places from the first frame, so a finger never lands on another one (#207)", async ({
+    page,
+  }) => {
+    model.current = track("T0");
+    model.queue = ["T1", "T2", "T3"].map(track);
+    await publish();
+    await setFakeDiscordUser(owner, [{ id: GUILD, name: "Queue Club", icon: null, owner: true }]);
+    await signInThroughPopup(page, "Quinn");
+    // How far each song is below the first one, in every frame that has them.
+    await page.addInitScript(() => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      const look = () => {
+        const tops = Array.from(
+          document.querySelectorAll("[data-testid=queue-row]"),
+          (r) => r.getBoundingClientRect().top,
+        );
+        if (tops.length > 0) seen.add(tops.map((top) => Math.round(top - (tops[0] ?? 0))).join(" "));
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    // The supplied row's code comes late, however fast the machine is.
+    const late = Promise.withResolvers<void>();
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes("swipe-row__toggle")) await late.promise;
+      await route.fulfill({ response, body });
+    });
+    await page.goto(`/guilds/${GUILD}`);
+    await expect(page.getByTestId("queue-row")).toHaveCount(3);
+    await expect(page.locator(".swipe-row")).toHaveCount(0);
+    late.resolve();
+    await expect(page.locator(".swipe-row")).toHaveCount(3);
+    // Longer than a row glides.
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => Array.from((window as unknown as { seen: Set<string> }).seen))).toEqual([
+      "0 64 128",
+    ]);
+  });
+
   test("a tap on a song plays it and a swipe that begins on it removes it (#207)", async ({ page }) => {
     model.current = track("T0");
     model.queue = ["T1", "T2", "T3"].map(track);
@@ -357,9 +399,10 @@ test.describe("on a touch screen", () => {
     await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
     for (let i = 1; i <= 12; i++) {
       await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - i * 28, y }] });
-      // As fast as a finger: faster, and the browser takes the next tap for the end of a fling.
       await page.waitForTimeout(16);
     }
+    // The finger rests before it lifts: from a moving one the browser makes a fling, and takes the next tap for its end.
+    await page.waitForTimeout(150);
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(rows(page)).toHaveText(["T1", "T3"]);
     await expect.poll(() => heard).toEqual(["remove"]);
