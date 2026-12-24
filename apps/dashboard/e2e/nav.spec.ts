@@ -59,17 +59,22 @@ test("moving between pages keeps the document and the shell; only the content ch
   await stubDiscordCdn(page);
   await setFakeDiscordUser(nina, [{ id: G_ICON, name: "Picture Club", icon: "a1b2c3", owner: false }]);
   await signInThroughPopup(page, "Nina");
+  // Nothing the page before still asks for counts as this page's.
+  await page.goto("about:blank");
+  let guildFetches = 0;
+  page.on("request", (r) => r.url().includes("/api/me/guilds") && r.method() === "GET" && guildFetches++);
   await page.goto(`/guilds/${G_ICON}`);
   const sidebar = page.getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" });
   await expect(sidebar.getByRole("button", { name: /Picture Club/ })).toBeVisible();
+  // The first load, and the read that follows the socket's handshake.
+  await expect.poll(() => guildFetches).toBe(2);
+  guildFetches = 0;
 
   // Marks a full document load would wipe, and a remounted sidebar would not carry.
   await page.evaluate(() => {
     (window as unknown as { __kept: number }).__kept = 1;
     (document.querySelector('nav[aria-label="เซิร์ฟเวอร์ของคุณ"]') as unknown as { __kept: number }).__kept = 1;
   });
-  let guildFetches = 0;
-  page.on("request", (r) => r.url().includes("/api/me/guilds") && r.method() === "GET" && guildFetches++);
   const kept = () =>
     page.evaluate(() => ({
       document: (window as unknown as { __kept?: number }).__kept === 1,

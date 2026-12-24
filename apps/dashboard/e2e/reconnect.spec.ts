@@ -164,6 +164,8 @@ test("a tab that lost its connection shows the right song, Queue and controls ag
 test("a Queue Revision that skips one makes the tab read the Player once, and the next one does not (#209)", async ({
   page,
 }) => {
+  // Nothing the page before still asks for counts as this page's.
+  await page.goto("about:blank");
   let reads = 0;
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === `/api/guilds/${GUILD}/player`) reads += 1;
