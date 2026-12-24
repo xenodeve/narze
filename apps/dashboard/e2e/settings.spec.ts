@@ -226,8 +226,22 @@ test("I choose whether others see which songs I played: kept, and never shown as
   await expect(privacy.getByRole("alert")).toHaveText("บันทึกไม่สำเร็จ ลองอีกครั้ง");
   await expect(toggle).toHaveAttribute("aria-checked", "false");
 
-  // Not read: no switch at all, rather than one that guesses.
+  // Saved, and only the answer was lost: what is stored decides what is said.
   await page.unroute(url);
+  await page.route(url, async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    await route.fetch();
+    await route.abort();
+  });
+  await toggle.click();
+  await expect(privacy.getByText("บันทึกแล้ว")).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(privacy.getByRole("alert")).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+
+  // Not read: no switch at all, rather than one that guesses. The save just above is over first.
+  await page.unrouteAll({ behavior: "wait" });
   await page.route(url, (route) => route.abort());
   await page.reload();
   await expect(privacy.getByRole("alert")).toContainText("โหลดการตั้งค่าความเป็นส่วนตัวไม่ได้");

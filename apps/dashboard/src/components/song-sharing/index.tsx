@@ -46,7 +46,7 @@ export function SongSharing() {
     const stored = saved ?? (await songSharing());
     setSaving(false);
     setShared(stored?.shared ?? !next);
-    setNote(saved ? "saved" : "failed");
+    setNote(stored?.shared === next ? "saved" : "failed");
   };
   return (
     <>

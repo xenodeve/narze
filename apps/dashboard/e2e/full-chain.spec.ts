@@ -126,10 +126,13 @@ test("a member signs in, adds songs, plays one now, undoes it, reorders, skips a
   await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
 
   await goTo(page, "ค้นหา");
-  await page.getByRole("tab", { name: "YouTube Music" }).click();
   const best = page.getByTestId("top-result");
+  const box = page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
+  // The sources come with the first words.
+  await box.fill("Lemon");
+  await page.getByRole("tab", { name: "YouTube Music" }).click();
   const find = async (title: string) => {
-    await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill(title);
+    await box.fill(title);
     await expect(best.getByRole("heading", { name: title })).toBeVisible();
   };
 
@@ -147,7 +150,8 @@ test("a member signs in, adds songs, plays one now, undoes it, reorders, skips a
   await find("Flower");
   await best.getByRole("button", { name: "เล่นเลย" }).click();
   await plays("Flower");
-  await page.getByRole("button", { name: "เลิกทำ" }).click();
+  // Not the one of the song added before, whose message may still be on its way out.
+  await page.locator("p:not([inert])").getByRole("button", { name: "เลิกทำ" }).click();
   await plays("Lemon");
   // Where it was cut, not from its start.
   expect((await node()).position).toBeGreaterThan(0);

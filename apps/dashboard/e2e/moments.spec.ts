@@ -299,6 +299,30 @@ test("one press to add is one message, whose words change; after its undo it sti
   await expect(pill).toHaveCount(0, { timeout: 4500 });
 });
 
+test("a message on its way out takes no press: its undo is about the press before (#191)", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("queue-column").getByRole("searchbox").fill("idol");
+  answer = async (command) => (command.action === "play" ? { ok: true, undo: "u1", place: 1 } : { ok: true });
+  const add = page.getByRole("button", { name: "เพิ่ม Idol ต่อคิว" }).first();
+  await add.click();
+  const region = page.locator('[role="status"][aria-live]', { has: page.locator("p") });
+  await expect(region.getByRole("button", { name: "เลิกทำ" })).toBeVisible();
+  // The leaving one is there for 0.16 s: looked at from inside, at every change.
+  await region.evaluate((el) => {
+    const old = el.querySelector("p");
+    const seen: boolean[] = [];
+    (window as unknown as { __left: boolean[] }).__left = seen;
+    new MutationObserver(() => {
+      if (old?.isConnected && el.querySelectorAll("p").length > 1) seen.push(old.inert);
+    }).observe(el, { childList: true, subtree: true, attributes: true });
+  });
+  await add.click();
+  await expect(region.locator("p")).toHaveCount(1);
+  const left = await page.evaluate(() => (window as unknown as { __left: boolean[] }).__left);
+  expect(left.length).toBeGreaterThan(0);
+  expect(left).not.toContain(false);
+});
+
 test("a song that goes in the Queue turns its plus into a tick, and its line fades once, not at every new place", async ({
   page,
 }) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useIsPresent } from "motion/react";
 import { useEffect, useState } from "react";
 import { useFade } from "@/lib/use-fade";
 import styles from "./toast.module.css";
@@ -51,35 +51,38 @@ export function Toast({ message, onDone }: { message: ToastMessage | null; onDon
   return (
     <div className={styles.region} role="status" aria-live="polite">
       <MotionConfig reducedMotion="user">
-        <AnimatePresence>
-          {message ? (
-            <motion.p
-              key={message.id}
-              className={styles.toast}
-              initial={{ opacity: 0, y: "var(--from)", scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: "var(--to)", scale: 0.98, transition: { duration: 0.16, ease: EASE } }}
-              transition={{ duration: 0.24, ease: EASE }}
-            >
-              <Words text={message.text} />
-              {message.action ? (
-                <button
-                  type="button"
-                  className={styles.action}
-                  onClick={message.action.run}
-                  onFocus={() => setHeld(message.id)}
-                  onBlur={() => setHeld(null)}
-                  onPointerEnter={() => setHeld(message.id)}
-                  onPointerLeave={() => setHeld(null)}
-                >
-                  {message.action.label}
-                </button>
-              ) : null}
-            </motion.p>
-          ) : null}
-        </AnimatePresence>
+        <AnimatePresence>{message ? <Pill key={message.id} message={message} hold={setHeld} /> : null}</AnimatePresence>
       </MotionConfig>
     </div>
+  );
+}
+
+function Pill({ message, hold }: { message: ToastMessage; hold: (id: number | null) => void }) {
+  return (
+    <motion.p
+      className={styles.toast}
+      // On its way out it takes no press: its button is about the message before.
+      inert={!useIsPresent()}
+      initial={{ opacity: 0, y: "var(--from)", scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: "var(--to)", scale: 0.98, transition: { duration: 0.16, ease: EASE } }}
+      transition={{ duration: 0.24, ease: EASE }}
+    >
+      <Words text={message.text} />
+      {message.action ? (
+        <button
+          type="button"
+          className={styles.action}
+          onClick={message.action.run}
+          onFocus={() => hold(message.id)}
+          onBlur={() => hold(null)}
+          onPointerEnter={() => hold(message.id)}
+          onPointerLeave={() => hold(null)}
+        >
+          {message.action.label}
+        </button>
+      ) : null}
+    </motion.p>
   );
 }
 
