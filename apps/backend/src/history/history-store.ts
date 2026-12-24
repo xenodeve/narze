@@ -71,6 +71,8 @@ interface TopRow {
   play_count: number;
   last_played_at: string;
 }
+/** An ended session without a song is what a Bot restart leaves when the song it brought back was the last (#212). */
+const HAS_SONGS = "is_active.eq.true,track_count.gt.0";
 const SUMMARY = "id, guild_id, guild_name, channel_id, start_time, end_time, is_active, participants, track_count";
 // Not channel_visible: whether a voice channel was hidden stays on the server (#194).
 const TRACK =
@@ -123,7 +125,7 @@ export class HistoryStore {
     const query = words
       ? this.db.rpc("search_sessions", { p_user: discordId, p_words: words }).select(SUMMARY)
       : this.db.from("listening_sessions").select(SUMMARY).contains("participant_ids", [discordId]);
-    const { data, error } = await query.order("start_time", { ascending: false }).limit(limit);
+    const { data, error } = await query.or(HAS_SONGS).order("start_time", { ascending: false }).limit(limit);
     check("list sessions", error);
     return ((data ?? []) as SessionRow[]).map(summaryOf);
   }
@@ -148,6 +150,7 @@ export class HistoryStore {
       .from("listening_sessions")
       .select(SUMMARY)
       .eq("guild_id", guildId)
+      .or(HAS_SONGS)
       .order("start_time", { ascending: false })
       .limit(limit);
     check("list guild sessions", error);

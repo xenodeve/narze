@@ -83,7 +83,7 @@ export default function SplitFace({ guildId, player, state, track }: FaceProps) 
         ) : half === "chart" ? (
           <ChartPanel guildId={guildId} onPlay={(song) => addSong({ id: guildId }, song)} />
         ) : (
-          <PastSongs guildId={guildId} track={track} canControl={canControl} />
+          <PastSongs guildId={guildId} state={state} canControl={canControl} />
         )}
       </div>
     </div>
@@ -92,6 +92,6 @@ export default function SplitFace({ guildId, player, state, track }: FaceProps) 
 
 const HALVES: Record<Half, string> = { queue: "คิว", add: "เพิ่มเพลง", chart: "ชาร์ต", past: "ประวัติ" };
 
-function PastSongs({ guildId, track, canControl }: Pick<FaceProps, "guildId" | "track"> & { canControl: boolean }) {
-  return <PastList guildId={guildId} past={usePast(guildId, track)} canControl={canControl} />;
+function PastSongs({ guildId, state, canControl }: Pick<FaceProps, "guildId" | "state"> & { canControl: boolean }) {
+  return <PastList guildId={guildId} past={usePast(guildId, state)} canControl={canControl} />;
 }

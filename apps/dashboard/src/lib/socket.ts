@@ -74,18 +74,39 @@ export const isRehandshake = (reason: string) => reason === "io client disconnec
 
 type Handler = (...args: never[]) => void;
 
+const RETRY_MS = 3_000;
+let nextTry: Promise<void> | undefined;
+/** The next try to load the client library: one for the whole page, so that nobody hears the socket start late. */
+const tryAgain = (): Promise<void> => {
+  nextTry ??= new Promise((done) =>
+    setTimeout(() => {
+      nextTry = undefined;
+      done();
+    }, RETRY_MS),
+  );
+  return nextTry;
+};
+
 /** Subscribes to socket events once the shared socket exists; the returned function unsubscribes. */
 export function onSocketEvents(handlers: Record<string, Handler>): () => void {
   let detached = false;
   let off = () => {};
-  void getSocket().then((s) => {
+  const attach = (): Promise<void> | undefined => {
     if (detached) return;
-    const entries = Object.entries(handlers) as Array<[string, (...args: unknown[]) => void]>;
-    for (const [event, handler] of entries) s.on(event, handler);
-    off = () => {
-      for (const [event, handler] of entries) s.off(event, handler);
-    };
-  });
+    return getSocket().then(
+      (s) => {
+        if (detached) return;
+        const entries = Object.entries(handlers) as Array<[string, (...args: unknown[]) => void]>;
+        for (const [event, handler] of entries) s.on(event, handler);
+        off = () => {
+          for (const [event, handler] of entries) s.off(event, handler);
+        };
+      },
+      // Its code did not load (#212): this part of the page still wants it.
+      () => tryAgain().then(attach),
+    );
+  };
+  void attach();
   return () => {
     detached = true;
     off();

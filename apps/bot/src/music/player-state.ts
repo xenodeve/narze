@@ -39,6 +39,7 @@ export function toPlayerState(
     now: number;
     epoch: string;
     lastSeekAt: number | null;
+    startedAt?: number;
     recovering?: boolean;
   },
 ): PlayerState | null {
@@ -59,6 +60,7 @@ export function toPlayerState(
     revision: extra.revision,
     epoch: extra.epoch,
     lastSeekAt: extra.lastSeekAt,
+    startedAt: extra.startedAt,
     voiceChannelId: view.voiceChannelId,
     ...(extra.recovering ? { recovering: true } : {}),
   });

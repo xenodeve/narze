@@ -7,12 +7,14 @@ import type { PlayTarget } from "@/components/select-server";
 import { addSong } from "@/lib/add-song";
 import { useSources } from "@/lib/catalog";
 import { isLink, useCatalogSearch } from "@/lib/use-catalog-search";
+import { useLocked } from "@/lib/use-player";
 import styles from "./finder.module.css";
 import { Waiting } from "./waiting";
 
 /** The songs a search found, plain. Artists, albums and the choice of source are on the Search page. */
 export function Found({ guildId, query }: { guildId: string; query: string }) {
   const sources = useSources();
+  const locked = useLocked(guildId);
   const { found, none, failed, searching, retry } = useCatalogSearch(
     query,
     sources?.spotify === false ? "youtubemusic" : "spotify-api",
@@ -21,7 +23,7 @@ export function Found({ guildId, query }: { guildId: string; query: string }) {
   if (isLink(query)) {
     return (
       <div className={`enter ${styles.link}`}>
-        <LinkPlay link={query} onPlay={play} />
+        <LinkPlay link={query} locked={locked} onPlay={play} />
       </div>
     );
   }

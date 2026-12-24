@@ -15,7 +15,7 @@ import { type AlbumPage, type ArtistPage, type ChannelPage, catalogPage } from "
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { useUserId } from "@/lib/session";
 import { retryGuilds } from "@/lib/use-guilds";
-import { usePlayer } from "@/lib/use-player";
+import { useLocked, usePlayer } from "@/lib/use-player";
 import { useWide } from "@/lib/use-wide";
 import styles from "./catalog.module.css";
 import { CardLink, CatalogSearch, pickOf } from "./index";
@@ -180,6 +180,7 @@ export function AlbumView({ id }: { id: string }) {
 }
 function AlbumBody({ id, play, guildId }: { id: string; play: Play; guildId?: string }) {
   const page = useCatalog("album", id);
+  const locked = useLocked(guildId ?? "");
   if (page === null || page === "missing" || page === "failed") return <Pending page={page} />;
   const { album, tracks } = page;
   return (
@@ -189,7 +190,7 @@ function AlbumBody({ id, play, guildId }: { id: string; play: Play; guildId?: st
         {album.artistName}
         {album.releaseDate ? ` ${album.releaseDate.slice(0, 4)}` : ""}
       </p>
-      {album.spotifyUrl ? (
+      {album.spotifyUrl && !locked ? (
         <button
           type="button"
           className={`btn ink ${styles.whole}`}

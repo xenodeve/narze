@@ -1,7 +1,7 @@
 "use client";
 
 import { PlusSignIcon, VolumeHighIcon } from "@hugeicons/core-free-icons";
-import type { Track } from "@narze/shared";
+import type { PlayerState } from "@narze/shared";
 import { useState } from "react";
 import { LockReason, LoopButton, ShuffleButton, Transport, Volume } from "@/components/controls/parts";
 import { Icon, IconButton } from "@/components/icon";
@@ -30,7 +30,7 @@ export function QueueBody({ guildId, player, state, track, up, onAdd }: FaceProp
       <div className={styles.list} data-queue-list>
         {canControl ? null : <LockReason permission={permission} />}
         <QueuePanel guildId={guildId} player={player} times />
-        <PastSongs guildId={guildId} track={track} canControl={canControl} />
+        <PastSongs guildId={guildId} state={state} canControl={canControl} />
       </div>
       {message ? (
         <p role="alert" className={`enter ${styles.message} ${styles.inset}`}>
@@ -56,8 +56,8 @@ export function QueueBody({ guildId, player, state, track, up, onAdd }: FaceProp
 }
 
 /** What was played before, behind one line under the Queue. Nothing where there is none to show. */
-function PastSongs({ guildId, track, canControl }: { guildId: string; track: Track; canControl: boolean }) {
-  const past = usePast(guildId, track);
+function PastSongs({ guildId, state, canControl }: { guildId: string; state: PlayerState; canControl: boolean }) {
+  const past = usePast(guildId, state);
   if (!Array.isArray(past.songs) || past.songs.length === 0) return null;
   return (
     <details className={styles.past}>

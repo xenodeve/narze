@@ -141,8 +141,9 @@ export function createSessionRecorder({
 
   return {
     /**
-     * `recovered`: Queue Recovery restarted the track. A session still open (a Lavalink restart kept
-     * it) already holds it; a Bot restart closed the old one, so the track starts a new session.
+     * `recovered`: Queue Recovery restarted the track, which is no second play. A session still open (a Lavalink
+     * restart kept it) already holds it. A Bot restart closed the one that does, so a new one starts without it:
+     * who listens is live again, and the song is not counted twice (#212).
      */
     async trackStarted(guildId: string, play: SessionPlay, recovered = false): Promise<void> {
       if (recovered && active.has(guildId)) return;
@@ -168,9 +169,11 @@ export function createSessionRecorder({
       // The Bot may have moved channels, and the name may have arrived late.
       session.channelId = play.channelId ?? session.channelId;
       if (play.guildName) session.guildName = play.guildName;
-      session.track = { ...play.track, playedAt: at };
-      session.pending.push({ ...session.track, seq: session.trackCount, channelVisible: play.channelVisible });
-      session.trackCount += 1;
+      if (!recovered) {
+        session.track = { ...play.track, playedAt: at };
+        session.pending.push({ ...session.track, seq: session.trackCount, channelVisible: play.channelVisible });
+        session.trackCount += 1;
+      }
       for (const member of play.members) join(session, member, at);
       join(session, play.track.requester, at);
       touch(session);

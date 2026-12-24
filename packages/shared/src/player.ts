@@ -53,6 +53,11 @@ export const PlayerStateSchema = z.object({
   epoch: z.string().min(1),
   /** When the last seek happened (same clock as `syncedAt`); lets clients show a small rewind (spec #103). */
   lastSeekAt: z.number().int().nonnegative().nullable(),
+  /**
+   * When this play began, on the Bot's clock (#212): the same song right after itself is another play. Absent
+   * after a Bot restart, until the next song.
+   */
+  startedAt: z.number().int().nonnegative().optional(),
   voiceChannelId: snowflake.nullable(),
   /**
    * The Player is on its way back: Queue Recovery restores it after a Bot restart (#103; no song yet), or

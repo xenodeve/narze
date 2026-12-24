@@ -107,6 +107,8 @@ const PLAYLIST = "playlist";
 /** Track userData: the resolved picture (spec #62/#63), null when none checked out. */
 const ARTWORK = "artworkUrl";
 const LAST_SEEK = "narze.lastSeekAt";
+/** When the current play began (#212). A song that goes on, after a cut or a restart, keeps it. */
+const STARTED_AT = "narze.startedAt";
 /** 24/7 (spec #10, #27): the Player stays in voice as an Idle Player when the queue ends. */
 const TWENTY_FOUR_SEVEN = "narze.twentyFourSeven";
 /** Operator console (#112): this Player posts nothing to Discord for its whole session. */
@@ -308,7 +310,7 @@ export function createMusic({
         guildId: player.guildId,
         current: player.queue.current,
         queue: player.queue.tracks as LavalinkTrack[],
-        position: player.position,
+        position: positionOf(player),
         // Without its node the song stands still, so no client may count on.
         paused: player.paused || isLost(player),
         volume: player.volume,
@@ -321,6 +323,7 @@ export function createMusic({
         now: now(),
         epoch,
         lastSeekAt: player.get<number | undefined>(LAST_SEEK) ?? null,
+        startedAt: player.get<number | undefined>(STARTED_AT),
         recovering: player.get<boolean | undefined>(RECOVERING) === true || isLost(player),
       },
     );
@@ -357,7 +360,7 @@ export function createMusic({
       voiceChannelId: player.voiceChannelId,
       textChannelId: player.get<string | undefined>(TEXT_CHANNEL) ?? player.textChannelId ?? null,
       current,
-      positionMs: current ? Math.max(0, Math.round(player.position)) : 0,
+      positionMs: current ? Math.max(0, Math.round(positionOf(player))) : 0,
       paused: player.paused,
       queue: (player.queue.tracks as LavalinkTrack[]).map(toStoredTrack).filter((t): t is StoredTrack => t !== null),
       volume: player.volume,
@@ -390,6 +393,8 @@ export function createMusic({
       player.paused = snapshot.paused;
       // The Dashboard shows "recovering" until the track starts; the notice below replaces Now Playing.
       player.set(RECOVERING, true);
+      // It was playing; a song that only waited in the Queue starts for the first time.
+      if (snapshot.current) player.set(STARTED, current);
       player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
     }
     await player.setRepeatMode(snapshot.repeatMode);
@@ -589,11 +594,13 @@ export function createMusic({
 
   async function onTrackStart(player: Player, track: LavalinkTrack | null): Promise<void> {
     if (!track) return;
+    // The song that played before, not the next one when that could not be loaded again (#212).
+    const recovered =
+      player.get<boolean | undefined>(RECOVERING) === true && player.get<LavalinkTrack | undefined>(STARTED) === track;
     player.set(STARTED, track);
     // The cut song goes on where it was (#191): no fresh copy from the start, and not a new play.
     const resumed = player.get<LavalinkTrack | undefined>(RESUMED) === track;
     player.set(RESUMED, undefined);
-    const recovered = player.get<boolean | undefined>(RECOVERING) === true;
     player.set(RECOVERING, false);
     player.set(LOST_AT, undefined);
     if (player.get<boolean | undefined>(START_PAUSED)) {
@@ -619,6 +626,7 @@ export function createMusic({
     // Spec #25: the per-track flags last one track.
     player.set(FLAGS, NO_FLAGS);
     player.set(LAST_SEEK, undefined);
+    if (!resumed && !recovered) player.set(STARTED_AT, now());
     // Decide on the queue as it was when the track started, before any await: a /play arriving
     // while the picture resolves or the state publishes must not count.
     const announceAllowed = shouldAnnounce(flags, player.queue.tracks.length);
@@ -667,7 +675,7 @@ export function createMusic({
     const recovering = RECOVERABLE_VOICE_CODES.has(code) || byRemote;
     // Claimed before the first await, so a second close arriving meanwhile is ignored.
     if (recovering) reconnecting.add(guildId);
-    const positionMs = player.position;
+    const positionMs = positionOf(player);
     const track = player.queue.current?.encoded ?? null;
     const wasPlaying = track !== null && !player.paused;
     const session = nodeSession();
@@ -1168,7 +1176,7 @@ export function createMusic({
         playing: Boolean(player.queue.current) && !player.paused && !isLost(player),
         paused: player.paused,
         volume: player.volume,
-        positionMs: player.position,
+        positionMs: positionOf(player),
         loop: player.repeatMode,
         twentyFourSeven: is247(player),
         queue: (player.queue.tracks as LavalinkTrack[]).map(toTrack).filter((t): t is Track => t !== null),

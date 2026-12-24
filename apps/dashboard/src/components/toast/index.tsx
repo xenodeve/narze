@@ -1,8 +1,9 @@
 "use client";
 
 import { AnimatePresence, MotionConfig, motion, useIsPresent } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFade } from "@/lib/use-fade";
+import { useFocusHandover } from "@/lib/use-focus-handover";
 import styles from "./toast.module.css";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
@@ -69,20 +70,28 @@ function Pill({ message, hold }: { message: ToastMessage; hold: (id: number | nu
       transition={{ duration: 0.24, ease: EASE }}
     >
       <Words text={message.text} />
-      {message.action ? (
-        <button
-          type="button"
-          className={styles.action}
-          onClick={message.action.run}
-          onFocus={() => hold(message.id)}
-          onBlur={() => hold(null)}
-          onPointerEnter={() => hold(message.id)}
-          onPointerLeave={() => hold(null)}
-        >
-          {message.action.label}
-        </button>
-      ) : null}
+      {message.action ? <Action {...message.action} hold={(on) => hold(on ? message.id : null)} /> : null}
     </motion.p>
+  );
+}
+
+/** Gone once pressed: the keyboard goes on from the page, or from the dialog the message is in (#212). */
+function Action({ label, run, hold }: ToastAction & { hold: (on: boolean) => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useFocusHandover(button, (leaving) => leaving.closest("dialog")?.querySelector<HTMLElement>("button, input"));
+  return (
+    <button
+      ref={button}
+      type="button"
+      className={styles.action}
+      onClick={run}
+      onFocus={() => hold(true)}
+      onBlur={() => hold(false)}
+      onPointerEnter={() => hold(true)}
+      onPointerLeave={() => hold(false)}
+    >
+      {label}
+    </button>
   );
 }
 

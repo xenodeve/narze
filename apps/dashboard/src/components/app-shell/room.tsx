@@ -34,7 +34,7 @@ function TrackNotifier({ guildId, track }: { guildId: string; track: Track | nul
 /** The bar's and the phone player's way out (playing-bar.module.css, phone-player/slide.ts). */
 const LEAVE_MS = 320;
 /** The whole of a Sheet's way down (components/sheet). */
-const SHEET_MS = 360;
+export const SHEET_MS = 360;
 
 interface RoomProps {
   guildId: string;

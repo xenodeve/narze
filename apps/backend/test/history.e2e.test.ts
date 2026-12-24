@@ -140,6 +140,8 @@ beforeAll(async () => {
   await insertSessions([
     session(`${G}-1`, { startTime: 1_700_000_000_000, isActive: false, endTime: 1_700_000_100_000 }),
     session(`${G}-2`, { startTime: 1_700_000_200_000 }),
+    // What a Bot restart leaves when the song it brought back was the last one (#212).
+    session(`${G}-empty`, { startTime: 1_700_000_150_000, isActive: false, endTime: 1_700_000_160_000, tracks: [] }),
     session(`${OTHER_G}-1`, { guildId: OTHER_G, participants: [{ ...umaAsRequester, id: val.id, joinedAt: 1 }] }),
   ]);
   await admin.from("play_history").delete().in("discord_id", [uma.id]);
