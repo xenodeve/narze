@@ -5,7 +5,7 @@ import { type PlayHow, playInGuild, undoPlay } from "./control";
 
 /** What is said about the last song added. */
 interface Said {
-  /** When it was said; new every time, so the same words again are still news. */
+  /** The press it is about: its words change in place, from on its way to done or undone. */
   id: number;
   text: string;
   /** Where the song goes. */
@@ -55,8 +55,9 @@ export async function addSong(
   if (adding.has(press)) return;
   adding.add(press);
   const mine = turn;
+  const id = Date.now() + Math.random();
   const say = (text: string, undo?: () => void) => {
-    if (mine === turn) publish({ id: Date.now() + Math.random(), text, guildId: guild.id, place, undo });
+    if (mine === turn) publish({ id, text, guildId: guild.id, place, undo });
   };
   say(`${how === "now" ? "กำลังเปิด" : "กำลังเพิ่ม"} ${song.title}`);
   const result = await playInGuild(guild.id, song.query, how).finally(() => adding.delete(press));
@@ -64,11 +65,11 @@ export async function addSong(
   const { undo, place: at } = result;
   // The button stays for a moment while its toast leaves: it works once.
   let used = false;
-  const run = async (id: string) => {
+  const run = async (token: string) => {
     if (used) return;
     used = true;
     say("กำลังเลิกทำ");
-    const refused = await undoPlay(guild.id, id);
+    const refused = await undoPlay(guild.id, token);
     say(refused ?? (at === undefined ? "กลับไปเล่นเพลงเดิมต่อแล้ว" : `เอา ${song.title} ออกแล้ว`));
   };
   say(added(song.title, how, at), undo ? () => void run(undo) : undefined);

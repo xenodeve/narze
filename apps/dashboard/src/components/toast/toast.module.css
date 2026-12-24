@@ -1,35 +1,58 @@
 /* Toast (#174): floats above the page, never pushing content. Near the bottom of a wide screen, over the playing bar. */
 .region {
+  /* A message comes from the edge it is near, and goes back that way. */
+  --from: 8px;
+  --to: 4px;
   position: fixed;
-  inset: auto 0 max(20px, calc(var(--dock-h) + 5px));
+  inset: auto 0 0;
+  translate: 0 calc(-1 * max(20px, var(--dock-h) + 5px));
   z-index: 50;
   display: grid;
   justify-items: center;
+  align-items: end;
   padding-inline: 16px;
   pointer-events: none;
+  transition: translate var(--t2) var(--ease);
 }
 
 /* A phone has its controls there: under the top bar, or where the player's Queue or its field leaves room. */
 @media (max-width: 900px) {
   .region {
-    inset: 64px 0 auto;
+    --from: -8px;
+    --to: -4px;
+    inset: 0 0 auto;
+    translate: 0 64px;
+    align-items: start;
   }
 
   :root:has([data-testid="phone-queue"][data-up="true"]) .region {
-    top: 200px;
+    translate: 0 200px;
   }
 
   :root:has([data-face="search"]:not([inert])) .region {
-    inset: auto 0 calc(132px + env(safe-area-inset-bottom));
+    --rise: 132px;
   }
 
   :root:has([data-testid="phone-queue"][data-up="true"] [data-testid="empty-queue"]) .region {
-    inset: auto 0 calc(96px + env(safe-area-inset-bottom));
+    --rise: 96px;
+  }
+
+  :root:has(
+      :is([data-face="search"]:not([inert]), [data-testid="phone-queue"][data-up="true"] [data-testid="empty-queue"])
+    )
+    .region {
+    --from: 8px;
+    --to: 4px;
+    inset: auto 0 0;
+    align-items: end;
+    translate: 0 calc(-1 * var(--rise) - env(safe-area-inset-bottom));
   }
 }
 
+/* One that enters while another leaves has the same place. */
 .toast {
   display: flex;
+  grid-area: 1 / 1;
   align-items: center;
   gap: 4px;
   min-width: 0;

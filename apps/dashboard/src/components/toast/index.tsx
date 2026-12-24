@@ -2,6 +2,7 @@
 
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { useFade } from "@/lib/use-fade";
 import styles from "./toast.module.css";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
@@ -10,11 +11,7 @@ const SHOWN_MS = 3200;
 /** With a button to reach first (#191). */
 const SHOWN_WITH_ACTION_MS = 10_000;
 
-/**
- * A short confirmation that floats above the page and leaves on its own (#174). The live region is
- * always in the DOM, so a screen reader hears each message; each message (even a repeat) re-enters.
- */
-/** A toast to show; `id` is new per call, so the same text twice still re-enters and restarts. */
+/** A toast to show. A new `id` enters as a new one, even with the same text; with the same `id` the words change in place. */
 export interface ToastMessage {
   text: string;
   id: number;
@@ -33,30 +30,38 @@ export const toastOf = (text: string, action?: ToastAction): ToastMessage => ({
   action,
 });
 
+/**
+ * A short confirmation that floats above the page and leaves on its own (#174). The live region is
+ * always in the DOM, so a screen reader hears each message.
+ */
 export function Toast({ message, onDone }: { message: ToastMessage | null; onDone: () => void }) {
   const id = message?.id;
-  const shownMs = message?.action ? SHOWN_WITH_ACTION_MS : SHOWN_MS;
+  const text = message?.text;
   /** The message whose button is under the pointer or focused: it does not leave from there. */
   const [held, setHeld] = useState<number | null>(null);
+  // Only while there is one: a button that was pressed is gone, and never says that focus left it.
+  const action = message?.action !== undefined;
+  const stays = action && held === id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new words are read from the start
   useEffect(() => {
-    if (id === undefined || held === id) return;
-    const timer = setTimeout(onDone, shownMs);
+    if (id === undefined || stays) return;
+    const timer = setTimeout(onDone, action ? SHOWN_WITH_ACTION_MS : SHOWN_MS);
     return () => clearTimeout(timer);
-  }, [id, held, shownMs, onDone]);
+  }, [id, text, action, stays, onDone]);
   return (
     <div className={styles.region} role="status" aria-live="polite">
       <MotionConfig reducedMotion="user">
-        <AnimatePresence mode="wait">
+        <AnimatePresence>
           {message ? (
             <motion.p
               key={message.id}
               className={styles.toast}
-              initial={{ opacity: 0, y: 8, scale: 0.98 }}
+              initial={{ opacity: 0, y: "var(--from)", scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 4, scale: 0.98 }}
+              exit={{ opacity: 0, y: "var(--to)", scale: 0.98, transition: { duration: 0.16, ease: EASE } }}
               transition={{ duration: 0.24, ease: EASE }}
             >
-              <span>{message.text}</span>
+              <Words text={message.text} />
               {message.action ? (
                 <button
                   type="button"
@@ -76,4 +81,8 @@ export function Toast({ message, onDone }: { message: ToastMessage | null; onDon
       </MotionConfig>
     </div>
   );
+}
+
+function Words({ text }: { text: string }) {
+  return <span ref={useFade<HTMLSpanElement>(text)}>{text}</span>;
 }
