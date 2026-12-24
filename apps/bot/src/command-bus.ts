@@ -57,8 +57,9 @@ export async function startCommandBus({ subscriber, redis, music, ready, textCha
     switch (command.action) {
       case "pause":
       case "resume": {
-        if (status.paused === (command.action === "pause")) return ok;
-        return (await music.togglePause(guildId)) ? ok : fail("nothing-playing");
+        const paused = command.action === "pause";
+        if (status.paused === paused) return ok;
+        return (await music.togglePause(guildId, paused)) ? ok : fail("nothing-playing");
       }
       case "skip":
         return (await music.skip(guildId)) ? ok : fail("nothing-playing");

@@ -21,11 +21,12 @@ decision) · 🔴 **UNTRACKED** (MD-only, no GitHub issue — highest miss-risk)
 | Local Redis in `docker-compose.yml` has no password — **bound to 127.0.0.1 in #114**; production still needs `requirepass`/ACLs and a private network | 🟢 local / 🟡 prod | #142 | Apply when deploying |
 | Backend e2e `beforeAll` once timed out at ~5.4 s on the first full-suite run; not reproduced in 7 runs (mitigated with a 30 s hook timeout) | 🟡 | recurrence | If it recurs, time `createApp` vs `listen` |
 | Time from adding a song to hearing it: the Bot searches first, then joining voice and loading from YouTube overlap; not measured yet (#201 covers pause and skip only) | 🔴 | — | Time each step on a real node, then file an issue for the slowest |
-| Dashboard redesign — PRD #184 (#185–#199, look #207, motion #208, system tests #209) on `feat/184-redesign` | 🟡 | the developer looks at the demo beside the design and agrees (#207) | Merge as one PR, then roll out in the order in `DONE.md` |
+| Dashboard redesign — PRD #184, merged as #214; the checks by a person are in #200 | 🟡 | the developer agrees to the rollout | Roll out in the order in `DONE.md`, then the first 12 checks of #200 |
 | Check the redesign on a real phone, with real voice and real Spotify (#200) | 🟡 | a person with the devices | Work through the list in #200 |
-| A publish caught by a Redis drop can hold a server's commands (#211, part 2; part 1 is done on the branch) | 🟢 | merge of #184 | Reproduce first |
-| `/join` to another channel can end with no Player when Discord answers late; commands accepted and ignored while a lost Player comes back (#213, older than the redesign) | 🟢 | merge of #184 | Try `/join` on a real server first |
-| Small faults left after the redesign review (#212) and quick playlist edits that store the wrong thing (#210) | 🟢 | merge of #184 | One test per fault, red first |
+| Late answers from Discord and Redis (#211 part 2, #213) on `fix/213-join-late-voice` | 🟡 | the merge of its PR | Try `/join` to another channel on a real server |
+| A voice drop undoes pause and seek; Queue edits lost when a restore gives up (#216) | 🟢 | #213 | One test per fault, red first |
+| The Dashboard build crashes on comments in `.env` with Node 21.7.1 (#215) | 🟢 | — | Find the comment that triggers it |
+| Small faults left after the redesign review (#212) and quick playlist edits that store the wrong thing (#210) | 🟢 | — | One test per fault, red first |
 
 ## Track 2 — repo operating layer
 

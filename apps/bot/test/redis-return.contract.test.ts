@@ -160,3 +160,27 @@ test("Redis that returns before Discord is ready does not empty the list of serv
   expect((await redis.smembers(RedisKeys.botGuilds)).toSorted()).toEqual(GUILDS);
   expect(told).toEqual([]);
 }, 15_000);
+
+test("a command is answered in time while Redis is away, also with a publish on its way when it went (#211)", async () => {
+  /** Discord takes no answer after 3 s. */
+  const answered = async (what: Promise<unknown>) =>
+    Promise.race([what.then(() => true), Bun.sleep(3000).then(() => false)]);
+  link.mute();
+  const first = music.setVolume(STAYS, 30);
+  await until("the publish has reached Redis", async () => (await stateOf(STAYS))?.volume === 30);
+  link.cut();
+  await until("the Bot sees it", () => bot.status !== "ready");
+  expect(await answered(first)).toBe(true);
+  expect(
+    await answered(
+      music.play({ guildId: STAYS, voiceChannelId: VOICE, textChannelId: "73", query: "idol", requester: dee }),
+    ),
+  ).toBe(true);
+
+  // Long enough for the tries to be seconds apart.
+  await Bun.sleep(6000);
+  expect(await answered(music.setVolume(STAYS, 40))).toBe(true);
+  link.restore();
+  await until("the Backend is told", () => told.includes("written"), 12_000);
+  expect(await stateOf(STAYS)).toMatchObject({ volume: 40, queue: [{ title: "Idol" }, { title: "Idol" }] });
+}, 40_000);
