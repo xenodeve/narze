@@ -116,7 +116,6 @@
 .glow {
   position: relative;
   isolation: isolate;
-  transition: --mood 800ms var(--ease-soft);
 }
 
 .glow::before {
@@ -124,7 +123,9 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--mood) 16%, transparent), transparent);
+  --glow: var(--mood);
+  background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--glow) 16%, transparent), transparent);
+  transition: --glow 800ms var(--ease-soft);
   pointer-events: none;
 }
 

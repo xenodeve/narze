@@ -13,6 +13,8 @@
   --ink-3: color-mix(in srgb, var(--ink) 42%, var(--bg));
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
   --fill: color-mix(in srgb, var(--ink) 6%, transparent);
+  /* A whole row under a finger. */
+  --press: color-mix(in srgb, var(--ink) 10%, transparent);
 
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
@@ -112,6 +114,7 @@
   --ink-3: #6f6f7a;
   --line: rgb(255 255 255 / 0.14);
   --fill: rgb(255 255 255 / 0.07);
+  --press: rgb(255 255 255 / 0.12);
   background: var(--bg);
   color: var(--ink);
 }
@@ -120,4 +123,11 @@
   syntax: "<color>";
   inherits: true;
   initial-value: #8a8a96;
+}
+
+/* What a glow draws --mood with, and the one that fades: not inherited, so only the glow is styled again. */
+@property --glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
 }

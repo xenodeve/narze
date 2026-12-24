@@ -6,12 +6,12 @@ import { LockReason, Transport, Volume } from "@/components/controls/parts";
 import { useCover } from "@/components/cover";
 import { QuickAdd } from "@/components/now-playing/quick-add";
 import { Seek } from "@/components/now-playing/seek";
-import { useMood } from "@/components/now-playing/stage";
 import { Often } from "@/components/often";
 import { QueuePanel } from "@/components/queue-panel";
 import { SkeletonRows } from "@/components/skeleton";
 import { Tabs } from "@/components/tabs";
 import { addSong } from "@/lib/add-song";
+import { useMood } from "@/lib/mood";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
 import type { FaceProps } from "./faces";
 import { PastList, usePast } from "./past-list";
@@ -48,7 +48,7 @@ export default function SplitFace({ guildId, player, state, track }: FaceProps) 
         <Seek
           key={track.uri}
           state={state}
-          onSeek={canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
+          onSeek={canControl ? (positionMs) => run({ action: "seek", positionMs }) : undefined}
         />
         {canControl ? (
           <>

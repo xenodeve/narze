@@ -3,11 +3,11 @@
 import { Notification01Icon } from "@hugeicons/core-free-icons";
 import { type CSSProperties, useEffect } from "react";
 import { LockReason, Transport, Volume } from "@/components/controls/parts";
-import { useCover } from "@/components/cover";
+import { Artwork, useCover } from "@/components/cover";
 import { IconButton } from "@/components/icon";
 import { Meta } from "@/components/now-playing/meta";
 import { Seek } from "@/components/now-playing/seek";
-import { Artwork, useMood } from "@/components/now-playing/stage";
+import { useMood } from "@/lib/mood";
 import { useNotifyChoice } from "@/lib/notifications";
 import { usePlayback } from "@/lib/use-playback";
 import type { FaceProps } from "./faces";
@@ -31,9 +31,7 @@ export default function SheetFace({ guildId, player: { permission }, state, trac
       style={{ "--mood": mood } as CSSProperties}
       aria-labelledby="now-title"
     >
-      <div className={styles.art}>
-        <Artwork picture={picture} fail={failPicture} />
-      </div>
+      <Artwork className={styles.art} picture={picture} fail={failPicture} />
       <div className={styles.ctl} data-testid="controls" data-can-control={canControl}>
         <Meta track={track}>
           <IconButton
@@ -49,7 +47,7 @@ export default function SheetFace({ guildId, player: { permission }, state, trac
         <Seek
           key={track.uri}
           state={state}
-          onSeek={canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
+          onSeek={canControl ? (positionMs) => run({ action: "seek", positionMs }) : undefined}
         />
         {canControl ? (
           <>
