@@ -67,6 +67,15 @@ const started = (page: Page) =>
     return w.__started.splice(0).filter(([what]) => !["bar", "shimmer"].includes(what));
   });
 
+/** How many of them there have been, asked again and again: a box is visible a frame before its motion is told. */
+const counting = (page: Page, which: (what: string, where: string) => boolean) => {
+  let count = 0;
+  return async () => {
+    count += (await started(page)).filter(([what, where]) => which(what, where)).length;
+    return count;
+  };
+};
+
 test.beforeAll(async () => {
   await redis.sadd(RedisKeys.botGuilds, GUILD, OTHER);
   for (const id of [GUILD, OTHER]) await redis.hset(RedisKeys.voiceStates(id), dao.id, VOICE);
@@ -138,11 +147,7 @@ test("another server's song takes the stage at once; only a song that starts or 
   expect(seen).not.toContain("phase");
 
   // The resting stage is one box; a song's is two, the picture and the rest.
-  let count = 0;
-  const phases = async () => {
-    count += (await started(page)).filter(([what]) => what === "phase").length;
-    return count;
-  };
+  const phases = counting(page, (what) => what === "phase");
   await tell({ current: null, queue: [] }, OTHER);
   await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect.poll(phases).toBe(1);
@@ -425,7 +430,7 @@ test("what is found takes the Queue's place as one box, and more letters do not 
   const found = page.getByRole("list", { name: "ผลค้นหา" });
   await expect(found).toBeVisible();
   const box = await found.evaluate((el) => el.getAttribute("class") ?? "");
-  expect((await started(page)).filter(([what, where]) => what === "opacity" && where === box)).toHaveLength(1);
+  await expect.poll(counting(page, (what, where) => what === "opacity" && where === box)).toBe(1);
 
   await field.fill("idol yoasobi");
   await page.waitForTimeout(900);
@@ -434,6 +439,7 @@ test("what is found takes the Queue's place as one box, and more letters do not 
 
   await field.fill("");
   await expect(page.getByTestId("queue-row").first()).toBeVisible();
+  await page.waitForTimeout(200);
   const back = await started(page);
   expect(back.filter(([what, where]) => what === "opacity" && where.includes("panel"))).toHaveLength(1);
   expect(back.filter(([, where]) => /queue-row|^hit|^tx/.test(where))).toEqual([]);
@@ -459,7 +465,7 @@ test("the foot of the left menu stands on the playing bar, and goes down when it
   await menu.getByRole("link", { name: "เพลง", exact: true }).click();
   await expect(page.getByTestId("playing-bar")).toHaveCount(0);
   await expect.poll(bottom).toBe((page.viewportSize()?.height ?? 0) - 16);
-  expect((await glides()).length).toBeGreaterThan(0);
+  await expect.poll(async () => (await glides()).length).toBeGreaterThan(0);
 });
 
 test("a press on the menu is answered before the page is there, on a phone by the icon", async ({ page }) => {
@@ -496,7 +502,5 @@ test("a refused command says why with a fade", async ({ page }) => {
   await page.getByRole("button", { name: "ข้าม", exact: true }).click();
   const message = page.getByTestId("control-message");
   await expect(message).toBeVisible();
-  expect(
-    (await started(page)).filter(([what, where]) => what === "opacity" && where === "control-message"),
-  ).toHaveLength(1);
+  await expect.poll(counting(page, (what, where) => what === "opacity" && where === "control-message")).toBe(1);
 });
