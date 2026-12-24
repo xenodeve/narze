@@ -16,6 +16,40 @@
 
 **Validated:** tests red first. Against a real Lavalink and Spotify, 40 songs: the old fallback found 38, the new one 40. **Not checked:** the running Bot, until it is rolled out. The reason why a node *with* Spotify would refuse a link was not seen.
 
+## #221 A Spotify playlist is imported also when Lavalink cannot load it (2026-12-25, branch `fix/220-spotify-same-song`)
+
+**Goal:** "Import Playlist" takes every public Spotify playlist (reported with a playlist of 5 songs).
+
+**Root cause:** the songs came only from Lavalink, which finds nothing without a Spotify source. The Backend had asked the Spotify Web API for the same playlist and used only its albums and dates.
+
+**Change:** the Web API gives the playlist, all pages of it. Lavalink is asked only when it does not (no credentials, a playlist that Spotify does not give to apps, a page that fails), and a playlist is never shown cut short.
+
+**Validated:** tests red first, and the reported playlist through the real Web API. **Not checked:** the running Backend, until it is rolled out.
+
+## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
+
+**Goal:** what the Bot answers as done has happened, also when Discord, Lavalink or Redis answers late.
+
+**Change:**
+- **`/join` to another channel (#213):** the late answer to the leave no longer ends the next Player. `lavalink.ts` matches each voice answer to what the Bot asked for in the last 10 s, so a real kick still counts.
+- **A song being brought back (#213):** pause, skip, seek, previous, volume and play now wait for it, at most 1.5 s, and are refused when another song is there afterwards.
+- **Redis (#211):** a command that was sent but not answered when Redis went away waited until it was back, because ioredis keeps it in a second queue. A command now waits at most 1 s for the Dashboard to be told, and `/setchannel` does not wait at all.
+- **Queue Recovery (#213):** a Player that left while the snapshots were being read came back into the channel. The snapshot is now looked at again just before the restore.
+
+**Validated:** contract tests seen to fail first, `bun run verify`. **Not checked:** `/join` on a real Discord server. Found on the way and left open: #216.
+
+## #210, #218 Playlist edits hold, and the Library catches up (2026-12-25, branch `fix/210-playlist-edits`)
+
+**Goal:** what the Library shows is what is saved, also on a slow line and with two tabs open.
+
+**Change:**
+- **Edits (#210):** each shows at once and starts from the last one. One request is on its way at a time; later edits wait together as one.
+- **Dialogs (#210):** an import stores the link that was previewed, a second press makes no second playlist, and an answer for an earlier opening is ignored.
+- **Connection (#218):** the playlist page, the list and the likes load again when the socket is ready, and an older answer never replaces a newer one (`lib/newest.ts`).
+- **Backend test:** `control.e2e.test.ts` counted the commands of the Bot suite running beside it.
+
+**Validated:** six browser tests, each fault seen to fail first; `bun run verify`. The complete browser suite runs at the merge.
+
 ## #184 The Dashboard redesign for phone and desktop (2026-12-24, branch `feat/184-redesign`)
 
 **Goal:** the chosen design on every page, a phone version made for one hand, careful motion, and every system tested (#185-#199, #207, #208, #209).

@@ -42,10 +42,15 @@ export type QueueSnapshot = z.infer<typeof QueueSnapshotSchema>;
 export function createSnapshotStore(dir: string) {
   // The file name is the Guild id, so only a snowflake may become one.
   const fileOf = (guildId: string) => join(dir, `${SnowflakeSchema.parse(guildId)}.json`);
+  const read = async (file: string) =>
+    parseJson(QueueSnapshotSchema, await readFile(file, "utf8").catch(() => "")) ?? null;
   const chains = new Map<string, Promise<void>>();
-  function inOrder(guildId: string, task: () => Promise<void>): Promise<void> {
+  function inOrder<T>(guildId: string, task: () => Promise<T>): Promise<T> {
     const run = (chains.get(guildId) ?? Promise.resolve()).then(task, task);
-    const tail = run.catch(() => {});
+    const tail = run.then(
+      () => {},
+      () => {},
+    );
     chains.set(guildId, tail);
     void tail.then(() => {
       if (chains.get(guildId) === tail) chains.delete(guildId);
@@ -61,13 +66,17 @@ export function createSnapshotStore(dir: string) {
       const file = fileOf(guildId);
       return inOrder(guildId, () => rm(file, { force: true }));
     },
+    /** One Guild's snapshot once every save and clear asked for before this is done; null without one. */
+    async get(guildId: string): Promise<QueueSnapshot | null> {
+      const file = fileOf(guildId);
+      return inOrder(guildId, () => read(file));
+    },
     /** Every readable snapshot; a damaged file is skipped (it cannot be restored anyway). */
     async all(): Promise<QueueSnapshot[]> {
       const names = await readdir(dir).catch(() => [] as string[]);
       const found: QueueSnapshot[] = [];
       for (const name of names.filter((n) => n.endsWith(".json"))) {
-        const raw = await readFile(join(dir, name), "utf8").catch(() => "");
-        const snapshot = parseJson(QueueSnapshotSchema, raw);
+        const snapshot = await read(join(dir, name));
         if (snapshot) found.push(snapshot);
       }
       return found;

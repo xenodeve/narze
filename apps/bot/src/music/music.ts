@@ -2,6 +2,7 @@ import type { Requester, Track } from "@narze/shared";
 import { GuildEventTypes, moveTrack, type VoiceEventType } from "@narze/shared";
 import { createTtlCache } from "@narze/shared/ttl-cache";
 import type { LavalinkManager, Track as LavalinkTrack, Player, RepeatMode } from "lavalink-client";
+import { isLeaving } from "../lavalink";
 import { type AnnounceFlags, NO_FLAGS, nowPlayingNotice, recoveryNotice, shouldAnnounce } from "./announce";
 import type { Artwork } from "./artwork";
 import { type Choice, createSuggester } from "./autocomplete";
@@ -114,6 +115,13 @@ const SILENT = "narze.silent";
 const RECOVERING = "narze.recovering";
 /** Where the song was when the Lavalink node went away (#209); set until it plays again. */
 const LOST_AT = "narze.lostAt";
+/** The longest a command waits for a lost song to be back: Discord takes no answer after 3 s (#213). */
+const BROUGHT_BACK_MS = 1_500;
+/**
+ * The longest a command waits for the Dashboard to be told. Redis gets it anyway: ioredis keeps what was under
+ * way when Redis went until it is back, and nothing may wait for that (#211).
+ */
+const TELL_MS = 1_000;
 /** The song whose start was reported and whose end was not: the only one that can go on after an outage. */
 const STARTED = "narze.started";
 /** The next track start is a paused song coming back: lavalink-client counts every start as playing. */
@@ -288,6 +296,10 @@ export function createMusic({
     await publish(player);
   }
 
+  /** Tells the Dashboard: best effort, and never for longer than a command can wait. */
+  const tell = (what: string, sent: Promise<unknown>): Promise<unknown> =>
+    Promise.race([sent.catch(warn(what)), Bun.sleep(TELL_MS)]);
+
   async function publish(player: Player): Promise<void> {
     // A destroyed player (/leave while a track start was being handled) must not come back.
     if (lavalink.getPlayer(player.guildId) !== player) return;
@@ -316,7 +328,7 @@ export function createMusic({
     // is ordered per Guild by the store; the Dashboard does not wait for the disk.
     void save(player);
     // An Invalid Player State is never published.
-    if (state) await publisher.publish(state).catch(warn("publish Player State"));
+    if (state) await tell("publish Player State", publisher.publish(state));
   }
 
   const toStoredTrack = (track: LavalinkTrack): StoredTrack | null =>
@@ -638,7 +650,7 @@ export function createMusic({
   }
 
   const voiceEvent = (guildId: string, type: VoiceEventType, data: Record<string, unknown>) =>
-    publisher.voice(guildId, type, data).catch(warn("publish voice event"));
+    tell("publish voice event", publisher.voice(guildId, type, data));
 
   /** Guilds reconnecting after a voice drop; a second drop meanwhile joins the first. */
   const reconnecting = new Set<string>();
@@ -758,6 +770,20 @@ export function createMusic({
       if (locks.get(guildId) === settled) locks.delete(guildId);
     });
     return run;
+  }
+
+  /**
+   * The Player for a command that changes what plays. Bringing a lost song back would undo it, so that goes
+   * first (#213). It throws when that takes too long, or ends with another song than the one it was meant for.
+   */
+  async function broughtBack(guildId: string): Promise<Player | null> {
+    const player = existing(guildId);
+    if (!player || !isLost(player)) return player;
+    const song = player.queue.current;
+    await Promise.race([serial(guildId, async () => {}), Bun.sleep(BROUGHT_BACK_MS)]);
+    if (existing(guildId) !== player || isLost(player) || player.queue.current !== song)
+      throw new Error("the song was not brought back in time");
+    return player;
   }
 
   /** Spec #4: every track of a playlist, at the requested place, or played from idle. */
@@ -889,8 +915,10 @@ export function createMusic({
         // In the Guild's queue of work, so a /play arriving meanwhile waits for the restore. A
         // /play that got there first started a Player of its own: that one wins.
         const done = await serial(snapshot.guildId, async () => {
-          if (lavalink.getPlayer(snapshot.guildId)) return false;
-          return restore(snapshot);
+          if (lavalink.getPlayer(snapshot.guildId) || isLeaving(lavalink, snapshot.guildId)) return false;
+          // Its Player may have left since the snapshots were read: then this one is cleared.
+          const kept = await snapshots.get(snapshot.guildId);
+          return kept !== null && restore(kept);
         }).catch((error: unknown) => {
           // One Guild's trouble is not the others'.
           warn(`recover ${snapshot.guildId}`)(error);
@@ -944,7 +972,7 @@ export function createMusic({
 
     /** v5 parity: "previous" restarts the current track; there is no history (spec #107). */
     async previous(guildId: string): Promise<boolean> {
-      const player = existing(guildId);
+      const player = await broughtBack(guildId);
       if (!player?.queue.current) return false;
       await player.seek(0);
       player.set(LAST_SEEK, now());
@@ -1007,14 +1035,15 @@ export function createMusic({
      * Dashboard can animate it before the list changes (spec #39); no notice for it (spec #24).
      */
     async playNow(guildId: string, index: number, uri: string): Promise<QueueEdit> {
-      const player = existing(guildId);
+      const player = await broughtBack(guildId);
       if (!player?.queue.current) return "invalid-index";
       const refused = checkAt(player, index, uri);
       if (refused) return refused;
       const track = player.queue.tracks[index] as LavalinkTrack;
-      await publisher
-        .jump(guildId, player.get<number | undefined>(REVISION) ?? 0, { fromIndex: index, title: track.info.title })
-        .catch(warn("publish queue jump"));
+      const jump = { fromIndex: index, title: track.info.title };
+      await tell("publish queue jump", publisher.jump(guildId, player.get<number | undefined>(REVISION) ?? 0, jump));
+      // The queue may have moved meanwhile.
+      if (player.queue.tracks[index] !== track) return "stale";
       await player.queue.splice(index, 1);
       await player.queue.add(track, 0);
       // The track start that follows bumps the revision once for this edit.
@@ -1054,10 +1083,12 @@ export function createMusic({
       });
     },
 
-    /** Toggles pause; null when nothing is playing. */
-    async togglePause(guildId: string): Promise<{ paused: boolean; track: Track | null } | null> {
-      const player = existing(guildId);
+    /** Pauses or resumes, or without `paused` does the other one; null when nothing is playing. */
+    async togglePause(guildId: string, paused?: boolean): Promise<{ paused: boolean; track: Track | null } | null> {
+      const player = await broughtBack(guildId);
       if (!player?.queue.current) return null;
+      // Somebody else was faster.
+      if (player.paused === paused) return { paused, track: toTrack(player.queue.current) };
       // lavalink-client drops the time since its last update here, and counts a pause as played.
       const positionMs = positionOf(player);
       if (player.paused) await player.resume();
@@ -1070,7 +1101,7 @@ export function createMusic({
 
     /** Spec #10: with nothing queued, /skip ends playback (24/7 lands in #103). */
     async skip(guildId: string): Promise<{ kind: "skipped" } | { kind: "ended" } | null> {
-      const player = existing(guildId);
+      const player = await broughtBack(guildId);
       if (!player?.queue.current) return null;
       if (player.queue.tracks.length === 0) {
         // Stopping the last track ends the queue; the queue end decides between leaving and Idle.
@@ -1084,7 +1115,7 @@ export function createMusic({
     },
 
     async seek(guildId: string, positionMs: number): Promise<boolean> {
-      const player = existing(guildId);
+      const player = await broughtBack(guildId);
       if (!player?.queue.current) return false;
       await player.seek(positionMs);
       player.set(LAST_SEEK, now());
@@ -1103,7 +1134,7 @@ export function createMusic({
     },
 
     async setVolume(guildId: string, volume: number): Promise<boolean> {
-      const player = existing(guildId);
+      const player = await broughtBack(guildId);
       if (!player) return false;
       await player.setVolume(volume);
       await publish(player);

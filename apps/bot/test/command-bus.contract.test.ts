@@ -102,6 +102,18 @@ describe("commands relayed from the Backend reach the engine (#101)", () => {
     });
   });
 
+  test("two people who press pause together pause, and resume together resume (#213)", async () => {
+    await send({ action: "play", query: "lemon", next: false, voiceChannelId: "70" });
+    for (const [action, paused] of [
+      ["pause", true],
+      ["resume", false],
+      ["pause", true],
+    ] as const) {
+      expect(await Promise.all([send({ action }), send({ action })])).toMatchObject([{ ok: true }, { ok: true }]);
+      expect(music.status(GUILD)?.paused).toBe(paused);
+    }
+  });
+
   test("pause, resume, volume, seek, loop and previous are carried out", async () => {
     await send({ action: "play", query: "lemon", next: false, voiceChannelId: "70" });
     await send({ action: "play", query: "idol", next: false, voiceChannelId: null });
