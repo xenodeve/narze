@@ -511,6 +511,8 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
     mine.sending = false;
     if (stored.current) setPlaylist(stored.current);
     setToast(toastOf(message));
+    // What was read before the last answer was dropped, and with it what another tab changed.
+    load();
   };
   // Spec #89: play-all plays the source playlist, so it is only for an imported one.
   const playAll = () => {
@@ -525,12 +527,13 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
             className={styles.buttons}
             onSubmit={(e) => {
               e.preventDefault();
+              if (!name.trim()) return;
               setRenaming(false);
               void save({ name }, "เปลี่ยนชื่อแล้ว");
             }}
           >
             <TextField label="ชื่อ Playlist" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
-            <button type="submit" className="btn ink">
+            <button type="submit" className="btn ink" disabled={!name.trim()}>
               บันทึกชื่อ
             </button>
           </form>

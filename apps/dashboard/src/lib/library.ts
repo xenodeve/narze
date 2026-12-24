@@ -175,4 +175,6 @@ export async function toggleLike(track: PlaylistTrack, on: boolean): Promise<voi
     likes = !on && previous ? [previous, ...rest].sort((a, b) => b.likedAt.localeCompare(a.likedAt)) : rest;
     emit();
   }
+  // What was read before this answer was dropped, and with it what another tab changed.
+  void loadLikes();
 }

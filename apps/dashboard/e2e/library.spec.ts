@@ -438,6 +438,52 @@ test("a playlist deleted in another tab stays gone, also with an edit on its way
   await expect(page.getByText("ไม่พบ Playlist นี้")).toBeVisible();
 });
 
+test("a blank new name is not sent, so it takes no other edit with it (#210)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  await importAs(page, `Named ${Date.now()}`);
+  await page.getByRole("button", { name: "เปลี่ยนชื่อ" }).click();
+  await page.getByLabel("ชื่อ Playlist").fill("  ");
+  await expect(page.getByRole("button", { name: "บันทึกชื่อ" })).toBeDisabled();
+});
+
+test("a heart pressed while the likes load again keeps what another tab liked (#218)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  const [mine, theirs] = [songs.slice(0, 2), songs.slice(2)];
+  // The server; each read takes a moment, and says what was there when it was asked.
+  let liked = mine;
+  let slow = 0;
+  await page.route("**/api/library/likes", async (route) => {
+    const json = liked;
+    await new Promise((done) => setTimeout(done, slow));
+    await route.fulfill({ json });
+  });
+  await page.route("**/api/library/likes?**", async (route) => {
+    const uri = new URL(route.request().url()).searchParams.get("uri");
+    liked = liked.filter((song) => song.uri !== uri);
+    await route.fulfill({ status: 204 });
+  });
+  let close = async () => {};
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    ws.connectToServer();
+    close = () => ws.close();
+  });
+  await page.goto("/library");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveCount(2);
+  await page.waitForTimeout(1000);
+
+  slow = 1500;
+  liked = [...theirs, ...mine];
+  const again = page.waitForRequest((r) => r.url().endsWith("/api/library/likes") && r.method() === "GET");
+  await close();
+  await again;
+  await rows.first().getByRole("button", { name: /^ถูกใจ/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(3, { timeout: 8000 });
+});
+
 test("the Library catches up when its connection is ready, at first and after it was lost (#218)", async ({
   page,
   context,
