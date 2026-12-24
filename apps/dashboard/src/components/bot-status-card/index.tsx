@@ -28,7 +28,7 @@ export function BotStatusCard() {
   return (
     <div role="status" aria-label="สถานะบอท">
       {problem ? (
-        <div className={styles.card}>
+        <div className={`${styles.card} enter`}>
           <div className={styles.avatar} aria-hidden="true">
             <BotAvatar type="clover" size={56} state="sleeping" headphones />
           </div>

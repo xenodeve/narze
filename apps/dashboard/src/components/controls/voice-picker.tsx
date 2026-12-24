@@ -54,15 +54,15 @@ export function VoicePicker({
       </h2>
       <p className={styles.dialogText}>บอทจะเข้าห้องที่คุณเลือกแล้วเริ่มเล่นเพลง</p>
       {failed ? (
-        <p role="alert" className={styles.dialogText}>
+        <p role="alert" className={`${styles.dialogText} enter`}>
           โหลดรายการห้องไม่ได้ ลองใหม่อีกครั้ง
         </p>
       ) : channels === null ? (
         <p className={styles.dialogText}>กำลังโหลดรายการห้อง…</p>
       ) : channels.length === 0 ? (
-        <p className={styles.dialogText}>ไม่พบห้องเสียงในเซิร์ฟเวอร์นี้</p>
+        <p className={`${styles.dialogText} enter`}>ไม่พบห้องเสียงในเซิร์ฟเวอร์นี้</p>
       ) : (
-        <ul className={styles.channels}>
+        <ul className={`${styles.channels} enter`}>
           {channels.map((channel) => (
             <li key={channel.id}>
               <button

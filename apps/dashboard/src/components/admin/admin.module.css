@@ -291,6 +291,7 @@
   border: 2px solid var(--bg);
   border-radius: 50%;
   background: var(--ink-3);
+  transition: background-color var(--t1) var(--ease);
 }
 
 .dot[data-online="true"] {
