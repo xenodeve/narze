@@ -24,7 +24,7 @@ export default function RemoteFace({ guildId, player: { permission }, state, tra
       <Seek
         key={track.uri}
         state={state}
-        onSeek={canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
+        onSeek={canControl ? (positionMs) => run({ action: "seek", positionMs }) : undefined}
       />
       {canControl ? (
         <fieldset className={styles.keys}>

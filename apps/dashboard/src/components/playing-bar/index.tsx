@@ -88,7 +88,7 @@ export function NowBar({ guildId, state, track, permission }: BarProps) {
         <Seek
           key={track.uri}
           state={state}
-          onSeek={canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
+          onSeek={canControl ? (positionMs) => run({ action: "seek", positionMs }) : undefined}
         />
       </div>
       {canControl ? <Volume state={state} run={run} /> : null}

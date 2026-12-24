@@ -84,7 +84,7 @@ export function QueueAndKeys({
       <Seek
         key={state.current?.uri}
         state={state}
-        onSeek={canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
+        onSeek={canControl ? (positionMs) => run({ action: "seek", positionMs }) : undefined}
       />
       {canControl ? (
         <>

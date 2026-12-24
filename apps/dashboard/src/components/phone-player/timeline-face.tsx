@@ -108,7 +108,7 @@ export default function TimelineFace({ guildId, player, state, track, onAdd }: F
               <Seek
                 key={track.uri}
                 state={state}
-                onSeek={canControl ? (positionMs) => void run({ action: "seek", positionMs }) : undefined}
+                onSeek={canControl ? (positionMs) => run({ action: "seek", positionMs }) : undefined}
               />
               {canControl ? <Volume state={state} run={run} /> : null}
             </div>
