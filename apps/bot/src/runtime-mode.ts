@@ -10,19 +10,12 @@ export interface RuntimeModeResult {
 /** Back off from 200 ms up to 5 s between reconnect attempts, and never stop trying. */
 export const reconnectDelay = (attempt: number): number => Math.min(attempt * 200, 5000);
 
-/**
- * The longest one command may wait for Redis. When Redis goes away, ioredis keeps the ones without an answer
- * until it is back, and holds new ones for up to two tries: a Discord command may wait 3 s in all (#211).
- */
-const COMMAND_TIMEOUT_MS = 1000;
-
 /** ADR-0003: Connected Mode if Redis answers within the timeout, otherwise Standalone Mode. */
 export async function detectRuntimeMode(url: string, timeoutMs: number): Promise<RuntimeModeResult> {
   const redis = new Redis(url, {
     lazyConnect: true,
     connectTimeout: timeoutMs,
     maxRetriesPerRequest: 1,
-    commandTimeout: COMMAND_TIMEOUT_MS,
     retryStrategy: () => null,
   });
   redis.on("error", () => {});
@@ -44,8 +37,7 @@ export async function detectRuntimeMode(url: string, timeoutMs: number): Promise
  * main client's: a reconnect follows each one, and without a listener ioredis prints every attempt.
  */
 export function subscriberOf(redis: Redis): Redis {
-  // Nobody waits for what it sends, and ioredis itself subscribes again after a reconnect.
-  const subscriber = redis.duplicate({ commandTimeout: undefined });
+  const subscriber = redis.duplicate();
   subscriber.on("error", () => {});
   return subscriber;
 }

@@ -12,8 +12,8 @@
 
 **Change:**
 - **`/join` to another channel (#213):** the late answer to the leave no longer ends the next Player. `lavalink.ts` matches each voice answer to what the Bot asked for in the last 10 s, so a real kick still counts.
-- **A song being brought back (#213):** pause, skip, seek, previous, volume and play now wait for it, at most 2 s, and are refused when another song is there afterwards.
-- **Redis (#211):** a command that was sent but not answered when Redis went away waited until it was back, because ioredis keeps it in a second queue. Every command now gives up after 1 s.
+- **A song being brought back (#213):** pause, skip, seek, previous, volume and play now wait for it, at most 1.5 s, and are refused when another song is there afterwards.
+- **Redis (#211):** a command that was sent but not answered when Redis went away waited until it was back, because ioredis keeps it in a second queue. A command now waits at most 1 s for the Dashboard to be told.
 
 **Validated:** contract tests seen to fail first, `bun run verify`. **Not checked:** `/join` on a real Discord server. Found on the way and left open: #216.
 

@@ -112,7 +112,12 @@ const RECOVERING = "narze.recovering";
 /** Where the song was when the Lavalink node went away (#209); set until it plays again. */
 const LOST_AT = "narze.lostAt";
 /** The longest a command waits for a lost song to be back: Discord takes no answer after 3 s (#213). */
-const BROUGHT_BACK_MS = 2_000;
+const BROUGHT_BACK_MS = 1_500;
+/**
+ * The longest a command waits for the Dashboard to be told. Redis gets it anyway: ioredis keeps what was under
+ * way when Redis went until it is back, and nothing may wait for that (#211).
+ */
+const TELL_MS = 1_000;
 /** The song whose start was reported and whose end was not: the only one that can go on after an outage. */
 const STARTED = "narze.started";
 /** The next track start is a paused song coming back: lavalink-client counts every start as playing. */
@@ -274,6 +279,10 @@ export function createMusic({
     await publish(player);
   }
 
+  /** Tells the Dashboard: best effort, and never for longer than a command can wait. */
+  const tell = (what: string, sent: Promise<unknown>): Promise<unknown> =>
+    Promise.race([sent.catch(warn(what)), Bun.sleep(TELL_MS)]);
+
   async function publish(player: Player): Promise<void> {
     // A destroyed player (/leave while a track start was being handled) must not come back.
     if (lavalink.getPlayer(player.guildId) !== player) return;
@@ -302,7 +311,7 @@ export function createMusic({
     // is ordered per Guild by the store; the Dashboard does not wait for the disk.
     void save(player);
     // An Invalid Player State is never published.
-    if (state) await publisher.publish(state).catch(warn("publish Player State"));
+    if (state) await tell("publish Player State", publisher.publish(state));
   }
 
   const toStoredTrack = (track: LavalinkTrack): StoredTrack | null =>
@@ -603,7 +612,7 @@ export function createMusic({
   }
 
   const voiceEvent = (guildId: string, type: VoiceEventType, data: Record<string, unknown>) =>
-    publisher.voice(guildId, type, data).catch(warn("publish voice event"));
+    tell("publish voice event", publisher.voice(guildId, type, data));
 
   /** Guilds reconnecting after a voice drop; a second drop meanwhile joins the first. */
   const reconnecting = new Set<string>();
@@ -991,9 +1000,8 @@ export function createMusic({
       const refused = checkAt(player, index, uri);
       if (refused) return refused;
       const track = player.queue.tracks[index] as LavalinkTrack;
-      await publisher
-        .jump(guildId, player.get<number | undefined>(REVISION) ?? 0, { fromIndex: index, title: track.info.title })
-        .catch(warn("publish queue jump"));
+      const jump = { fromIndex: index, title: track.info.title };
+      await tell("publish queue jump", publisher.jump(guildId, player.get<number | undefined>(REVISION) ?? 0, jump));
       await player.queue.splice(index, 1);
       await player.queue.add(track, 0);
       // The track start that follows bumps the revision once for this edit.
@@ -1033,10 +1041,12 @@ export function createMusic({
       });
     },
 
-    /** Toggles pause; null when nothing is playing. */
-    async togglePause(guildId: string): Promise<{ paused: boolean; track: Track | null } | null> {
+    /** Pauses or resumes, or without `paused` does the other one; null when nothing is playing. */
+    async togglePause(guildId: string, paused?: boolean): Promise<{ paused: boolean; track: Track | null } | null> {
       const player = await broughtBack(guildId);
       if (!player?.queue.current) return null;
+      // Somebody else was faster.
+      if (player.paused === paused) return { paused, track: toTrack(player.queue.current) };
       // lavalink-client drops the time since its last update here, and counts a pause as played.
       const positionMs = positionOf(player);
       if (player.paused) await player.resume();

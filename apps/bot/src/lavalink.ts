@@ -12,7 +12,10 @@ export interface LavalinkConfig {
   voiceAnswerMs?: number;
 }
 
-/** Discord does not answer a request that changes nothing, or a join it refuses: after this it is no longer awaited. */
+/**
+ * Discord does not answer a request that changes nothing, or a join it refuses: after this it is no longer
+ * awaited. An answer that takes longer still, as when the gateway reconnects, counts as a kick.
+ */
 const VOICE_ANSWER_MS = 10_000;
 
 /** Between two tries to read the info of a node that is connected. */
