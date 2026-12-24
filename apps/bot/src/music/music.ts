@@ -342,8 +342,8 @@ export function createMusic({
     await snapshots.save(snapshot).catch(warn("save Queue Snapshot"));
   }
 
-  /** Brings one Player back from its snapshot: voice, volume, loop, 24/7, queue, then the track. */
-  async function restore(snapshot: QueueSnapshot): Promise<void> {
+  /** Brings one Player back from its snapshot: voice, volume, loop, 24/7, queue, then the track. False when no song is left. */
+  async function restore(snapshot: QueueSnapshot, tell: boolean): Promise<boolean> {
     // A snapshot without a current track but with a queue plays the queue's head from the start.
     const [head, ...rest] = snapshot.current ? [snapshot.current, ...snapshot.queue] : snapshot.queue;
     const current = head ? fromStoredTrack(head) : null;
@@ -360,18 +360,26 @@ export function createMusic({
     await player.setRepeatMode(snapshot.repeatMode);
     if (rest.length > 0) await player.queue.add(rest.map(fromStoredTrack));
     if (snapshot.silent) player.set(SILENT, true);
-    else {
+    else if (tell) {
       const notice = recoveryNotice(current ? toTrack(current) : null, positionMs, rest.length);
       await notify(snapshot.guildId, snapshot.textChannelId, notice).catch(warn("recovery notice"));
     }
     if (!current) {
       await commit(player);
-      return;
+      return true;
     }
     // The Dashboard shows "recovering" until the track starts; the notice above replaces Now Playing.
     player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
     await commit(player);
-    await playFrom(player, { clientTrack: current, position: positionMs, paused: snapshot.paused });
+    // From here on it is a song the node lost, and goes on as one.
+    player.queue.current = current;
+    player.paused = snapshot.paused;
+    player.set(LOST_AT, positionMs);
+    if (await playOn(player, undefined)) return true;
+    if (!is247(player)) return false;
+    player.set(LOST_AT, undefined);
+    await commit(player);
+    return true;
   }
 
   /** lavalink-client hands a node's refusal back like an answer, and only a Player's answer names its Guild. */
@@ -399,22 +407,26 @@ export function createMusic({
     return session === undefined || nodeSession() !== session;
   }
 
-  /** Restores a snapshot; one that failed because the node went away is kept for its return. */
-  async function restoreOrKeep(snapshot: QueueSnapshot): Promise<boolean> {
+  /**
+   * Restores a snapshot, which is dropped only when the node refused every song in it. A node that went away
+   * or fails is not the Queue's fault: tried once more, then kept for the node's next return (#211).
+   */
+  async function restoreOrKeep(snapshot: QueueSnapshot, again = true): Promise<boolean> {
     const session = nodeSession();
     try {
-      await restore(snapshot);
-      return true;
+      if (await restore(snapshot, again)) return true;
+      await lavalink.getPlayer(snapshot.guildId)?.destroy();
+      return false;
     } catch (error) {
       const left = await nodeLeft(session);
       if (!left) warn(`recover ${snapshot.guildId}`)(error);
       await lavalink
         .getPlayer(snapshot.guildId)
-        ?.destroy(left ? "NodeDestroy" : undefined)
+        ?.destroy("NodeDestroy")
         .catch(() => {});
-      if (!left) await snapshots?.clear(snapshot.guildId).catch(warn("clear Queue Snapshot"));
       // Back already: the recovery its return started may have passed this Guild by.
-      return left && nodeSession() !== undefined ? restoreOrKeep(snapshot) : false;
+      if (left) return nodeSession() !== undefined ? restoreOrKeep(snapshot) : false;
+      return again ? restoreOrKeep(snapshot, false) : false;
     }
   }
 
@@ -471,7 +483,8 @@ export function createMusic({
       // The answer of a node that has gone away again since must not clear the new mark.
       if (nodeSession() !== session) return;
       player.set(LOST_AT, undefined);
-      if (song && !player.queue.current) await commit(player);
+      // Also an Idle Player: what was published of it meanwhile says that it is coming back.
+      if (!player.queue.current) await commit(player);
       // Also the end of a voice drop the outage overtook (onVoiceClosed).
       const title = player.queue.current?.info.title ?? null;
       const data = { resumed: resumed && player.queue.current === song, positionMs, title };

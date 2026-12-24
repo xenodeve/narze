@@ -495,6 +495,16 @@ describe("Lavalink restarts under a running Bot (#209)", () => {
     expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
   }, 15_000);
 
+  test("Redis back before the node: an Idle Player does not stay as coming back (#211)", async () => {
+    await threeGuilds();
+    fake.stop();
+    await away();
+    await bot.music.republish();
+    expect((await stateOf(IDLE))?.recovering).toBe(true);
+    await startNode();
+    await until("it waits again", async () => (await stateOf(IDLE))?.recovering === undefined);
+  }, 15_000);
+
   test("a node that goes on failing costs no Queue: it comes back with the next node", async () => {
     await threeGuilds();
     fake.stop();
@@ -508,6 +518,65 @@ describe("Lavalink restarts under a running Bot (#209)", () => {
     expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
     expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
   }, 20_000);
+});
+
+describe("a Bot that starts with a node that fails its requests (#211)", () => {
+  /** The Bot starts again, and the node refuses the first songs of PLAYING with these statuses. */
+  async function restartInto(statuses: number[]): Promise<void> {
+    await bot.music.flush();
+    await bot.kill();
+    fake.stop();
+    await startNode({ refusals: { [PLAYING]: statuses } });
+    bot = await startBot(port, snapshots);
+  }
+
+  test("a node that fails one request is asked again: the song comes back at its place", async () => {
+    await threeGuilds();
+    await restartInto([503]);
+    await until("Lemon plays", () => fake.player(PLAYING)?.track?.info.title === "Lemon", 8000);
+    expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
+    expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
+    expect(bot.notices.filter((n) => n.includes("Lemon"))).toHaveLength(1);
+  }, 15_000);
+
+  test("a node that goes on failing costs no Queue: it comes back with the next node", async () => {
+    await threeGuilds();
+    await restartInto(Array(9).fill(503));
+    await until("the Bot gives up for now", () => bot.lavalink.players.size === 2 && fake.player(PAUSED), 8000);
+    await until("it is off the Dashboard", async () => (await stateOf(PLAYING)) === null, 8000);
+    expect((await snapshots.all()).map((s) => s.guildId)).toContain(PLAYING);
+    fake.stop();
+    await away();
+    await startNode();
+    await until("Lemon plays on the next node", () => fake.player(PLAYING)?.track?.info.title === "Lemon", 8000);
+    expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
+  }, 30_000);
+
+  test("a song the node refuses is dropped alone: the next one plays from its start", async () => {
+    await threeGuilds();
+    await restartInto([400]);
+    await until("Idol plays", () => fake.player(PLAYING)?.track?.info.title === "Idol", 8000);
+    expect(fake.player(PLAYING)?.position).toBeLessThan(5000);
+    await until("the Dashboard sees it play", async () => (await stateOf(PLAYING))?.recovering === undefined);
+    expect(await stateOf(PLAYING)).toMatchObject({ paused: false, twentyFourSeven: true, queue: [] });
+  }, 15_000);
+
+  test("a refused song with nothing queued: the Bot waits with 24/7 on, and leaves without it", async () => {
+    await threeGuilds();
+    await bot.music.clear(PLAYING);
+    await bot.music.flush();
+    await bot.kill();
+    fake.stop();
+    await startNode({ refusals: { [PLAYING]: [400], [PAUSED]: [400] } });
+    bot = await startBot(port, snapshots);
+    await until("the other one leaves", () => bot.left.includes(PAUSED), 8000);
+    await until("an Idle Player", async () => {
+      const state = await stateOf(PLAYING);
+      return state && state.recovering === undefined && state.current === null;
+    });
+    expect((await snapshots.all()).map((s) => s.guildId)).not.toContain(PAUSED);
+    expect(await bot.play(PLAYING, "idol")).toMatchObject({ kind: "started" });
+  }, 15_000);
 });
 
 describe("a Bot that starts while Lavalink is away (#209)", () => {
