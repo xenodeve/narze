@@ -46,7 +46,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   /* As .song in ui.css: the marks over a cut line. */
-  clip-path: inset(0 0 2px);
+  clip-path: inset(0 0 1.5px);
   font-size: 1.0625rem;
   font-weight: 550;
   overflow-wrap: anywhere;
