@@ -134,3 +134,22 @@ test("a full-page sign-in that failed leads back to where it started, and never 
     expect(await page.evaluate(() => window.sessionStorage.getItem("narze.returnTo"))).toBeNull();
   }
 });
+
+test("a stored session that cannot be renewed right now is not shown as signed out (#207)", async ({ page }) => {
+  // Supabase Auth's client keeps trying for about 25 seconds.
+  test.setTimeout(90_000);
+  await signInThroughPopup(page, "Carol");
+  const renewal = "**/auth/v1/token?grant_type=refresh_token";
+  await page.route(renewal, (route) => route.abort());
+  await page.evaluate((key) => {
+    const session = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+    window.localStorage.setItem(key, JSON.stringify({ ...session, expires_at: 1 }));
+  }, AUTH_STORAGE_KEY);
+  await page.reload();
+  await expect(page.getByText("โหลดบัญชีของคุณไม่ได้")).toBeVisible({ timeout: 45_000 });
+  await expect(signInButton(page)).toHaveCount(0);
+
+  await page.unroute(renewal);
+  await page.reload();
+  await expect(page.getByTestId("account-name")).toHaveText("Carol");
+});

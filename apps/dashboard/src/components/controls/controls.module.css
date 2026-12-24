@@ -40,20 +40,6 @@
   font-size: 0.9375rem;
 }
 
-.lock[data-small] {
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
-.lock[data-small] span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .message {
   margin: 0;
   color: var(--danger);

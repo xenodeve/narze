@@ -89,7 +89,9 @@ export function QueueAndKeys({
       {canControl ? (
         <>
           <Transport state={state} playback={playback} />
-          <Volume state={state} run={run} />
+          <div className={styles.volume}>
+            <Volume state={state} run={run} />
+          </div>
         </>
       ) : null}
       <QueuePanel guildId={guildId} player={player} />

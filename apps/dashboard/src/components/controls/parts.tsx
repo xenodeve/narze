@@ -144,29 +144,21 @@ export function Transport({
   );
 }
 
-/** Why this user cannot control playback, in a quiet box. `small` is one line of small text under a song's title. */
+/** Why this user cannot control playback, in a quiet box. */
 export function LockReason({
   permission,
-  small,
   className = "",
   testId,
 }: {
   permission: Permission;
-  small?: boolean;
   className?: string;
   testId?: string;
 }) {
   const { voice, reason } = permission;
   const text = voice ? `เข้าห้องเสียง “${voice}” ก่อน แล้วจะสั่งเพลงได้` : (REASON_TH[reason] ?? reason);
   return (
-    <p
-      role="status"
-      className={`${styles.lock} ${className}`}
-      data-small={small || undefined}
-      data-testid={testId}
-      title={small ? text : undefined}
-    >
-      <Icon icon={SquareLock01Icon} size={small ? 14 : 18} />
+    <p role="status" className={`${styles.lock} ${className}`} data-testid={testId}>
+      <Icon icon={SquareLock01Icon} size={18} />
       <span>{text}</span>
     </p>
   );

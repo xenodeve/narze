@@ -4,6 +4,7 @@ import type { VoiceChannelList } from "@narze/shared";
 import { SocketEvents } from "@narze/shared/channels";
 import { useEffect, useRef, useState } from "react";
 import { apiGet } from "@/lib/api";
+import { initial } from "@/lib/format";
 import { onSocketEvents } from "@/lib/socket";
 import styles from "./controls.module.css";
 
@@ -83,7 +84,7 @@ export function VoicePicker({
                             <img key={m.id} src={m.avatarUrl} alt="" width={20} height={20} />
                           ) : (
                             <span key={m.id} className={styles.faceInitial}>
-                              {Array.from(m.name)[0] ?? "?"}
+                              {initial(m.name)}
                             </span>
                           ),
                         )}

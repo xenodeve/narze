@@ -244,6 +244,16 @@ test("without Control Permission the song and the Queue stay, with the reason an
   await expect(bar(page).getByRole("slider")).toHaveCount(0);
   await expect(queue(page).getByTestId("queue-row")).toHaveCount(2);
   await expect(queue(page).getByRole("button", { name: "ล้างคิว" })).toHaveCount(0);
+
+  // A phone's bar has the room for the song only (#207): the player it opens says why.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(bar(page)).toContainText("Narze Test");
+  await expect(bar(page).getByTestId("control-reason")).toHaveCount(0);
+  await expect(bar(page).getByRole("button")).toHaveCount(1);
+  await bar(page)
+    .getByRole("button", { name: /เปิดหน้าเพลง/ })
+    .click();
+  await expect(page.getByTestId("phone-player").getByTestId("control-reason")).toBeVisible();
 });
 
 test("the song page hides and shows the Queue, and keeps the choice; other pages always have it (#189)", async ({

@@ -98,7 +98,8 @@ export function NowBar({ guildId, state, track, permission }: BarProps) {
 
 /**
  * A phone's player, folded (#188): the song, pause and skip above the bottom menu, and how far it is along
- * its lower edge. A press on the song unfolds the player over the page.
+ * its lower edge. A press on the song unfolds the player over the page, which also says why there is no
+ * pause and skip without Control Permission.
  */
 export function Mini({
   guildId,
@@ -134,13 +135,7 @@ export function Mini({
           </button>
         }
       >
-        {message ? (
-          <Said>{message}</Said>
-        ) : permission.canControl ? (
-          <small>{track.author || "ไม่ทราบชื่อศิลปิน"}</small>
-        ) : (
-          <LockReason small permission={permission} testId="control-reason" />
-        )}
+        {message ? <Said>{message}</Said> : <small>{track.author || "ไม่ทราบชื่อศิลปิน"}</small>}
       </Song>
       {permission.canControl ? (
         <>

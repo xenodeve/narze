@@ -57,7 +57,7 @@
   }
 
   :root:has([data-top-bar]) {
-    --nav-h: 57px;
+    --nav-h: 56px;
   }
 }
 

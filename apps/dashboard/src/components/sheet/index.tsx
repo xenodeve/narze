@@ -12,7 +12,7 @@ const SLIDE_MS = 360;
 interface SheetProps {
   open: boolean;
   title: string;
-  /** As tall as it gets: for a search, whose results come and go. */
+  /** As tall as it gets while its field has text: what a search finds comes and goes. */
   tall?: boolean;
   onClose: () => void;
   children: ReactNode;

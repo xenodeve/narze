@@ -238,7 +238,7 @@ test("the message does not cover the top row that names the server, and fits 320
   await expect(text).toBeVisible();
   await page.waitForTimeout(300);
   const box = await text.boundingBox();
-  expect(box?.y ?? 0).toBeGreaterThanOrEqual(57);
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual(56);
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(320);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
