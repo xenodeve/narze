@@ -51,6 +51,7 @@
 
 /* One that enters while another leaves has the same place. */
 .toast {
+  position: relative;
   display: flex;
   grid-area: 1 / 1;
   align-items: center;
@@ -60,10 +61,19 @@
   padding: 0 16px;
   border-radius: var(--r-pill);
   background: var(--ink);
-  box-shadow: var(--shadow-menu);
   color: var(--bg);
   font-size: 0.875rem;
   pointer-events: auto;
+}
+
+/* A box with a shadow of its own has its letters smoothed in grey, unlike the page's. */
+.toast::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--shadow-menu);
+  content: "";
 }
 
 /* What went wrong may take two lines. */
