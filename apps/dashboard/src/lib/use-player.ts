@@ -228,8 +228,8 @@ export function usePlayer(guildId: string, userId: string): PlayerView {
   return useSyncExternalStore(subscribe, snapshot, () => LOADING);
 }
 
-/** Whether this user may only watch in this Guild; not said before it is known. */
+/** Whether this user may only watch in this Guild; not said before it is known, which can be after the Player (#187). */
 export function useLocked(guildId: string): boolean {
   const player = usePlayer(guildId, useUserId());
-  return player.status === "ready" && !player.permission.canControl;
+  return player.status === "ready" && player.permission !== UNKNOWN && !player.permission.canControl;
 }

@@ -10,7 +10,7 @@ import styles from "./song-sharing.module.css";
 /** Whether others see which songs I played (#195). It shows what is saved, never a guess. Mounted per user. */
 export function SongSharing() {
   const [shared, setShared] = useState<boolean | "loading" | "failed">("loading");
-  /** The `id` is its key: the same words said again are a new message, which a screen reader reads out (#212). */
+  /** The `id` is its key: the same words said again are a new element, which a screen reader reads out (#212). */
   const [note, setNote] = useState<{ ok: boolean; id: number } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -58,11 +58,15 @@ export function SongSharing() {
         </span>
         <Switch id={id} checked={shared} onChange={(on) => void change(on)} />
       </label>
-      {note?.ok ? (
-        <p key={note.id} role="status" className={`by enter ${styles.note}`} data-saving={saving || undefined}>
-          บันทึกแล้ว
-        </p>
-      ) : note ? (
+      {/* Always there: words in a new region are often not read out. */}
+      <div role="status">
+        {note?.ok ? (
+          <p key={note.id} className={`by enter ${styles.note}`} data-saving={saving || undefined}>
+            บันทึกแล้ว
+          </p>
+        ) : null}
+      </div>
+      {note && !note.ok ? (
         <p
           key={note.id}
           role="alert"

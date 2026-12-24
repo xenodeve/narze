@@ -16,7 +16,8 @@
 - **Slow answers (4, 5, 6):** the server list, an open session and the likes keep news that came while they were loading (`readsWithNews` in `lib/newest.ts`); likes that finish loading while a heart is on its way are left out.
 - **Words and buttons (2, 8, 9, 10):** an owner outside voice is told of both ways to choose a channel; who may only watch has no play button for a link, an album or a whole playlist; undo keeps the keyboard on the page; a message said twice is read out twice.
 - **Connection (11):** the code of the live connection is asked for again every 3 s until it loads.
-- **Bot (7, 12):** a paused song's position is the Bot's own, and a restart no longer counts the playing song twice.
+- **Bot (7, 12):** a paused song's position is the Bot's own, and a restart no longer counts the playing song twice. An ended session without songs, which that can leave, is not listed.
+- **From the review:** a heart that never answers does not keep the next user's likes away; the buttons to play a link, an album or a playlist stay until it is known that the user may not; a failed second read does not hide a session that was read; the phone's list of servers loads when it is first opened, which keeps the song page within its JavaScript limit.
 
 **Left as it is (3):** the "in voice" mark of the server list is read only once, right after sign-in, to choose the first server.
 

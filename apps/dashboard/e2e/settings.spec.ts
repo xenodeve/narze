@@ -107,9 +107,12 @@ test("the Bot Owner changes the Music Channel and the outfit; other tabs and eve
   const said = page.getByText("บันทึกแล้ว");
   await expect(said).toHaveCount(2);
   await said.last().evaluate((message) => message.setAttribute("data-first", ""));
+  // In a region that was there before it, as a new one is often not read out.
+  await said.last().evaluate((message) => message.parentElement?.setAttribute("data-region", ""));
   await page.getByRole("button", { name: "บันทึกชุด" }).click();
   await expect(page.locator("[data-first]")).toHaveCount(0);
   await expect(said).toHaveCount(2);
+  await expect(page.locator("[role=status][data-region]")).toHaveText("บันทึกแล้ว");
 
   // It sits on the song page while nothing plays.
   await page.goto(`/guilds/${G_SET}`);
@@ -220,9 +223,11 @@ test("I choose whether others see which songs I played: kept, and never shown as
   await expect(saved).toHaveCSS("opacity", "0.5");
   expect(await under.boundingBox()).toEqual(there);
   await saved.evaluate((said) => said.setAttribute("data-first", ""));
+  await saved.evaluate((said) => said.parentElement?.setAttribute("data-region", ""));
   answer();
   // The same words, but a new message: a screen reader reads it out (#212).
   await expect(privacy.locator("[data-first]")).toHaveCount(0);
+  await expect(privacy.locator("[role=status][data-region]")).toHaveText("บันทึกแล้ว");
   await expect(saved).toHaveCSS("opacity", "1");
   expect(await under.boundingBox()).toEqual(there);
   await expect(toggle).toHaveAttribute("aria-checked", "false");

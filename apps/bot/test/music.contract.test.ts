@@ -948,6 +948,40 @@ describe("Queue Recovery after a restart (#103, spec #21, #35, #123)", () => {
     expect(await play("idol")).toMatchObject({ kind: "started" });
   });
 
+  test("a song that only waited in the Queue before a restart is a new play for history (#212)", async () => {
+    const snapshots = await snapshotsDir();
+    music = engine(lavalink, snapshots);
+    await play("lemon");
+    await play("idol");
+    await eventually(stored, (s) => s?.queue.length === 1);
+    await music.flush();
+    lavalink.removeAllListeners();
+    await lavalink.nodeManager.leastUsedNodes()[0]?.destroy?.();
+    const saved = await snapshots.get(GUILD);
+    if (!saved) throw new Error("no snapshot");
+    await snapshots.save({ ...saved, current: null, positionMs: 0 });
+
+    const heard: string[] = [];
+    lavalink = await connect();
+    music = createMusic({
+      lavalink,
+      publisher: createPlayerPublisher(redis),
+      snapshots,
+      announce: async () => {},
+      now: () => clock,
+      history: {
+        trackStarted: (_g, track, _v, recovered) => heard.push(`${track.title} recovered=${recovered}`),
+        playerGone: () => {},
+      },
+    });
+    expect(await music.recover()).toBe(1);
+    await eventually(
+      () => heard.length,
+      (n) => n > 0,
+    );
+    expect(heard).toEqual(["Idol recovered=false"]);
+  });
+
   test("a restarted Bot restores the queue, current track, position and 24/7", async () => {
     const snapshots = await snapshotsDir();
     music = engine(lavalink, snapshots);

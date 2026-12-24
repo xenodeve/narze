@@ -21,24 +21,21 @@ export function newest() {
  */
 export function readsWithNews<News>() {
   const order = newest();
-  let last = 0;
-  let onTheWay = 0;
-  let news: { after: number; item: News }[] = [];
+  const onTheWay = new Set<News[]>();
   return {
     tell(item: News): void {
-      if (onTheWay > 0) news.push({ after: last, item });
+      for (const since of onTheWay) since.push(item);
     },
     /** Null when a later read already answered. A read that throws counts for nothing. */
     async read<T>(get: () => Promise<T>): Promise<{ found: T; since: News[] } | null> {
       const ask = order.ask();
-      last = ask;
-      onTheWay += 1;
+      const since: News[] = [];
+      onTheWay.add(since);
       try {
         const found = await get();
-        return order.counts(ask) ? { found, since: news.filter((n) => n.after >= ask).map((n) => n.item) } : null;
+        return order.counts(ask) ? { found, since } : null;
       } finally {
-        onTheWay -= 1;
-        if (onTheWay === 0) news = [];
+        onTheWay.delete(since);
       }
     },
   };

@@ -377,6 +377,8 @@ export function createMusic({
       player.paused = snapshot.paused;
       // The Dashboard shows "recovering" until the track starts; the notice below replaces Now Playing.
       player.set(RECOVERING, true);
+      // It was playing; a song that only waited in the Queue starts for the first time.
+      if (snapshot.current) player.set(STARTED, current);
       player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
     }
     await player.setRepeatMode(snapshot.repeatMode);
@@ -555,11 +557,13 @@ export function createMusic({
 
   async function onTrackStart(player: Player, track: LavalinkTrack | null): Promise<void> {
     if (!track) return;
+    // The song that played before, not the next one when that could not be loaded again (#212).
+    const recovered =
+      player.get<boolean | undefined>(RECOVERING) === true && player.get<LavalinkTrack | undefined>(STARTED) === track;
     player.set(STARTED, track);
     // The cut song goes on where it was (#191): no fresh copy from the start, and not a new play.
     const resumed = player.get<LavalinkTrack | undefined>(RESUMED) === track;
     player.set(RESUMED, undefined);
-    const recovered = player.get<boolean | undefined>(RECOVERING) === true;
     player.set(RECOVERING, false);
     player.set(LOST_AT, undefined);
     if (player.get<boolean | undefined>(START_PAUSED)) {

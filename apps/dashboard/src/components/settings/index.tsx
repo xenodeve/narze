@@ -89,11 +89,25 @@ function BotOwner({ ownerId }: { ownerId: string }) {
   );
 }
 
+type Status = { ok: boolean; text: string; id: number } | null;
+
+/** The region is always there, and the same words said again are a new element: a screen reader reads both out. */
+function Said({ status }: { status: Status }) {
+  return (
+    <div role="status">
+      {status ? (
+        <p key={status.id} className={`${status.ok ? styles.ok : styles.error} enter`}>
+          {status.text}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function useStatus() {
-  const [status, setStatus] = useState<{ ok: boolean; text: string; id: number } | null>(null);
+  const [status, setStatus] = useState<Status>(null);
   return {
     status,
-    // The `id` is its key: the same words said again are a new message, which a screen reader reads out (#212).
     report: (error: string | null) =>
       setStatus((last) => ({ ok: !error, text: error ?? "บันทึกแล้ว", id: (last?.id ?? 0) + 1 })),
   };
@@ -142,11 +156,7 @@ function MusicChannel({ view, onSave }: { view: SettingsView; onSave: (c: Settin
       >
         บันทึก Music Channel
       </button>
-      {status ? (
-        <p key={status.id} role="status" className={`${status.ok ? styles.ok : styles.error} enter`}>
-          {status.text}
-        </p>
-      ) : null}
+      <Said status={status} />
     </section>
   );
 }
@@ -217,11 +227,7 @@ function Outfit({ view, onSave }: { view: SettingsView; onSave: (c: SettingsUpda
       >
         บันทึกชุด
       </button>
-      {status ? (
-        <p key={status.id} role="status" className={`${status.ok ? styles.ok : styles.error} enter`}>
-          {status.text}
-        </p>
-      ) : null}
+      <Said status={status} />
     </section>
   );
 }

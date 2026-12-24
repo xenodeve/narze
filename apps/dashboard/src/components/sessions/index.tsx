@@ -195,14 +195,19 @@ function SessionDetail({ id, play, guildId }: { id: string; play: (target: PlayT
   useEffect(() => {
     let live = true;
     const load = async () => {
-      const answer = await reads.current.read(() => getSession(id));
-      if (!live || !answer) return;
-      const { found, since } = answer;
-      setSession((shown) => {
-        if (found && found !== "missing") return since.reduce(withEvent, found);
+      try {
+        const answer = await reads.current.read(async () => {
+          const found = await getSession(id);
+          if (!found) throw new Error("not read");
+          return found;
+        });
+        if (!live || !answer) return;
+        const { found, since } = answer;
+        setSession(found === "missing" ? found : since.reduce(withEvent, found));
+      } catch {
         // A refresh that fails keeps what is shown; only a first load reports it.
-        return found ?? (shown && shown !== "missing" ? shown : "failed");
-      });
+        if (live) setSession((shown) => (shown && shown !== "missing" ? shown : "failed"));
+      }
     };
     void load();
     // Songs that started while the socket was down were missed (#212).

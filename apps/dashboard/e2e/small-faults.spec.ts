@@ -207,6 +207,34 @@ test("5: an open session page has the songs that started while it loaded or was 
   await expect(rows).toHaveText([/One/, /Two/, /Three/], { timeout: 8000 });
 });
 
+test("5: a session page shows the answer that came, also when a later one failed", async ({ page }) => {
+  await signIn(page);
+  const id = `${G}-1700000000001`;
+  let asked = 0;
+  await page.route(`**/api/sessions/${id}`, async (route) => {
+    asked += 1;
+    // The page asks again once it is connected; that one fails first.
+    if (asked > 1) return route.fulfill({ status: 500, json: {} });
+    await new Promise((done) => setTimeout(done, 3000));
+    return route.fulfill({
+      json: {
+        id,
+        guildId: G,
+        guildName: "Small Club",
+        channelId: VOICE,
+        startTime: 1_700_000_000_000,
+        endTime: 1_700_000_600_000,
+        isActive: false,
+        tracks: [],
+        participants: [{ ...requester, joinedAt: 1_700_000_000_000 }],
+      } satisfies ListeningSession,
+    });
+  });
+  await page.goto(`/sessions/${id}`);
+  await expect.poll(() => asked).toBeGreaterThan(1);
+  await expect(page.getByRole("heading", { name: "Small Club" })).toBeVisible({ timeout: 8000 });
+});
+
 test("8: who may only watch is offered no way to play a link, an album or a whole playlist", async ({ page }) => {
   await plays();
   const at = "2026-12-25T00:00:00+00:00";
@@ -252,6 +280,30 @@ test("8: who may only watch is offered no way to play a link, an album or a whol
   await page.goto("/library/p1");
   await expect(page.getByRole("heading", { name: "Mine" })).toBeVisible();
   await expect(page.getByRole("button", { name: "เล่นทั้งหมด" })).toBeDisabled();
+});
+
+test("8: who may play keeps the button while it is not known yet", async ({ page }) => {
+  await plays();
+  await enter(page, true);
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(`**/api/guilds/${G}/player`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/search");
+  await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill(lemon.uri);
+  const link = page.getByRole("button", { name: "เล่นลิงก์นี้" });
+  await expect(link).toBeVisible();
+  await page.waitForTimeout(1500);
+  await plays({ volume: 20 });
+  await page.waitForTimeout(700);
+  // Now, not in a while: the answer would bring it back.
+  expect(await link.count()).toBe(1);
+  release();
+  await expect(link).toBeVisible();
 });
 
 test("9: pressing undo by keyboard keeps the keyboard on the page", async ({ page }) => {

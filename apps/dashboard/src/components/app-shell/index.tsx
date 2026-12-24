@@ -11,6 +11,7 @@ import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { useSession, useUserId } from "@/lib/session";
 import { useSongLayout } from "@/lib/song-layout";
 import { useGuilds } from "@/lib/use-guilds";
+import { usePresence } from "@/lib/use-presence";
 import { useWide } from "@/lib/use-wide";
 import { AddedToast } from "./added-toast";
 import styles from "./app-shell.module.css";
@@ -18,13 +19,13 @@ import { GuildSwitch, Head } from "./head";
 import headStyles from "./head.module.css";
 import { Landing } from "./landing";
 import { BottomNav, SideNav } from "./main-nav";
-import { Room } from "./room";
+import { Room, SHEET_MS } from "./room";
 
 // Its own chunk: a signed-in user never downloads the sign-in page.
 const SignIn = dynamic(() => import("@/components/sign-in").then((m) => m.SignIn));
 // Only for a page of a server that is not the user's own.
 const VisitedGuild = dynamic(() => import("./visited-guild").then((m) => m.VisitedGuild), { ssr: false });
-// Only on a phone (#140).
+// Only on a phone (#140), and loaded when it is first asked for (#212).
 const ServerSheet = dynamic(() => import("./server-sheet").then((m) => m.ServerSheet), { ssr: false });
 
 function Sidebar({
@@ -103,6 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const wide = useWide();
   const ownLayout = wide && (pathname === "/rooms" || (songPage && layout !== "sheet"));
   const [switching, setSwitching] = useState(false);
+  const sheet = usePresence(switching || null, SHEET_MS).value;
   const change = (id: string) => {
     setSwitching(false);
     setCurrentGuild(id);
@@ -179,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           onCover={setCovered}
         />
       ) : null}
-      {wide || guilds.status !== "ready" ? null : (
+      {!sheet || wide || guilds.status !== "ready" ? null : (
         <ServerSheet
           open={switching}
           onClose={() => setSwitching(false)}

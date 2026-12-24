@@ -12,7 +12,7 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { RECORD, started } from "./recorder";
-import { signInThroughPopup } from "./support";
+import { currentGuild, signInThroughPopup } from "./support";
 
 /** #199: the song page's layouts on a wide screen. */
 const guild = (n: number) => `966000000000000${String(n).padStart(3, "0")}`;
@@ -138,6 +138,8 @@ test("the layout is chosen in Settings, survives a reload, and the menu leads to
   await signIn(page);
   await page.goto(`/guilds/${G_ONE}`);
   await expect(page.getByTestId("queue-column")).toBeVisible();
+  // The server is remembered once the list of servers came, which can be after the Queue.
+  await expect(currentGuild(page)).toContainText("First Hall");
 
   await page.goto("/settings");
   const choice = page.getByRole("radiogroup", { name: "หน้าเพลงแบบไหน" });

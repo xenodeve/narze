@@ -492,7 +492,7 @@ test("two hearts pressed quickly both hold while the second is on its way (#212)
   await page.route("**/api/library/likes", (route) => route.fulfill({ json: liked }));
   await page.route("**/api/library/likes?**", async (route) => {
     const uri = new URL(route.request().url()).searchParams.get("uri");
-    await new Promise((done) => setTimeout(done, uri === songs[1]?.uri ? 3000 : 800));
+    await new Promise((done) => setTimeout(done, uri === songs[1]?.uri ? 6000 : 800));
     liked = liked.filter((song) => song.uri !== uri);
     answered += 1;
     await route.fulfill({ status: 204 });
@@ -508,8 +508,28 @@ test("two hearts pressed quickly both hold while the second is on its way (#212)
   await page.waitForTimeout(700);
   // Now, not in a while: the second answer would hide it.
   expect([answered, await rows.count()]).toEqual([1, 1]);
-  await expect.poll(() => answered).toBe(2);
+  await expect.poll(() => answered, { timeout: 10_000 }).toBe(2);
   await expect(rows).toHaveCount(1);
+});
+
+test("a heart that never answers does not keep the next user's likes away (#212)", async ({ page }) => {
+  await setFakeDiscordUser(wen, []);
+  await signInThroughPopup(page, "Wen");
+  await page.route("**/api/library/likes", (route) => route.fulfill({ json: songs.slice(0, 2) }));
+  // Never answered.
+  await page.route("**/api/library/likes?**", () => {});
+  await page.goto("/library");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveCount(2);
+  await rows.first().getByRole("button", { name: /^ถูกใจ/ }).click();
+  await expect(rows).toHaveCount(1);
+
+  // Same tab, no reload.
+  await signOut(page);
+  await setFakeDiscordUser(kai, []);
+  await signInHere(page, "Kai");
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ที่ถูกใจ" }).click();
+  await expect(rows).toHaveCount(2);
 });
 
 test("the Library catches up when its connection is ready, at first and after it was lost (#218)", async ({
