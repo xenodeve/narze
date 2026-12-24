@@ -42,8 +42,8 @@ export function resolveQuery(input: string, sourceManagers: readonly string[]): 
     if (isMixList(list)) return { ok: true, query: text };
     return { ok: true, query: list ? `https://music.youtube.com/playlist?list=${list}` : text };
   }
-  // lavalink-client takes "link:" or "ytsearch:" off the front and loads the rest as it stands, past the
-  // checks above. A space in front keeps such text a search.
-  const words = /^[^\s:]+:/.test(text) ? ` ${text}` : text;
+  // lavalink-client takes "link:" or "youtube music:" off the front and loads the rest as it stands, past
+  // the checks above. A space in front keeps such text a search.
+  const words = text.includes(":") ? ` ${text}` : text;
   return { ok: true, query: words, source: sourceManagers.includes("spotify") ? "spsearch" : "ytmsearch" };
 }

@@ -14,7 +14,7 @@
 
 **Change:** the Bot asks the Spotify Web API which song the link names, searches YouTube Music by title and artist, and takes a result only when two of title, artist and length agree (`same-song.ts`). Without credentials only exactly the same title counts. A failed load is logged with the reason from its trace, and an error that came fast is tried once more. No match is "not found". Search text that starts with a source prefix stays a search.
 
-**Validated:** tests red first. Against a real Lavalink and Spotify, 40 songs: the old fallback found 38, the new one 40. **Not checked:** the running Bot, until it is rolled out. The reason why a node *with* Spotify would refuse a link was not seen.
+**Validated:** tests red first. Against a real Lavalink and Spotify, 40 songs: the old fallback found 38, the first version of the new one 40. The final rule was tried on 15 songs and found all 15. **Not checked:** the running Bot, until it is rolled out. The reason why a node *with* Spotify would refuse a link was not seen.
 
 ## #221 A Spotify playlist is imported also when Lavalink cannot load it (2026-12-25, branch `fix/220-spotify-same-song`)
 
@@ -24,7 +24,9 @@
 
 **Change:** the Web API gives the playlist, all pages of it. Lavalink is asked only when it does not (no credentials, a playlist that Spotify does not give to apps, a page that fails), and a playlist is never shown cut short.
 
-**Validated:** tests red first, and the reported playlist through the real Web API. **Not checked:** the running Backend, until it is rolled out.
+**Found on the way:** the link that Spotify gives for the next page repeats the fields of the first request, so page 2 came back empty and a long playlist stopped at 100 songs. The fake now does the same. Left open: "Play all" of such a playlist (#222).
+
+**Validated:** tests red first, and the real Web API with the reported playlist and with two long ones (554 and 255 songs, all there). **Not checked:** the running Backend, until it is rolled out.
 
 ## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
 

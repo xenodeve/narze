@@ -300,8 +300,10 @@ describe("web controls on the engine (#101)", () => {
   });
 
   test("text with a source prefix reaches the node as a search, never as an address", async () => {
-    await play("link:http://169.254.169.254/latest");
-    expect(fake.searches()).toEqual(["ytmsearch: link:http://169.254.169.254/latest"]);
+    for (const text of ["link:http://169.254.169.254/latest", "vk music:link:http://169.254.169.254/latest"]) {
+      await play(text);
+      expect(fake.searches().at(-1)).toBe(`ytmsearch: ${text}`);
+    }
   });
 
   test("a Spotify playlist Lavalink cannot load is not found, never a song that shares its name", async () => {
@@ -327,6 +329,8 @@ describe("a Spotify link that does not load (#220)", () => {
     spotifyTrack?: () => Promise<typeof facts | null>,
     sourceManagers = ["youtube", "spotify"],
   ) {
+    // Its client first: one that loses its node throws in whatever test runs by then.
+    await lavalink.nodeManager.leastUsedNodes()[0]?.destroy?.();
     fake.stop();
     node = await startFakeLavalink({
       password: "pw",

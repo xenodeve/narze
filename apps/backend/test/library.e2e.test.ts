@@ -40,6 +40,7 @@ const spotifyItem = (id: string, name: string) => ({
   added_at: "2026-01-02T03:04:05Z",
   track: {
     id,
+    type: "track",
     name,
     duration_ms: 213_000,
     artists: [{ name: "YOASOBI" }, { name: "Someone" }],
@@ -52,6 +53,21 @@ const spotifyItem = (id: string, name: string) => ({
     },
   },
 });
+const SPOTIFY_LISTS: Record<string, { about: object; pages: object[][] }> = {
+  PLX: { about: { name: "Anime Hits", owner: { display_name: "Dee" } }, pages: [[spotifyItem("t1", "Idol")]] },
+  // Only Spotify knows this one: Lavalink has no Spotify source, or cannot load it (#221).
+  PLLONG: {
+    about: { name: "Long", owner: { display_name: "Dee" }, images: [{ url: "https://img.test/list.jpg" }] },
+    pages: [
+      // A file of the owner's own computer has no id and no page.
+      [spotifyItem("t1", "Idol"), { added_at: null, track: { id: null, name: "my.mp3" } }],
+      [
+        spotifyItem("t2", "Gurenge"),
+        { added_at: null, track: { ...spotifyItem("e1", "A podcast").track, type: "episode" } },
+      ],
+    ],
+  },
+};
 const track = (title: string) => ({
   title,
   artist: "YOASOBI",
@@ -90,28 +106,19 @@ beforeAll(async () => {
     fetch(req) {
       const path = new URL(req.url).pathname;
       if (path === "/api/token") return Response.json({ access_token: "t", expires_in: 3600 });
-      if (path === "/v1/playlists/PLX")
-        return Response.json({
-          owner: { display_name: "Dee" },
-          name: "Anime Hits",
-          tracks: { items: [spotifyItem("t1", "Idol")], next: null },
-        });
-      // Only Spotify knows this one: Lavalink has no Spotify source, or cannot load it (#221).
-      if (path === "/v1/playlists/PLLONG")
-        return Response.json({
-          owner: { display_name: "Dee" },
-          name: "Long",
-          images: [{ url: "https://img.test/list.jpg" }],
-          tracks: {
-            // A file of the owner's own computer has no id and no page.
-            items: [spotifyItem("t1", "Idol"), { added_at: null, track: { id: null, name: "my.mp3" } }],
-            next: `http://127.0.0.1:${spotify.port}/v1/playlists/PLLONG/tracks?offset=100`,
-          },
-        });
-      if (path === "/v1/playlists/PLLONG/tracks")
-        return spotifyPageFails
-          ? new Response("nope", { status: 500 })
-          : Response.json({ items: [spotifyItem("t2", "Gurenge")], next: null });
+      const [, list, tracks] = /^\/v1\/playlists\/(\w+)(\/tracks)?$/.exec(path) ?? [];
+      const known = list ? SPOTIFY_LISTS[list] : undefined;
+      if (known && !tracks) return Response.json(known.about);
+      if (known) {
+        // Spotify puts the fields that were asked for on the link of the next page (#221).
+        const { searchParams } = new URL(req.url);
+        const fields = searchParams.get("fields") ?? "";
+        const page = Number(searchParams.get("offset") ?? 0) / 100;
+        if (page > 0 && spotifyPageFails) return new Response("nope", { status: 500 });
+        if (!fields.startsWith("items(")) return Response.json({});
+        const next = `http://127.0.0.1:${spotify.port}${path}?offset=${(page + 1) * 100}&limit=100&fields=${fields}`;
+        return Response.json({ items: known.pages[page], next: known.pages[page + 1] ? next : null });
+      }
       return new Response("nope", { status: 404 });
     },
   });

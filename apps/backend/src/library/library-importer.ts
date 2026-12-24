@@ -11,6 +11,7 @@ interface SpotifyItem {
   added_at?: string | null;
   track?: {
     id?: string | null;
+    type?: string;
     name?: string;
     duration_ms?: number;
     artists?: Array<{ name: string }>;
@@ -39,26 +40,26 @@ export function createImporter({
   async function fromSpotify(link: string): Promise<ImportPreview | "partial" | null> {
     const id = /\/playlist\/([A-Za-z0-9]+)/.exec(new URL(link).pathname)?.[1];
     if (!id) return null;
-    const fields =
-      "name,images,owner(display_name),tracks(items(added_at,track(id,name,duration_ms,artists(name),album(name,images))),next)";
+    // The songs are asked for on their own: the link to the next page repeats the fields of the first request.
     const list = await spotify.get<{
       name?: string;
       images?: Image[];
       owner?: { display_name?: string };
-      tracks?: Page;
-    }>(`/playlists/${id}?fields=${fields}`);
-    if (!list?.tracks) return null;
-    const items = [...(list.tracks.items ?? [])];
-    let next = list.tracks.next ?? null;
+    }>(`/playlists/${id}?fields=name,images,owner(display_name)`);
+    if (!list) return null;
+    const items: SpotifyItem[] = [];
+    let next: string | null =
+      `/playlists/${id}/tracks?limit=100&fields=items(added_at,track(id,type,name,duration_ms,artists(name),album(name,images))),next`;
+    // 50 pages are the 5,000 songs that a saved playlist may have.
     for (let pages = 0; next && pages < 50; pages++) {
       const page: Page | null = await spotify.get<Page>(next);
-      if (!page) return "partial";
-      items.push(...(page.items ?? []));
+      if (!page?.items) return "partial";
+      items.push(...page.items);
       next = page.next ?? null;
     }
-    // A file of the owner's own computer has no id, and nothing to play.
+    // A file of the owner's own computer has no id, and a podcast is not at a song's address.
     const tracks = items.flatMap(({ track, added_at }): PlaylistTrack[] =>
-      track?.id
+      track?.id && track.type === "track"
         ? [
             {
               title: track.name ?? "",

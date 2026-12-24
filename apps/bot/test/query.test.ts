@@ -80,7 +80,12 @@ describe("sources that are not ready say so (#157)", () => {
   });
 
   test("text with a source prefix stays a search: lavalink-client would load what follows it", () => {
-    for (const text of ["link:http://169.254.169.254/latest", "URI:http://10.0.0.1", "local:/etc/passwd"])
+    for (const text of [
+      "link:http://169.254.169.254/latest",
+      "URI:http://10.0.0.1",
+      "youtube music:http://10.0.0.1",
+      "vk music:link:http://10.0.0.1",
+    ])
       expect(resolveQuery(text, [])).toEqual({ ok: true, query: ` ${text}`, source: "ytmsearch" });
   });
 

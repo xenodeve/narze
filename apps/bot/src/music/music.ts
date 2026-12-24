@@ -158,9 +158,9 @@ const RETRY_WITHIN_MS = 1500;
 /** Why a load answered no tracks. Lavalink words every failure of a source the same; the reason is in its trace. */
 function whyNothing(result: object): string {
   const { loadType, exception } = result as { loadType?: string; exception?: LoadError | null };
-  if (!exception) return loadType === "empty" ? "nothing found" : "the node did not answer the load";
+  if (!exception) return loadType ? "nothing found" : "the node did not answer the load";
   const causes = [...(exception.causeStackTrace ?? "").matchAll(/^Caused by: (?:[\w.$]+: )?(.+)$/gm)];
-  return [exception.message, causes.at(-1)?.[1]].filter(Boolean).join(": ");
+  return [exception.message, causes.at(-1)?.[1]].filter(Boolean).join(": ").replace(/\s+/g, " ");
 }
 
 /** A dying node refuses requests a moment before its socket closes: wait this long to tell why one failed. */

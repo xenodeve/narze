@@ -41,6 +41,26 @@ test("another song of the artist is not taken because it happens to be as long",
   expect(sameSong(remaster, [of("Queen", "Song B", 201), right])).toBe(right);
 });
 
+test("artist and length are not enough for a title that is plainly another one", () => {
+  const by = (artist: string, title: string) => ({ title, artists: [artist], durationMs: 200_000 });
+  expect(sameSong(by("Кино", "Кукушка"), [of("Кино", "Группа крови", 200)])).toBeNull();
+  expect(sameSong(by("Prince", "1999"), [of("Prince", "Kiss", 200)])).toBeNull();
+  expect(sameSong(by("Someone", "Love"), [of("Someone", "Lovely Day", 200)])).toBeNull();
+});
+
+test("a title is the same with other quotes, dots or accents", () => {
+  for (const [wants, has] of [
+    ["Don't Stop Believin'", "Don’t Stop Believin’"],
+    ["Mr. Brightside", "Mr Brightside"],
+    ["Señorita", "Senorita"],
+  ] as const)
+    expect(sameSong({ title: wants }, [of("Anyone", has, 200)])).not.toBeNull();
+  // Marks are letters in Thai and in Japanese.
+  expect(sameSong({ title: "เสือ" }, [of("Anyone", "เสื่อ", 200)])).toBeNull();
+  expect(sameSong({ title: "ハハ" }, [of("Anyone", "パパ", 200)])).toBeNull();
+  expect(sameSong({ title: "???" }, [of("Anyone", "!!!", 200)])).toBeNull();
+});
+
 test("when only the title is known it has to be the same, whatever its case and spaces", () => {
   expect(sameSong({ title: "Lemon" }, [of("A", "Lemon Tree", 100), of("B", " LEMON ", 100)])?.info.author).toBe("B");
   expect(sameSong({ title: "จีบใหม่" }, [of("Mercury Goldfish", "จีบใหม่ (Reboot)", 246)])).toBeNull();
