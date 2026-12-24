@@ -39,6 +39,11 @@
   margin-inline: -8px -4px;
 }
 
+/* Its rows are measured from here (use-glide.ts). */
+.line {
+  position: relative;
+}
+
 .now {
   display: flex;
   align-items: start;
@@ -54,16 +59,15 @@
   line-height: inherit;
 }
 
-.now > :global(.idle) {
+.what {
   flex: 1;
+  min-width: 0;
 }
 
 .card {
   display: grid;
-  flex: 1;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  min-width: 0;
   max-width: 460px;
 }
 
