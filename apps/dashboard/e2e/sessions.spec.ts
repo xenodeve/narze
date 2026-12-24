@@ -238,10 +238,11 @@ test("before typing, Search offers my top-played and the current server's; a cli
   // No server opened yet, so there is no server's list to show.
   await expect(server).toHaveCount(0);
 
-  // The idle server page leaves both to Search, and still takes a song.
+  // The idle server page has the server's too (#207), leaves mine and the charts to Search, and takes a song.
   await page.goto(`/guilds/${G}`);
   await expect(page.getByRole("searchbox", { name: "เพิ่มเพลง ค้นหาหรือวางลิงก์" })).toBeVisible();
-  await expect(page.getByTestId("top-played")).toHaveCount(0);
+  await expect(page.getByTestId("top-played")).toHaveText([/Yoru/, /Gunjou/]);
+  await expect(mine).toHaveCount(0);
   await expect(page.getByRole("region", { name: "ชาร์ตเพลง" })).toHaveCount(0);
   await expect(currentGuild(page)).toContainText("Session Club");
 

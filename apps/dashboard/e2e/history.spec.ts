@@ -222,11 +222,11 @@ test("on a desktop the now card follows the live song and nothing upcoming is li
   await expect.poll(() => titles(page)).toEqual(["Lemon", "Idol"]);
 
   await publish(null);
-  await expect(card(page)).toHaveCount(0);
+  await expect(card(page).getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect.poll(() => titles(page)).toEqual(["Yoru", "Lemon", "Idol"]);
 
   await publish("Yoru");
-  await expect(card(page)).toBeVisible();
+  await expect(card(page).getByRole("heading", { name: "Yoru" })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(card(page)).toHaveCount(0);
   await expect(page.getByTestId("playing-bar")).toContainText("Yoru");

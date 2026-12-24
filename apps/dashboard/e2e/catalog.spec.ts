@@ -9,7 +9,7 @@ import {
   type PlayerState,
   RedisKeys,
 } from "@narze/shared";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { currentGuild, signInHere, signInThroughPopup, signOut } from "./support";
 
@@ -105,8 +105,8 @@ test("YouTube Music mode searches through Lavalink (#105, spec #57)", async ({ p
   await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Hana");
   await page.goto("/search");
-  await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
+  await page.getByRole("tab", { name: "YouTube Music" }).click();
   const best = page.getByTestId("top-result");
   // In the catalog of the fake Lavalink only.
   await expect(best).toContainText("Lemon");
@@ -140,13 +140,13 @@ test("without Spotify its sources are left out and search opens on YouTube Music
   await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Hana");
   await page.goto("/search");
+  await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
   await expect(page.getByRole("tablist", { name: "แหล่งเพลง" }).getByRole("tab")).toHaveText([
     "YouTube",
     "YouTube Music",
   ]);
   await expect(page.getByRole("tab", { name: "YouTube Music" })).toHaveAttribute("aria-selected", "true");
-  // A search goes to YouTube Music, and finds something.
-  await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
+  // The search went to YouTube Music, and found something.
   await expect(page.getByTestId("top-result")).toContainText("Lemon");
   // A SoundCloud link is not offered as playable.
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("https://soundcloud.com/yoasobi/idol");
@@ -163,14 +163,17 @@ test("without Spotify its sources are left out and search opens on YouTube Music
 
 const BOX = { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" } as const;
 
-/** Signed in, on Search, in Play Club, with YouTube Music picked. */
+/** Signed in, on Search, in Play Club, with YouTube Music picked and nothing typed. */
 async function onSearch(page: Page): Promise<void> {
   await setFakeDiscordUser(hana, [{ id: G_PLAY, name: "Play Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Hana");
   await page.goto(`/guilds/${G_PLAY}`);
   await expect(currentGuild(page)).toContainText("Play Club");
   await page.goto("/search");
+  const box = page.getByRole("searchbox", BOX);
+  await box.fill("lemon");
   await page.getByRole("tab", { name: "YouTube Music" }).click();
+  await box.fill("");
 }
 
 test("the best match is a larger card on every screen, and it and each row can be added or played next (#190)", async ({
@@ -227,6 +230,73 @@ test("the best match is a larger card on every screen, and it and each row can b
   await stop();
   await expect(card.getByRole("button")).toHaveText(["เล่นเลย"]);
   await expect(row.getByRole("button")).toHaveAccessibleName("เล่น Flower");
+});
+
+test("before typing there are artists to try, while typing the sources, which move nothing (#207)", async ({
+  page,
+}) => {
+  const stop = await playIdol();
+  await page.route("**/api/history/top?guildId=**", (route) =>
+    route.fulfill({
+      json: ["YOASOBI", "Kenshi Yonezu", "YOASOBI", "Aimer", "Ado", "LiSA"].map((artist, i) => ({
+        title: `Song ${i}`,
+        artist,
+        uri: `https://music.youtube.com/watch?v=often-${i}`,
+        thumbnail: null,
+        durationMs: 200_000,
+        playCount: 9 - i,
+      })),
+    }),
+  );
+  await onSearch(page);
+  const box = page.getByRole("searchbox", BOX);
+  const words = page.getByRole("group", { name: "ลองค้น" });
+  const sources = page.getByRole("tablist", { name: "แหล่งเพลง" });
+  await expect(words.getByRole("button")).toHaveText(["YOASOBI", "Kenshi Yonezu", "Aimer", "Ado"]);
+  await expect(sources).toHaveCount(0);
+  await words.getByRole("button", { name: "Kenshi Yonezu" }).click();
+  await expect(box).toHaveValue("Kenshi Yonezu");
+  // The button is gone with its row; what is typed next goes in the field.
+  await expect(box).toBeFocused();
+  await expect(words).toHaveCount(0);
+
+  await box.fill("lemon");
+  const card = page.getByTestId("top-result");
+  const heading = page.getByRole("heading", { name: "เพลงอื่นที่เจอ" });
+  await expect(card).toContainText("Lemon");
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    // Straight under the field, and the pills in the line of the heading: no taller than its words.
+    const y = async (what: Locator) => {
+      const found = await what.boundingBox();
+      if (!found) throw new Error("not on screen");
+      return { top: found.y, middle: found.y + found.height / 2, bottom: found.y + found.height };
+    };
+    const field = await y(page.locator(".field", { has: box }));
+    const best = await y(card);
+    const title = await y(heading);
+    const tabs = await y(sources);
+    const row = await y(page.getByTestId("song-row").first());
+    expect(best.top - field.bottom, `${width}`).toBeLessThanOrEqual(20);
+    expect(Math.abs(tabs.middle - title.middle), `${width}`).toBeLessThan(1);
+    expect(row.top - title.bottom, `${width}`).toBeLessThanOrEqual(16);
+    // Each one takes a press 21px from its middle, also where the line has to scroll to it.
+    for (const tab of await sources.getByRole("tab").all()) {
+      await tab.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
+      const reach = await tab.evaluate((el) => {
+        const { left, top, width: w, height } = el.getBoundingClientRect();
+        const at = (dy: number) => el.contains(document.elementFromPoint(left + w / 2, top + height / 2 + dy));
+        return at(-21) && at(21);
+      });
+      expect(reach, `${await tab.textContent()} at ${width}`).toBe(true);
+    }
+  }
+  // A phone has no room to spare for words to try.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await box.fill("");
+  await expect(page.getByTestId("top-played").first()).toBeVisible();
+  await expect(words).toHaveCount(0);
+  await stop();
 });
 
 test("searching, finding nothing and failing each say so; a retry searches again (#190)", async ({ page }) => {
@@ -436,8 +506,9 @@ test("what became of a song, and its undo, follow the user to the next page (#19
 
   // Refused after the page was left.
   await menu(page).getByRole("link", { name: "ค้นหา" }).click();
-  await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", BOX).fill("lemon");
+  await page.getByRole("tab", { name: "YouTube Music" }).click();
+  await expect(page.getByTestId("top-result")).toContainText("Lemon");
   received.length = 0;
   answer = { ok: false, error: "not-found" };
   const release = hold();
@@ -458,8 +529,9 @@ test("an undo offered in the phone's add sheet is still there after closing it (
     await page.goto(`/guilds/${G_PLAY}`);
     await page.getByTestId("phone-player").getByRole("button", { name: "เพิ่มเพลง" }).click();
     const add = page.getByRole("dialog", { name: "เพิ่มเพลง" });
-    await add.getByRole("tab", { name: "YouTube Music" }).click();
     await add.getByRole("searchbox", BOX).fill("lemon");
+    await add.getByRole("tab", { name: "YouTube Music" }).click();
+    await expect(add.getByTestId("top-result")).toContainText("Lemon");
     answer = { ok: true, undo: "u1" };
     await add.getByRole("button", { name: "เล่นเลย" }).click();
     const undo = page.getByRole("button", { name: "เลิกทำ" });
