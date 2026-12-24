@@ -64,15 +64,8 @@ export function PauseButton({
   );
 }
 
-export function SkipButton({ children, className = "", ...rest }: ButtonProps & { children?: ReactNode }) {
-  return children ? (
-    <button type="button" className={`skip ${className}`} aria-label="ข้าม" {...rest}>
-      <Icon icon={NextIcon} fill />
-      {children}
-    </button>
-  ) : (
-    <IconButton icon={NextIcon} label="ข้าม" fill className={`skip ${className}`} {...rest} />
-  );
+export function SkipButton({ className = "", ...rest }: ButtonProps) {
+  return <IconButton icon={NextIcon} label="ข้าม" fill className={`skip ${className}`} {...rest} />;
 }
 
 /** ↺, not |◀: it restarts this track; there is no previous one (spec #107). */

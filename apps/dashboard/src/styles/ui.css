@@ -308,8 +308,7 @@ a.text {
   transform: scale(0.96);
 }
 
-.ib .ico,
-.skip .ico {
+.ib .ico {
   transition:
     scale var(--t1) var(--ease),
     translate var(--t1) var(--ease),
