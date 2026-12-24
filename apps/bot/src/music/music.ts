@@ -107,6 +107,8 @@ const PLAYLIST = "playlist";
 /** Track userData: the resolved picture (spec #62/#63), null when none checked out. */
 const ARTWORK = "artworkUrl";
 const LAST_SEEK = "narze.lastSeekAt";
+/** While a dropped voice connection comes back: where its song goes on. A seek meanwhile moves it (#216). */
+const DROPPED_AT = "narze.droppedAt";
 /** When the current play began (#212). A song that goes on, after a cut or a restart, keeps it. */
 const STARTED_AT = "narze.startedAt";
 /** 24/7 (spec #10, #27): the Player stays in voice as an Idle Player when the queue ends. */
@@ -352,17 +354,21 @@ export function createMusic({
 
   /** Writes this Player's Queue Snapshot; best-effort, like publishing. */
   async function save(player: Player): Promise<void> {
-    // Until a restored song has started, and without its node, the snapshot of the moment it went away stands.
-    if (!snapshots || !player.voiceChannelId || player.get<boolean | undefined>(RECOVERING) || isLost(player)) return;
-    const current = player.queue.current ? toStoredTrack(player.queue.current) : null;
+    if (!snapshots || !player.voiceChannelId) return;
+    const lostAt = player.get<number | undefined>(LOST_AT);
+    const song = player.queue.current;
+    // A song still to be brought back stays at its place. One that never started goes on waiting in the Queue.
+    const waiting = lostAt !== undefined && player.get<LavalinkTrack | undefined>(STARTED) !== song;
+    const current = song && !waiting ? toStoredTrack(song) : null;
+    const queue = (waiting && song ? [song, ...player.queue.tracks] : player.queue.tracks) as LavalinkTrack[];
     const snapshot: QueueSnapshot = {
       guildId: player.guildId,
       voiceChannelId: player.voiceChannelId,
       textChannelId: player.get<string | undefined>(TEXT_CHANNEL) ?? player.textChannelId ?? null,
       current,
-      positionMs: current ? Math.max(0, Math.round(positionOf(player))) : 0,
+      positionMs: current ? Math.max(0, Math.round(lostAt ?? positionOf(player))) : 0,
       paused: player.paused,
-      queue: (player.queue.tracks as LavalinkTrack[]).map(toStoredTrack).filter((t): t is StoredTrack => t !== null),
+      queue: queue.map(toStoredTrack).filter((t): t is StoredTrack => t !== null),
       volume: player.volume,
       repeatMode: player.repeatMode,
       twentyFourSeven: is247(player),
@@ -675,9 +681,9 @@ export function createMusic({
     const recovering = RECOVERABLE_VOICE_CODES.has(code) || byRemote;
     // Claimed before the first await, so a second close arriving meanwhile is ignored.
     if (recovering) reconnecting.add(guildId);
-    const positionMs = positionOf(player);
     const track = player.queue.current?.encoded ?? null;
     const wasPlaying = track !== null && !player.paused;
+    if (recovering) player.set(DROPPED_AT, positionOf(player));
     const session = nodeSession();
     await voiceEvent(guildId, GuildEventTypes.voiceDisconnect, { code, reason, byRemote, recovering });
     if (!recovering) return;
@@ -690,11 +696,15 @@ export function createMusic({
       if (!alive()) throw new Error("player-gone");
       // Only the track that dropped goes back to where it was; one skipped to meanwhile starts fresh.
       const same = player.queue.current?.encoded === track;
-      const resumed = wasPlaying && same;
-      if (resumed) {
+      const positionMs = player.get<number | undefined>(DROPPED_AT) ?? 0;
+      // From here on a seek goes to the node after this one.
+      player.set(DROPPED_AT, undefined);
+      if (wasPlaying && same) {
         if (positionMs > 0) await player.seek(positionMs);
-        if (player.paused) await player.resume();
+        // Paused meanwhile: it stays so, and the Dashboard learns the place it went back to (#216).
+        if (player.paused) await publish(player);
       }
+      const resumed = wasPlaying && same && !player.paused;
       const title = player.queue.current?.info.title ?? null;
       await voiceEvent(guildId, GuildEventTypes.voiceReconnected, { resumed, positionMs, title });
     } catch (error) {
@@ -704,6 +714,7 @@ export function createMusic({
       await voiceEvent(guildId, GuildEventTypes.voiceReconnectFailed, { error: gone ? "player-gone" : "reconnect" });
       if (!gone) warn("voice reconnect")(error);
     } finally {
+      player.set(DROPPED_AT, undefined);
       reconnecting.delete(guildId);
     }
   }
@@ -792,6 +803,13 @@ export function createMusic({
     if (existing(guildId) !== player || isLost(player) || player.queue.current !== song)
       throw new Error("the song was not brought back in time");
     return player;
+  }
+
+  async function seekTo(player: Player, positionMs: number): Promise<void> {
+    if (player.get<number | undefined>(DROPPED_AT) !== undefined) player.set(DROPPED_AT, positionMs);
+    await player.seek(positionMs);
+    player.set(LAST_SEEK, now());
+    await publish(player);
   }
 
   /** Spec #4: every track of a playlist, at the requested place, or played from idle. */
@@ -982,9 +1000,7 @@ export function createMusic({
     async previous(guildId: string): Promise<boolean> {
       const player = await broughtBack(guildId);
       if (!player?.queue.current) return false;
-      await player.seek(0);
-      player.set(LAST_SEEK, now());
-      await publish(player);
+      await seekTo(player, 0);
       return true;
     },
 
@@ -1125,9 +1141,7 @@ export function createMusic({
     async seek(guildId: string, positionMs: number): Promise<boolean> {
       const player = await broughtBack(guildId);
       if (!player?.queue.current) return false;
-      await player.seek(positionMs);
-      player.set(LAST_SEEK, now());
-      await publish(player);
+      await seekTo(player, positionMs);
       return true;
     },
 

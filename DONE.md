@@ -6,7 +6,16 @@
 
 ---
 
-<<<<<<< HEAD
+## #216 A pause, a seek and a Queue edit hold while the voice or the songs come back (2026-12-25, branch `fix/216-voice-drop-edits`)
+
+**Goal:** what the Bot answers as done stays done, also during a voice reconnect and while a restore fails.
+
+**Root cause:** the voice reconnect went back to the place of the drop and started the song again, whatever had been pressed meanwhile. And no Queue Snapshot was written until a restored song had started, so a restore that gave up kept the old one.
+
+**Change:** a seek during the reconnect moves the place to go back to, and a paused song stays paused. A song still to be brought back is saved with its place, and one that never started is saved as waiting in the Queue.
+
+**Validated:** six contract tests, each seen to fail first; all Bot tests pass. Not tried on a real Discord server.
+
 ## #212 The small faults the redesign's reviews found (2026-12-25, branch `fix/212-small-faults`)
 
 **Goal:** close the faults 1-12 of #212, each reproduced by a test first.
@@ -22,8 +31,6 @@
 **Left as it is (3):** the "in voice" mark of the server list is read only once, right after sign-in, to choose the first server.
 
 **Validated:** see the pull request. 13 and 14 are the developer's to decide.
-
-=======
 
 ## #220 A Spotify song no longer plays another song with the same name (2026-12-25, branch `fix/220-spotify-same-song`)
 
@@ -47,7 +54,6 @@
 
 **Validated:** tests red first, and the real Web API with the reported playlist and with two long ones (554 and 255 songs, all there). **Not checked:** the running Backend, until it is rolled out.
 
->>>>>>> origin/fix/212-small-faults
 ## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
 
 **Goal:** what the Bot answers as done has happened, also when Discord, Lavalink or Redis answers late.

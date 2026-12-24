@@ -782,6 +782,63 @@ describe("a Bot that starts with a node that fails its requests (#211)", () => {
     expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
   }, 30_000);
 
+  test("what was edited while the songs were coming back is kept when that gives up (#216)", async () => {
+    await threeGuilds();
+    await bot.play(PLAYING, "pretender");
+    await restartInto(Array(9).fill(503));
+    await until("the restore is under way", () => bot.lavalink.getPlayer(PLAYING)?.queue.tracks.length === 2, 8000);
+    const [idol] = bot.music.status(PLAYING)?.queue ?? [];
+    expect(await bot.music.remove(PLAYING, 0, idol?.uri ?? "")).toBe("ok");
+    expect(await bot.music.setLoop(PLAYING, "queue")).toBe("queue");
+    expect(await bot.music.setTwentyFourSeven(PLAYING)).toBe(false);
+    await until("the Bot gives up for now", () => bot.music.status(PLAYING) === null, 8000);
+    fake.stop();
+    await away();
+    await startNode();
+    await until("Lemon plays on the next node", () => fake.player(PLAYING)?.track?.info.title === "Lemon", 8000);
+    const status = bot.music.status(PLAYING);
+    expect(status?.queue.map((t) => t.title)).toEqual(["Pretender"]);
+    expect(status).toMatchObject({ loop: "queue", twentyFourSeven: false });
+    // Still the song and the place of the moment it went away.
+    expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
+    expect(fake.player(PLAYING)?.position).toBeLessThanOrEqual(lemonByNow());
+    await until("it is in the history", () => bot.started.some((s) => s.guildId === PLAYING));
+    expect(bot.started.find((s) => s.guildId === PLAYING)).toMatchObject({ title: "Lemon", recovered: true });
+  }, 30_000);
+
+  test("a song that never started is a new play after a restore that gave up (#216)", async () => {
+    await threeGuilds();
+    // Lemon is refused for good; then the node fails, before Idol has started.
+    await restartInto([400, ...Array(8).fill(503)]);
+    await until("Lemon is dropped", () => bot.music.status(PLAYING)?.current?.title === "Idol", 8000);
+    await bot.music.setTwentyFourSeven(PLAYING);
+    await until("the Bot gives up for now", () => bot.music.status(PLAYING) === null, 8000);
+    fake.stop();
+    await away();
+    await startNode();
+    await until("Idol plays on the next node", () => fake.player(PLAYING)?.track?.info.title === "Idol", 8000);
+    await until("it is in the history", () => bot.started.some((s) => s.guildId === PLAYING));
+    expect(bot.started.filter((s) => s.guildId === PLAYING)).toEqual([
+      { guildId: PLAYING, title: "Idol", recovered: false },
+    ]);
+    expect(fake.player(PLAYING)?.position).toBeLessThan(5000);
+  }, 30_000);
+
+  test("an edit while the node is away is there after a restart of the Bot (#216)", async () => {
+    await threeGuilds();
+    await bot.music.flush();
+    fake.stop();
+    await away();
+    expect(await bot.music.clear(PLAYING)).toBe(true);
+    await bot.music.flush();
+    await bot.kill();
+    await startNode();
+    bot = await startBot(port, snapshots);
+    await until("Lemon plays", () => fake.player(PLAYING)?.track?.info.title === "Lemon", 8000);
+    expect(bot.music.status(PLAYING)?.queue).toEqual([]);
+    expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
+  }, 15_000);
+
   test("a song the node refuses is dropped alone: the next one plays from its start", async () => {
     await threeGuilds();
     await restartInto([400]);

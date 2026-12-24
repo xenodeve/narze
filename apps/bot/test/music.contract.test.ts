@@ -1365,6 +1365,44 @@ describe("voice-drop recovery (#103, spec #28)", () => {
     expect(fake.player(GUILD)?.position ?? 0).toBeLessThan(40_000);
   });
 
+  const dropped = () => eventually(() => events.length, Boolean);
+
+  test("a pause while reconnecting holds, at the place where the voice dropped (#216)", async () => {
+    music = slow();
+    await playingAt(40_000);
+    fake.closeVoice(GUILD, 4006, false);
+    await dropped();
+    await music.togglePause(GUILD, true);
+    const lost = fake.player(GUILD);
+    if (lost) lost.position = 0;
+    await reconnected();
+    expect(fake.player(GUILD)?.paused).toBe(true);
+    expect(fake.player(GUILD)?.position).toBeGreaterThanOrEqual(40_000);
+    expect(await stored()).toMatchObject({ paused: true });
+  });
+
+  test("a seek while reconnecting holds (#216)", async () => {
+    music = slow();
+    await playingAt(40_000);
+    fake.closeVoice(GUILD, 4006, false);
+    await dropped();
+    await music.seek(GUILD, 90_000);
+    const lost = fake.player(GUILD);
+    if (lost) lost.position = 0;
+    expect((await reconnected())?.data).toMatchObject({ resumed: true, positionMs: 90_000 });
+    expect(fake.player(GUILD)?.position).toBeGreaterThanOrEqual(90_000);
+  });
+
+  test("a restart of the song while reconnecting holds (#216)", async () => {
+    music = slow();
+    await playingAt(40_000);
+    fake.closeVoice(GUILD, 4006, false);
+    await dropped();
+    await music.previous(GUILD);
+    await reconnected();
+    expect(fake.player(GUILD)?.position ?? 0).toBeLessThan(40_000);
+  });
+
   test("a Player that leaves while reconnecting ends the drop as failed, without its error text", async () => {
     music = slow();
     await playingAt(10_000);
