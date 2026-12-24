@@ -80,10 +80,15 @@
   position: relative;
 }
 
+/* It ends in an ellipsis itself: a button does not take its parent's. */
 .open {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
   color: inherit;
   font-weight: inherit;
   text-decoration: none;
+  text-overflow: ellipsis;
 }
 
 /* The whole of the song's side opens it, not only the words. */
