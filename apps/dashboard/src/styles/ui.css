@@ -66,8 +66,6 @@
 
 /* a section's title with tabs at its end, or the tabs alone in its place; they add nothing to its height */
 .leadrow {
-  position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -415,8 +413,11 @@ input[type="range"]:disabled::-moz-range-thumb {
   color: var(--bg);
 }
 
-/* Too many for the line, they scroll in it. The padding is where a pill still takes a press, which would be cut off. */
+/* Too many for the line, they scroll in it. The padding is where a pill still takes a press, which would be cut off. Only
+   they lie over the rows beside them: over the title too, its letters would lose their subpixel edges. */
 .leadrow > .tabs {
+  position: relative;
+  z-index: 1;
   flex-wrap: nowrap;
   min-width: 0;
   margin: -14px -3px;
@@ -509,6 +510,11 @@ input[type="range"]:disabled::-moz-range-thumb {
   align-items: center;
   gap: 16px;
   padding: 8px 0;
+}
+
+/* Never cut, so without the clip, which would take the subpixel edges off its letters. */
+.idle .song {
+  clip-path: none;
 }
 
 .idle > div {
