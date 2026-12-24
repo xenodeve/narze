@@ -32,7 +32,7 @@ The full `:root` block is in the appendix and lives in code at `apps/dashboard/s
 | Motion | t1 160 · t2 320 · glide 420 · stagger 38 (ms) |
 | Layout | gutter 24px · sidebar 224px · Queue column `--queue-w` `minmax(300px, 360px)`, 290px at 901–1000px · max 1440px · no top bar above 900px |
 | Layout ≤ 900px | gutter 16px, more past 592px so that a page is at most 560px wide · top bar `--nav-h` 57px · bottom menu `--menu-h` 61px + safe area |
-| Docked | playing bar `--bar-h` 111px, 64px at ≤ 900px · `--dock-h` = everything docked to the bottom edge now |
+| Docked | playing bar `--bar-h` 111px (it writes its own height: 99.5px without the buttons), 64px at ≤ 900px · `--dock-h` = everything docked to the bottom edge now |
 | Breakpoints | 900 (phone or wide) · 1000 · 1180 · 1440 |
 
 `--warn` and `--danger` are Narze additions; their text contrast must be measured ≥ 4.5:1 before use as text.
@@ -71,7 +71,7 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
   - **The pictures are not in this repo**, which is public: they are other artists' work, used on a private network only. `art-01.jpg` to `art-16.jpg` are copied into `apps/dashboard/public/art/` (ignored by git) before the build; the crop of each is in `apps/dashboard/src/lib/art.ts`. A build without all sixteen shows the Bot Avatar here and the plain pattern on covers, and asks for no picture.
 - **Bot status:** a card on Home, a server's page on a phone included, and above the song on a wide screen since Home leads on to it (#199), only when something is wrong (Bot offline, or no connection after 5 s). A healthy Bot takes no space.
 - **Song page (#207):** nothing around the song: no card, border, status label or avatar, only the glow of `--mood` behind it. One column, 460px at most, in the middle of the window: the artwork (a square, 42% of the window's height at most), title and artist with the bell and the heart at their right, who asked for it as plain text, the seek bar, shuffle · restart · pause · skip · loop, and the volume; under them the ซ่อนคิว pill, and beside it the choice of voice channel while nobody can tell which one a song should go to. A window under about 735px high takes the room from the artwork, so that every control stays on screen. Playback controls never sit inside a scroll container.
-  - **View only:** the seek bar shows the position and one line with a lock says what would grant control; no control is drawn.
+  - **View only:** the seek bar shows the position and one line with a lock says what would grant control, naming the voice channel to join (`เข้าห้องเสียง “ห้องซ้อม” ก่อน แล้วจะสั่งเพลงได้`) only when every member can see it (#207); no control is drawn.
   - **Nothing playing:** the Bot Avatar beside one sentence and what to do, then "ห้องนี้เล่นบ่อย" (`Often`: up to four songs this server plays most, each with a play button; absent when there are none), and the same pills under it.
   - **Loading:** the picture's place and three lines, exactly where the song will be.
 - **Song page layouts (#199):** above 900px Settings chooses one of three, kept in this browser (`narze.songLayout`); a phone always has its own player. Only the chosen one's code is loaded.
@@ -212,7 +212,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 | การเคลื่อนไหว | t1 160 · t2 320 · glide 420 · stagger 38 (ms) |
 | เลย์เอาต์ | gutter 24px · sidebar 224px · คอลัมน์คิว `--queue-w` `minmax(300px, 360px)` หรือ 290px ที่ 901–1000px · max 1440px · จอกว้างกว่า 900px ไม่มีแถบบน |
 | เลย์เอาต์ ≤ 900px | gutter 16px และเพิ่มขึ้นเมื่อจอกว้างกว่า 592px เพื่อให้หน้ากว้างไม่เกิน 560px · แถบบน `--nav-h` 57px · เมนูล่าง `--menu-h` 61px + safe area |
-| สิ่งที่เกาะขอบล่าง | แถบเพลง `--bar-h` 111px หรือ 64px เมื่อจอ ≤ 900px · `--dock-h` = ทุกอย่างที่เกาะขอบล่างอยู่ตอนนั้น |
+| สิ่งที่เกาะขอบล่าง | แถบเพลง `--bar-h` 111px (แถบเขียนความสูงจริงของตัวเอง ตอนไม่มีปุ่มคือ 99.5px) หรือ 64px เมื่อจอ ≤ 900px · `--dock-h` = ทุกอย่างที่เกาะขอบล่างอยู่ตอนนั้น |
 | จุดเปลี่ยนจอ | 900 (มือถือหรือจอกว้าง) · 1000 · 1180 · 1440 |
 
 `--warn` กับ `--danger` เป็นของที่ Narze เพิ่มเอง ก่อนเอาไปใช้เป็นสีตัวอักษรต้องวัด contrast ให้ได้ ≥ 4.5:1 ก่อน
@@ -251,7 +251,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
   - **ภาพไม่ได้อยู่ใน repo นี้** เพราะ repo เป็นสาธารณะ และภาพเป็นงานของศิลปินคนอื่น ใช้ได้แค่ส่วนตัวในวง LAN ก่อน build ให้ก๊อป `art-01.jpg` ถึง `art-16.jpg` ไปไว้ที่ `apps/dashboard/public/art/` (git ไม่ติดตาม) จุดครอปของแต่ละภาพอยู่ใน `apps/dashboard/src/lib/art.ts` ถ้า build โดยมีภาพไม่ครบสิบหกใบ หน้านี้จะแสดง Bot Avatar ปกเพลงจะแสดงลายเรียบ และหน้าเว็บจะไม่ขอไฟล์ภาพเลย
 - **สถานะบอท:** เป็นการ์ดบน Home รวมถึงหน้าของเซิร์ฟเวอร์บนมือถือ และเหนือเพลงในหน้าเพลงบนจอกว้าง เพราะที่นั่น Home พาข้ามไปหน้าเพลง (#199) ขึ้นเฉพาะตอนมีปัญหา (บอทออฟไลน์ หรือต่อไม่ติดเกิน 5 วินาที) ถ้าบอทปกติดีจะไม่กินที่เลย
 - **หน้าเพลง (#207):** ไม่มีอะไรล้อมเพลง ไม่มีการ์ด ขอบ ป้ายสถานะ หรือ avatar มีแค่แสงจาก `--mood` อยู่ข้างหลัง เป็นคอลัมน์เดียวกว้างไม่เกิน 460px อยู่กลางหน้าต่าง: ปก (สี่เหลี่ยมจัตุรัส ไม่เกิน 42% ของความสูงหน้าต่าง) ชื่อเพลงกับศิลปินที่มีกระดิ่งและหัวใจอยู่ทางขวา คนขอเพลงเป็นตัวหนังสือธรรมดา แถบเลื่อนเวลา แล้วเป็นปุ่มสลับคิว · เริ่มใหม่ · พัก · ข้าม · วนซ้ำ และเสียง ใต้นั้นเป็นปุ่มซ่อนคิว และมีปุ่มเลือกห้องเสียงอยู่ข้าง ๆ ตอนที่ยังบอกไม่ได้ว่าเพลงจะไปเล่นห้องไหน ถ้าหน้าต่างเตี้ยกว่าประมาณ 735px ปกจะหดให้ เพื่อให้ปุ่มทุกปุ่มยังอยู่บนจอ ปุ่มควบคุมการเล่นห้ามอยู่ในกล่องที่ scroll ได้
-  - **ดูได้อย่างเดียว:** แถบเวลาบอกตำแหน่ง และมีหนึ่งบรรทัดพร้อมรูปกุญแจบอกว่าต้องทำอะไรถึงจะควบคุมได้ ไม่วาดปุ่มควบคุมเลย
+  - **ดูได้อย่างเดียว:** แถบเวลาบอกตำแหน่ง และมีหนึ่งบรรทัดพร้อมรูปกุญแจบอกว่าต้องทำอะไรถึงจะควบคุมได้ โดยบอกชื่อห้องเสียงที่ต้องเข้า (`เข้าห้องเสียง “ห้องซ้อม” ก่อน แล้วจะสั่งเพลงได้`) เฉพาะห้องที่สมาชิกทุกคนเห็น (#207) ไม่วาดปุ่มควบคุมเลย
   - **ไม่มีเพลงเล่น:** Bot Avatar ข้างหนึ่งประโยคที่บอกว่าทำอะไรต่อได้ ตามด้วย "ห้องนี้เล่นบ่อย" (`Often`: เพลงที่เซิร์ฟเวอร์นี้เล่นบ่อยที่สุดไม่เกินสี่เพลง มีปุ่มเล่นทุกแถว ถ้าไม่มีเพลงก็ไม่แสดง) และปุ่มชุดเดิมอยู่ข้างใต้
   - **กำลังโหลด:** ที่ว่างของปกกับเส้นสามเส้น อยู่ตรงที่เพลงจะมาพอดี
 - **เลย์เอาต์หน้าเพลง (#199):** บนจอกว้างกว่า 900px เลือกได้หนึ่งในสามแบบจากหน้าตั้งค่า เบราว์เซอร์นี้จำค่าที่เลือกไว้ (`narze.songLayout`) ส่วนมือถือใช้หน้าเพลงของตัวเองเสมอ โหลดโค้ดเฉพาะแบบที่เลือก

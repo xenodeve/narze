@@ -1,6 +1,6 @@
 "use client";
 
-import type { ControlPermission, GuildEvent, PlayerState, VoiceEventType } from "@narze/shared";
+import type { GuildEvent, PermissionView, PlayerState, VoiceEventType } from "@narze/shared";
 import { GuildEventTypes, SocketEvents } from "@narze/shared/channels";
 import { EMPTY_SNAPSHOT, type PlayerSnapshot, reducePlayer } from "@narze/shared/queue";
 import { useCallback, useSyncExternalStore } from "react";
@@ -25,7 +25,7 @@ export type PlayerView =
     };
 
 /** The caller's Control Permission in this Guild, kept live by `permission:update` (#101). */
-export type Permission = Pick<ControlPermission, "canControl" | "reason">;
+export type Permission = PermissionView;
 
 const UNKNOWN: Permission = { canControl: false, reason: "not-in-voice" };
 
@@ -165,7 +165,7 @@ function start(guildId: string): Store {
     const update = raw as { guildId?: string } & Permission;
     if (update?.guildId !== guildId) return;
     permitted += 1;
-    permission = { canControl: update.canControl, reason: update.reason };
+    permission = { canControl: update.canControl, reason: update.reason, voice: update.voice };
     patch({ permission });
   };
 

@@ -3,6 +3,7 @@ import {
   type ControlPermission,
   controlPermission,
   type GuildSummary,
+  type PermissionView,
   type PlayerSummary,
   PlayerSummarySchema,
   PublishedVoiceChannelListSchema,
@@ -40,6 +41,13 @@ export function permissionOf(
     botVoiceChannelId: player?.voiceChannelId ?? null,
   });
 }
+
+/** What a user is told of their Control Permission; `voice` as `openVoiceName` gives it. */
+export const permissionView = ({ canControl, reason }: ControlPermission, voice?: string): PermissionView => ({
+  canControl,
+  reason,
+  ...(canControl || !voice ? {} : { voice }),
+});
 
 /** A GuildSummary from parts already read: the stored guild and what the Bot reported about it. */
 export function summarize(
@@ -138,7 +146,10 @@ export class GuildDirectory {
   }
 
   /** Control Permission of one user in one Guild, plus the voice channel they are in. */
-  async permission(discordId: string, guild: StoredGuild): Promise<ControlPermission & { userVoice: string | null }> {
+  async permission(
+    discordId: string,
+    guild: StoredGuild,
+  ): Promise<ControlPermission & { userVoice: string | null; botVoice: string | null }> {
     const [player, userVoice, settings, owner] = await Promise.all([
       this.playerSummary(guild.id),
       this.redis.hget(RedisKeys.voiceStates(guild.id), discordId),
@@ -149,7 +160,11 @@ export class GuildDirectory {
     // connect, so a change of hands must not wait for a reconnect.
     const current = owner ? { ...guild, isOwner: owner === discordId } : guild;
     // Bot Owner: whoever invited the Bot, from Guild Settings (#106, spec #121).
-    return { ...permissionOf(current, player, userVoice, settings?.ownerId === discordId), userVoice };
+    return {
+      ...permissionOf(current, player, userVoice, settings?.ownerId === discordId),
+      userVoice,
+      botVoice: player?.voiceChannelId ?? null,
+    };
   }
 
   /** The Guild's voice channels with members, as the Bot last published them (spec #86). */
@@ -158,12 +173,21 @@ export class GuildDirectory {
   }
 
   /**
-   * The people in one voice channel, when every member of the Guild can see it; nobody when it is
-   * hidden from any role or person, or the Bot did not say (#196).
+   * One voice channel, when every member of the Guild can see it; none when it is hidden from any
+   * role or person, or the Bot did not say (#196).
    */
-  async peopleInOpenVoice(guildId: string, channelId: string | null | undefined): Promise<Requester[]> {
+  private async openVoice(guildId: string, channelId: string | null | undefined) {
+    if (!channelId) return undefined;
     const raw = await this.redis.get(RedisKeys.voiceChannels(guildId));
     const channel = parseJson(PublishedVoiceChannelListSchema, raw)?.find((c) => c.id === channelId);
-    return channel?.visibleToEveryMember === true ? channel.members : [];
+    return channel?.visibleToEveryMember === true ? channel : undefined;
+  }
+
+  async peopleInOpenVoice(guildId: string, channelId: string | null | undefined): Promise<Requester[]> {
+    return (await this.openVoice(guildId, channelId))?.members ?? [];
+  }
+
+  async openVoiceName(guildId: string, channelId: string | null | undefined): Promise<string | undefined> {
+    return (await this.openVoice(guildId, channelId))?.name;
   }
 }

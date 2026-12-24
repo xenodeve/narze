@@ -29,7 +29,7 @@ import type Redis from "ioredis";
 import type { Server, Socket } from "socket.io";
 import { Authenticator, expiryOf, type Identity } from "../auth/authenticator";
 import { CommandRelay } from "../control/command-relay";
-import { GuildDirectory, permissionOf, summarize } from "../guilds/guild-directory";
+import { GuildDirectory, permissionOf, permissionView, summarize } from "../guilds/guild-directory";
 import { PlayerCache } from "../player/player-cache";
 import { Presence } from "../presence/presence";
 import { clientAddress, RateLimiter, type RateLimits } from "../rate-limit";
@@ -242,10 +242,11 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     const player = PlayerSummarySchema.safeParse(event.data);
     if (!player.success) return;
     const listeners = await this.listeners(event.guildId);
-    const [voices, memberCount, settings] = await Promise.all([
+    const [voices, memberCount, settings, voice] = await Promise.all([
       this.directory.userVoices(event.guildId, [...new Set(listeners.map((l) => l.discordId))]),
       this.directory.memberCount(event.guildId),
       this.settings.cached(event.guildId),
+      this.directory.openVoiceName(event.guildId, player.data.voiceChannelId),
     ]);
     // One pass: a Player change moves both the row summary and who may control it.
     for (const { socket, discordId, guild } of listeners) {
@@ -256,8 +257,8 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         SocketEvents.guildSummary,
         summarize(guild, { player: player.data, userVoice, memberCount }, { isBotOwner, avatar: settings?.avatar }),
       );
-      const { canControl, reason } = permissionOf(guild, player.data, userVoice, isBotOwner);
-      socket.emit(SocketEvents.permissionUpdate, { guildId: event.guildId, canControl, reason });
+      const permission = permissionView(permissionOf(guild, player.data, userVoice, isBotOwner), voice);
+      socket.emit(SocketEvents.permissionUpdate, { guildId: event.guildId, ...permission });
     }
   }
 
@@ -303,10 +304,11 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       this.directory.userVoices(guildId, [...new Set(sockets.map((s) => s.discordId))]),
       this.settings.cached(guildId),
     ]);
+    const voice = await this.directory.openVoiceName(guildId, player?.voiceChannelId);
     for (const { socket, discordId, guild } of sockets) {
       const isBotOwner = settings?.ownerId === discordId;
-      const { canControl, reason } = permissionOf(guild, player, voices.get(discordId) ?? null, isBotOwner);
-      socket.emit(SocketEvents.permissionUpdate, { guildId, canControl, reason });
+      const permission = permissionOf(guild, player, voices.get(discordId) ?? null, isBotOwner);
+      socket.emit(SocketEvents.permissionUpdate, { guildId, ...permissionView(permission, voice) });
     }
   }
 

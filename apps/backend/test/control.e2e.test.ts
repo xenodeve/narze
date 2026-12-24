@@ -298,6 +298,34 @@ describe("Control Permission on the server (#101)", () => {
     expect(await res.json()).toEqual([lounge]);
   });
 
+  test("a refused member is told the Bot's channel by name, unless it is hidden from someone (#207)", async () => {
+    const lounge = { id: "80", name: "Lounge", members: [] };
+    const read = async () => {
+      const res = await fetch(`${url}/api/guilds/${GUILD}/player`, {
+        headers: { authorization: `Bearer ${memberSession.access_token}` },
+      });
+      return ((await res.json()) as { permission: unknown }).permission;
+    };
+    await summary({ playing: true, queueLength: 0, voiceChannelId: "80" });
+    await redis.hset(RedisKeys.voiceStates(GUILD), member.id, "81");
+    const socket = await signedIn(memberSession);
+    try {
+      for (const [visibleToEveryMember, voice] of [
+        [true, { voice: "Lounge" }],
+        [false, {}],
+      ] as const) {
+        const pushed = new Promise((resolve) => socket.once(SocketEvents.permissionUpdate, resolve));
+        await voiceUpdate([{ ...lounge, visibleToEveryMember }]);
+        const refused = { canControl: false, reason: "other-voice", ...voice };
+        expect(await Promise.race([pushed, Bun.sleep(2000).then(() => null)])).toEqual({ guildId: GUILD, ...refused });
+        expect(await read()).toEqual(refused);
+      }
+    } finally {
+      await redis.hset(RedisKeys.voiceStates(GUILD), member.id, "80");
+      socket.close();
+    }
+  });
+
   test("a change of hands reaches an open tab within 2 s (permission:update with the Bot's owner, #141)", async () => {
     await summary({ playing: true, queueLength: 0, voiceChannelId: "80" });
     await redis.hdel(RedisKeys.voiceStates(GUILD), owner.id);
