@@ -57,10 +57,12 @@
   font-size: 1.125rem;
 }
 
+/* It starts 4px up, under the head's own edge: a slider that comes first is taller than it looks. */
 .body {
   flex: 1;
   min-height: 0;
-  padding: 4px 16px calc(20px + env(safe-area-inset-bottom));
+  margin-top: -4px;
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
   overflow: hidden auto;
   overscroll-behavior: contain;
 }

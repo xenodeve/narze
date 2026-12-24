@@ -242,6 +242,12 @@
   touch-action: pan-y pinch-zoom;
 }
 
+/* Its lower edge is over the Queue's heading. */
+.volume {
+  position: relative;
+  z-index: 1;
+}
+
 .past {
   margin-top: 8px;
   border-top: 1px solid var(--line);
