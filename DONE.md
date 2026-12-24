@@ -15,7 +15,7 @@
 - **Phone player:** pull-up Queue, folds into the bar, five modes to choose from. **Desktop:** three layouts of the song page.
 - **Songs:** best match first, play now with undo, recent songs, most played by the people in voice (with a sharing setting), History as a timeline.
 - **Data:** `session_tracks`, `guild_songs`, `guild_most_played`, `guild_top_played`, and signed-in clients may only read (`20261224100000_client_read_only.sql`).
-- **Bot (#211, part 1):** after a restart a refused song is dropped alone, and a node that fails its requests no longer costs the Queue Snapshot.
+- **Bot (#211, part 1):** after a restart a refused song is dropped alone, and a node that fails its requests no longer costs the Queue Snapshot, also when Discord answers late. A snapshot that cannot be read costs only its own Guild.
 - **Motion (#208):** one set of durations and curves, written down in `DESIGN.md`; reduced motion turns it off.
 
 **Found on the way:** Playwright recorded a trace of every test, which made the browser suite about twice as slow (24 to 11 minutes) and failed tests that pass without it. It is off outside CI.

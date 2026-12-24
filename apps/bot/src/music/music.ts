@@ -349,6 +349,8 @@ export function createMusic({
     // A snapshot without a current track but with a queue plays the queue's head from the start.
     const [head, ...rest] = snapshot.current ? [snapshot.current, ...snapshot.queue] : snapshot.queue;
     const current = head ? fromStoredTrack(head) : null;
+    // Read before there is a Player: one that cannot be read leaves nothing half built.
+    const upcoming = rest.map(fromStoredTrack);
     const positionMs = snapshot.current ? snapshot.positionMs : 0;
     const player = playerFor(snapshot, snapshot.volume);
     player.set(LOST_AT, positionMs);
@@ -363,7 +365,7 @@ export function createMusic({
       player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
     }
     await player.setRepeatMode(snapshot.repeatMode);
-    if (rest.length > 0) await player.queue.add(rest.map(fromStoredTrack));
+    if (upcoming.length > 0) await player.queue.add(upcoming);
     if (!snapshot.silent) {
       const notice = recoveryNotice(current ? toTrack(current) : null, positionMs, rest.length);
       void notify(snapshot.guildId, snapshot.textChannelId, notice).catch(warn("recovery notice"));
@@ -400,7 +402,7 @@ export function createMusic({
 
   /**
    * Plays the current song from where it was lost. One that the node refuses is dropped, and the next one
-   * plays from its start, as in normal play. False when no song is left.
+   * plays from its start, as in normal play. False when no song is left, or the Player itself is gone.
    */
   async function playOn(player: Player, voice: Player["voice"] | undefined): Promise<boolean> {
     while (player.queue.current) {
@@ -411,6 +413,7 @@ export function createMusic({
         return true;
       } catch (error) {
         if (!(error instanceof Refused)) throw error;
+        if (lavalink.getPlayer(player.guildId) !== player) return false;
         warn(`"${song.info.title}" in ${player.guildId}`)(error);
         player.queue.current = (player.queue.tracks.shift() as LavalinkTrack | undefined) ?? null;
         player.set(LOST_AT, 0);
@@ -441,7 +444,10 @@ export function createMusic({
     }
     try {
       if (!voice) await player.connect();
-      if (!(await playOn(player, voice))) {
+      const playing = await playOn(player, voice);
+      // Told to leave, or moved, meanwhile: nothing more is said or sent for it.
+      if (lavalink.getPlayer(player.guildId) !== player) return;
+      if (!playing) {
         if (song && !is247(player)) {
           await player.destroy();
           return;
@@ -848,6 +854,10 @@ export function createMusic({
         const done = await serial(snapshot.guildId, async () => {
           if (lavalink.getPlayer(snapshot.guildId)) return false;
           return restore(snapshot);
+        }).catch((error: unknown) => {
+          // One Guild's trouble is not the others'.
+          warn(`recover ${snapshot.guildId}`)(error);
+          return false;
         });
         if (done) restored += 1;
       }

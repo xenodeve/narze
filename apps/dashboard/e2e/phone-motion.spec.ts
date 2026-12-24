@@ -365,6 +365,8 @@ test("when the music ends the player goes down out of the way, and the page is t
   });
   await publish(null);
   await expect(bar(page)).toHaveCount(0);
+  // A frame without it is seen, however fast the next song comes.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await publish("Idol");
   await expect(bar(page)).toContainText("Idol");
   await page.waitForTimeout(500);

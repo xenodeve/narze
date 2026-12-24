@@ -573,6 +573,42 @@ describe("a Bot that starts with a node that fails its requests (#211)", () => {
     expect(bot.music.status(PLAYING)?.voiceChannelId).toBe("99");
   }, 30_000);
 
+  test("a snapshot that cannot be read costs only its own Guild", async () => {
+    await threeGuilds();
+    await bot.music.flush();
+    await bot.kill();
+    const [first, ...others] = await snapshots.all();
+    if (!first?.current) throw new Error("the first snapshot has a song");
+    await snapshots.save({ ...first, queue: [{ ...first.current, encoded: "" }] });
+    bot = await startBot(port, snapshots);
+    await until("the others are back", () => others.every((s) => bot.music.status(s.guildId)), 8000);
+    // Nothing half built is left in its way.
+    expect(bot.music.status(first.guildId)).toBeNull();
+    await bot.play(first.guildId, "pretender");
+    await until("a new song plays there", () => fake.player(first.guildId)?.track?.info.title === "Pretender");
+  }, 15_000);
+
+  test("/leave while the node refuses the song sends it no other song", async () => {
+    await threeGuilds();
+    const request = globalThis.fetch;
+    // The node takes its time to answer about a song.
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      const answer = await request(url, init);
+      if (init?.method === "PATCH" && String(init.body).includes('"encoded":"')) await Bun.sleep(300);
+      return answer;
+    }) as typeof fetch;
+    try {
+      await restartInto([400]);
+      await until("the Player is there", () => bot.lavalink.getPlayer(PLAYING)?.queue.current, 8000);
+      await Bun.sleep(100);
+      expect(await bot.music.leave(PLAYING)).toBe(true);
+      await Bun.sleep(800);
+      expect(fake.player(PLAYING)?.track ?? null).toBeNull();
+    } finally {
+      globalThis.fetch = request;
+    }
+  }, 15_000);
+
   test("a paused song the node refuses leaves no pause behind for the next one", async () => {
     await threeGuilds();
     await bot.music.clear(PLAYING);

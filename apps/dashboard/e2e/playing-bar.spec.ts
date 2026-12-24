@@ -341,6 +341,9 @@ test("on a phone the bar sits on the menu and covers neither the page's end nor 
 
   for (const link of ["ค้นหา", "ที่ถูกใจ", "ประวัติ"]) {
     await go(page, link);
+    await expect(
+      page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: link, exact: true }),
+    ).toHaveAttribute("aria-current", "page");
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const content = await box(page.getByTestId("page"));

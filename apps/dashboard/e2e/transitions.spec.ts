@@ -132,6 +132,8 @@ test("while the player loads, the skeleton already has the page's two columns (#
   await expect(skeleton.getByTestId("skeleton-stage")).toBeVisible();
   // The Queue's side is the app shell's (#187), so it is beside the page, not in it.
   await expect(page.getByTestId("queue-column").getByTestId("skeleton-side")).toBeVisible();
+  // No Bot runs here: what says so takes its room from the picture, so it is there first.
+  await expect(page.getByRole("status", { name: "สถานะบอท" })).toContainText("บอทออฟไลน์อยู่");
   // Measure at rest: the page enters scaled from 0.985 about its centre, so a skeleton that shows
   // within those 260 ms sits up to ~7 px off its resting edge (#180).
   await page.getByTestId("page").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));

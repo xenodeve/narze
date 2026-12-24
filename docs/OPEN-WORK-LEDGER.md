@@ -24,6 +24,7 @@ decision) · 🔴 **UNTRACKED** (MD-only, no GitHub issue — highest miss-risk)
 | Dashboard redesign — PRD #184 (#185–#199, look #207, motion #208, system tests #209) on `feat/184-redesign` | 🟡 | the developer looks at the demo beside the design and agrees (#207) | Merge as one PR, then roll out in the order in `DONE.md` |
 | Check the redesign on a real phone, with real voice and real Spotify (#200) | 🟡 | a person with the devices | Work through the list in #200 |
 | A publish caught by a Redis drop can hold a server's commands (#211, part 2; part 1 is done on the branch) | 🟢 | merge of #184 | Reproduce first |
+| `/join` to another channel can end with no Player when Discord answers late; commands accepted and ignored while a lost Player comes back (#213, older than the redesign) | 🟢 | merge of #184 | Try `/join` on a real server first |
 | Small faults left after the redesign review (#212) and quick playlist edits that store the wrong thing (#210) | 🟢 | merge of #184 | One test per fault, red first |
 
 ## Track 2 — repo operating layer
