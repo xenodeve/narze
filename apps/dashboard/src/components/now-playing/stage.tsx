@@ -2,7 +2,7 @@
 
 import { Notification01Icon } from "@hugeicons/core-free-icons";
 import type { AvatarOutfit, PlayerState } from "@narze/shared";
-import { type CSSProperties, type ReactNode, useEffect } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useState } from "react";
 import { Controls } from "@/components/controls";
 import { LockReason } from "@/components/controls/parts";
 import { Artwork, useCover } from "@/components/cover";
@@ -32,6 +32,7 @@ export function Stage({
   layout,
   outfit,
   idle,
+  box,
 }: {
   guildId: string;
   /** Null: no Player at all. */
@@ -43,6 +44,8 @@ export function Stage({
   outfit?: AvatarOutfit;
   /** Under the Bot at rest: what to do about it. */
   idle?: ReactNode;
+  /** A song's words and controls. Not the resting stage: with no picture beside it, a fade is an empty stage. */
+  box?: RefObject<HTMLDivElement | null>;
 }) {
   const notify = useNotifyChoice(guildId);
   const playback = usePlayback(guildId, state);
@@ -53,19 +56,23 @@ export function Stage({
   useEffect(() => dismiss(), [track?.uri, dismiss]);
   const [picture, failPicture] = useCover(track?.artworkUrl, track?.uri ?? "");
   const mood = useMood(track, track ? picture?.src : undefined);
+  const playing = track !== null;
+  const [was, setWas] = useState({ playing, phase: false });
+  if (was.playing !== playing) setWas({ playing, phase: true });
 
   return (
     <section
       className={styles.stage}
       data-layout={layout}
       data-playing={track ? "" : undefined}
+      data-phase={was.phase || undefined}
       style={{ "--mood": mood } as CSSProperties}
       aria-labelledby="now-title"
     >
       {state && track ? (
         <>
           <Artwork className={styles.art} picture={picture} fail={failPicture} />
-          <div className={styles.ctl}>
+          <div ref={box} className={styles.ctl}>
             <Meta track={track}>
               <IconButton
                 icon={Notification01Icon}

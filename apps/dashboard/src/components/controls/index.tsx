@@ -1,7 +1,7 @@
 "use client";
 
 import type { PlayerState } from "@narze/shared";
-import { useRef } from "react";
+import { useFade } from "@/lib/use-fade";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import type { usePlayback } from "@/lib/use-playback";
 import type { Permission } from "@/lib/use-player";
@@ -22,7 +22,7 @@ interface ControlsProps {
  */
 export function Controls({ state, permission, playback, big }: ControlsProps) {
   const { message, run } = playback;
-  const root = useRef<HTMLDivElement>(null);
+  const root = useFade<HTMLDivElement>(permission.canControl);
   useFocusHandover(root);
 
   return (
@@ -36,7 +36,7 @@ export function Controls({ state, permission, playback, big }: ControlsProps) {
         <LockReason permission={permission} testId="control-reason" />
       )}
       {message ? (
-        <p role="alert" className={styles.message} data-testid="control-message">
+        <p role="alert" className={`enter ${styles.message}`} data-testid="control-message">
           {message}
         </p>
       ) : null}

@@ -6,7 +6,7 @@
   flex-direction: column;
   gap: 2px;
   align-self: start;
-  height: calc(100dvh - var(--dock-h));
+  height: 100dvh;
   padding: 16px 10px;
   border-right: 1px solid var(--line);
   /* A sticky box is a layer of its own: without a ground its letters lose their subpixel edges. */
@@ -19,6 +19,9 @@
   align-items: center;
   color: var(--ink-2);
   text-decoration: none;
+  transition:
+    background-color var(--t1) var(--ease),
+    color var(--t1) var(--ease);
 }
 
 .link[aria-current] {
@@ -44,11 +47,15 @@
   }
 }
 
+.side .link:active {
+  background: var(--press);
+}
+
 /* Only the servers scroll, so the four pages, the account and Settings are always in view. */
 .servers {
   flex: 1;
   min-height: 0;
-  margin-top: 14px;
+  margin: 14px 0 var(--dock-h);
   padding-bottom: 12px;
   overflow: hidden auto;
   scrollbar-color: var(--line) transparent;
@@ -59,15 +66,35 @@
   padding-left: 10px;
 }
 
+/* The account and Settings stand on the playing bar, and glide when it comes or goes; one that is there from the
+   start of a page has no `data-enter`. */
+.servers ~ * {
+  translate: 0 calc(-1 * var(--dock-h));
+  transition:
+    background-color var(--t1) var(--ease),
+    color var(--t1) var(--ease),
+    translate var(--t2) var(--ease);
+}
+
+:global(:root:has([data-playing-bar]:not([data-enter]))) .servers ~ * {
+  transition-property: background-color, color;
+}
+
 /* Too short for that (a large phone held sideways): the whole menu scrolls instead. */
 @media (max-height: 520px) {
   .side {
+    height: calc(100dvh - var(--dock-h));
     overflow-y: auto;
   }
 
   .servers {
     flex: none;
+    margin-bottom: 0;
     overflow: visible;
+  }
+
+  .servers ~ * {
+    translate: none;
   }
 }
 
@@ -112,6 +139,14 @@
   justify-content: center;
   gap: 2px;
   font-size: 0.75rem;
+}
+
+.bottom :global(.ico) {
+  transition: scale var(--t1) var(--ease);
+}
+
+.bottom .link:active :global(.ico) {
+  scale: 0.88;
 }
 
 @media (max-width: 900px) {

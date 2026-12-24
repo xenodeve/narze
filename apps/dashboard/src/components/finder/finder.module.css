@@ -3,6 +3,17 @@
   display: contents;
 }
 
+/* `.enter` (ui.css), each time they are back: `.rest` has no box to fade. */
+.rest > * {
+  transition: opacity var(--t1) var(--ease);
+}
+
+@starting-style {
+  .rest > * {
+    opacity: 0;
+  }
+}
+
 .link {
   padding-block: 8px;
 }

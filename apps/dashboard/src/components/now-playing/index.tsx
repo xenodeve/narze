@@ -2,12 +2,14 @@
 
 import { MusicNote01Icon } from "@hugeicons/core-free-icons";
 import dynamic from "next/dynamic";
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { Icon } from "@/components/icon";
 import { LoadError } from "@/components/load-error";
 import { Skeleton } from "@/components/skeleton";
 import { setQueueHidden, useQueueHidden } from "@/lib/queue-hidden";
 import { useGuildSettings } from "@/lib/settings";
+import { EASE_SOFT, lift, play } from "@/lib/slide";
+import { useFade } from "@/lib/use-fade";
 import { usePlayer } from "@/lib/use-player";
 import styles from "./now-playing.module.css";
 import { Stage, type StageLayout } from "./stage";
@@ -42,11 +44,20 @@ function PlayerSkeleton({ layout = "sheet" }: { layout?: StageLayout }) {
   );
 }
 
-/** Hides and shows the Queue beside the song page (#189). */
+/** Hides and shows the Queue beside the song page (#189); the song glides to its new middle. */
 function QueueToggle() {
   const hidden = useQueueHidden();
+  const toggle = (e: MouseEvent<HTMLButtonElement>) => {
+    const land = [...(e.currentTarget.closest(`.${styles.page}`)?.children ?? [])].map(lift);
+    setQueueHidden(!hidden);
+    requestAnimationFrame(() => {
+      for (const to of land) to(420, EASE_SOFT);
+      const column = document.querySelector("[data-queue-column]");
+      if (hidden && column) play(column, { opacity: 0, transform: "translateX(24px)" });
+    });
+  };
   return (
-    <button type="button" className="btn" aria-expanded={!hidden} onClick={() => setQueueHidden(!hidden)}>
+    <button type="button" className="btn" aria-expanded={!hidden} onClick={toggle}>
       <Icon icon={MusicNote01Icon} />
       {hidden ? "เปิดคิว" : "ซ่อนคิว"}
     </button>
@@ -69,6 +80,7 @@ export function NowPlaying({
 }) {
   const view = usePlayer(guildId, userId);
   const [settings] = useGuildSettings(guildId);
+  const box = useFade<HTMLDivElement>(view.status);
   if (view.status === "loading") return <PlayerSkeleton layout={layout} />;
   if (view.status !== "ready") {
     return (
@@ -93,6 +105,7 @@ export function NowPlaying({
       permission={permission}
       voice={voice}
       layout={layout}
+      box={box}
       outfit={settings.status === "ready" ? settings.view.settings.avatar : undefined}
       idle={layout === "sheet" ? <Often key={guildId} guildId={guildId} /> : voiceChoice}
     />

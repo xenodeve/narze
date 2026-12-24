@@ -226,7 +226,7 @@ export function EmptyQueue({
     />
   );
   return (
-    <div ref={root} className={styles.invite} data-testid="empty-queue">
+    <div ref={root} className={`enter ${styles.invite}`} data-testid="empty-queue">
       <p className="sub">
         {canControl
           ? `ค้นหาเพลงที่อยากฟัง${some ? " หรือหยิบเพลงที่เพื่อนในห้องฟังกัน" : ""}`

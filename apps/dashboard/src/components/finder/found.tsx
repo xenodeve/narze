@@ -20,14 +20,14 @@ export function Found({ guildId, query }: { guildId: string; query: string }) {
   const play = (song: PlayTarget) => addSong({ id: guildId }, song);
   if (isLink(query)) {
     return (
-      <div className={styles.link}>
+      <div className={`enter ${styles.link}`}>
         <LinkPlay link={query} onPlay={play} />
       </div>
     );
   }
   if (found?.tracks.length) {
     return (
-      <ul aria-label="ผลค้นหา" aria-busy={searching || undefined}>
+      <ul className="enter" aria-label="ผลค้นหา" aria-busy={searching || undefined}>
         {found.tracks.map((t) => (
           <PickRow
             key={`${t.id}-${t.uri}`}
@@ -42,7 +42,7 @@ export function Found({ guildId, query }: { guildId: string; query: string }) {
   if (searching) return <Waiting />;
   if (failed) return <LoadError onRetry={retry}>ค้นหาไม่สำเร็จ</LoadError>;
   return found || none ? (
-    <p role="status" className="empty">
+    <p role="status" className="empty enter">
       ไม่เจอ “{(found ?? none)?.query}” ลองคำอื่น หรือวางลิงก์
     </p>
   ) : null;

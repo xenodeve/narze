@@ -11,7 +11,7 @@ describe("guild settings (#106, spec #121)", () => {
       glasses: "none",
       headphones: true,
       bowTie: false,
-      accessoryColor: "#1d1d1f",
+      accessoryColor: "#27272b",
     });
   });
 

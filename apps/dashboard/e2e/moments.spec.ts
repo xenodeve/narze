@@ -341,7 +341,9 @@ test("the song's words change together, once per song; nothing else that happens
 
   await page.reload();
   await expect(page.getByTestId("now-title")).toHaveText("Idol");
-  expect((await started(page)).filter(([what]) => what === "script" || what === "swap")).toEqual([]);
+  // What a skeleton stood for fades in as one box (`_ctl`); the words have no motion of their own.
+  const played = (await started(page)).filter(([, where]) => !where.endsWith("_ctl"));
+  expect(played.filter(([what]) => what === "script" || what === "swap")).toEqual([]);
 });
 
 test("with less motion asked for, the next song is simply there", async ({ page }) => {
