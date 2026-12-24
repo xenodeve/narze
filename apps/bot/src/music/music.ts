@@ -878,7 +878,9 @@ export function createMusic({
         // /play that got there first started a Player of its own: that one wins.
         const done = await serial(snapshot.guildId, async () => {
           if (lavalink.getPlayer(snapshot.guildId)) return false;
-          return restore(snapshot);
+          // Its Player may have left since the snapshots were read: then this one is cleared.
+          const kept = await snapshots.get(snapshot.guildId);
+          return kept !== null && restore(kept);
         }).catch((error: unknown) => {
           // One Guild's trouble is not the others'.
           warn(`recover ${snapshot.guildId}`)(error);

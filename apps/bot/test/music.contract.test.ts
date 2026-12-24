@@ -853,6 +853,27 @@ describe("Queue Recovery after a restart (#103, spec #21, #35, #123)", () => {
     expect(gone).toEqual([GUILD]);
   });
 
+  test("a Player that leaves while Queue Recovery looks round does not come back (#213)", async () => {
+    const snapshots = await snapshotsDir();
+    let left = async () => {};
+    music = engine(lavalink, {
+      ...snapshots,
+      all: async () => {
+        const found = await snapshots.all();
+        await left();
+        return found;
+      },
+    });
+    await play("lemon");
+    await music.flush();
+    left = async () => {
+      expect(await music.leave(GUILD)).toBe(true);
+    };
+    expect(await music.recover()).toBe(0);
+    expect(lavalink.getPlayer(GUILD)).toBeUndefined();
+    expect(await snapshots.all()).toEqual([]);
+  });
+
   test("a restarted Bot restores the queue, current track, position and 24/7", async () => {
     const snapshots = await snapshotsDir();
     music = engine(lavalink, snapshots);
