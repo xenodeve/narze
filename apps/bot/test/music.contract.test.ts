@@ -375,6 +375,44 @@ describe("queue editing on the engine (#102)", () => {
     expect(notices.filter((n) => n.notice.description?.includes("Gurenge"))).toHaveLength(0);
   });
 
+  describe("undoing a song added to the queue (#207)", () => {
+    const added = async (query: string) => {
+      const result = await play(query);
+      if (!("undo" in result) || !result.undo) throw new Error(`nothing to undo: ${JSON.stringify(result)}`);
+      return result.undo;
+    };
+    const queued = async () => (await stored())?.queue.map((t) => t.title);
+
+    test("only that song goes, wherever it is by then, and once", async () => {
+      await play("lemon");
+      await play("idol");
+      const undo = await added("idol");
+      await play("gurenge");
+      await music.move(GUILD, 1, 0, "https://music.youtube.com/watch?v=idol");
+      await music.setLoop(GUILD, "queue");
+      expect(await music.undo(GUILD, undo)).toBe("ok");
+      expect(await queued()).toEqual(["Idol", "Gurenge"]);
+      expect(await music.undo(GUILD, undo)).toBe("undo-gone");
+      expect(await queued()).toEqual(["Idol", "Gurenge"]);
+    });
+
+    test("a playlist goes as a whole", async () => {
+      await play("lemon");
+      await play("idol");
+      expect(await music.undo(GUILD, await added(PLAYLIST_URL))).toBe("ok");
+      expect(await queued()).toEqual(["Idol"]);
+    });
+
+    test("a song that plays by then stays", async () => {
+      await play("lemon");
+      const undo = await added("idol");
+      await music.skip(GUILD);
+      await eventually(stored, (s) => s?.current?.title === "Idol");
+      expect(await music.undo(GUILD, undo)).toBe("undo-gone");
+      expect((await stored())?.current?.title).toBe("Idol");
+    });
+  });
+
   describe("undoing a play now (#191)", () => {
     const cutWith = async (query: string): Promise<string> => {
       const result = await music.play({
@@ -407,13 +445,13 @@ describe("queue editing on the engine (#102)", () => {
       await lemonAt100s();
       const undo = await cutWith("gurenge");
       const cut = await current("Gurenge");
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+      expect(await music.undo(GUILD, undo)).toBe("ok");
       const back = await current("Lemon");
       near(100_000);
       expect(back?.positionMs).toBeGreaterThanOrEqual(100_000);
       expect(back?.queue.map((t) => t.title)).toEqual(["Idol"]);
       expect(back?.revision).toBe((cut?.revision ?? 0) + 1);
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-gone");
+      expect(await music.undo(GUILD, undo)).toBe("undo-gone");
       expect((await stored())?.current?.title).toBe("Lemon");
     });
 
@@ -423,7 +461,7 @@ describe("queue editing on the engine (#102)", () => {
       const undo = await cutWith("gurenge");
       await current("Gurenge");
       expect(await queued()).toEqual(["Idol", "Lemon"]);
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+      expect(await music.undo(GUILD, undo)).toBe("ok");
       await current("Lemon");
       expect(await queued()).toEqual(["Idol"]);
       near(100_000);
@@ -435,7 +473,7 @@ describe("queue editing on the engine (#102)", () => {
       const undo = await cutWith("gurenge");
       await current("Gurenge");
       await music.setLoop(GUILD, "off");
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+      expect(await music.undo(GUILD, undo)).toBe("ok");
       await current("Lemon");
       expect(await queued()).toEqual(["Idol"]);
     });
@@ -445,13 +483,13 @@ describe("queue editing on the engine (#102)", () => {
       const undo = await cutWith("gurenge");
       await current("Gurenge");
       await play("pretender");
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-changed");
+      expect(await music.undo(GUILD, undo)).toBe("undo-changed");
       await eventually(stored, (s) => s?.queue.length === 2);
       expect((await stored())?.current?.title).toBe("Gurenge");
       expect(await queued()).toEqual(["Idol", "Pretender"]);
       await music.skip(GUILD);
       await current("Idol");
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-changed");
+      expect(await music.undo(GUILD, undo)).toBe("undo-changed");
     });
 
     test("only the latest play now can be undone, by the id it was given", async () => {
@@ -460,9 +498,9 @@ describe("queue editing on the engine (#102)", () => {
       await current("Gurenge");
       const second = await cutWith("pretender");
       await current("Pretender");
-      expect(await music.undoPlayNow(GUILD, first)).toBe("undo-gone");
-      expect(await music.undoPlayNow(GUILD, "guess")).toBe("undo-gone");
-      expect(await music.undoPlayNow(GUILD, second)).toBe("ok");
+      expect(await music.undo(GUILD, first)).toBe("undo-gone");
+      expect(await music.undo(GUILD, "guess")).toBe("undo-gone");
+      expect(await music.undo(GUILD, second)).toBe("ok");
       await current("Gurenge");
     });
 
@@ -471,9 +509,9 @@ describe("queue editing on the engine (#102)", () => {
       const undo = await cutWith("gurenge");
       await current("Gurenge");
       await music.leave(GUILD);
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-gone");
+      expect(await music.undo(GUILD, undo)).toBe("undo-gone");
       await play("lemon");
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-gone");
+      expect(await music.undo(GUILD, undo)).toBe("undo-gone");
     });
 
     describe("when the song that cut cannot be loaded", () => {
@@ -495,7 +533,7 @@ describe("queue editing on the engine (#102)", () => {
         expect(back?.current?.title).toBe("Lemon");
         near(100_000);
         // It is back already, so there is nothing left to undo.
-        expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-gone");
+        expect(await music.undo(GUILD, undo)).toBe("undo-gone");
         // Once only: when it cannot be loaded either, the queue ends as always.
         fake.failTrack(GUILD);
         if (stay) expect((await eventually(stored, (s) => s?.current === null))?.current).toBeNull();
@@ -508,11 +546,11 @@ describe("queue editing on the engine (#102)", () => {
         await current("Gurenge");
         fake.failTrack(GUILD);
         await current("Idol");
-        expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+        expect(await music.undo(GUILD, undo)).toBe("ok");
         await current("Lemon");
         expect(await queued()).toEqual(["Idol"]);
         near(100_000);
-        expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-gone");
+        expect(await music.undo(GUILD, undo)).toBe("undo-gone");
       });
 
       test("the queue looping: the failed song leaves it, and the cut song is not in it twice", async () => {
@@ -523,7 +561,7 @@ describe("queue editing on the engine (#102)", () => {
         fake.failTrack(GUILD);
         await current("Idol");
         expect(await queued()).toEqual(["Lemon", "Gurenge"]);
-        expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+        expect(await music.undo(GUILD, undo)).toBe("ok");
         await current("Lemon");
         expect(await queued()).toEqual(["Idol"]);
         near(100_000);
@@ -533,7 +571,7 @@ describe("queue editing on the engine (#102)", () => {
         const undo = await aloneThenFailed(() => music.setLoop(GUILD, "queue"));
         await eventually(queued, (q) => q?.[0] === "Gurenge");
         expect((await stored())?.current?.title).toBe("Lemon");
-        expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+        expect(await music.undo(GUILD, undo)).toBe("ok");
         await eventually(queued, (q) => q?.length === 0);
         expect((await stored())?.current?.title).toBe("Lemon");
         expect(await queued()).toEqual([]);
@@ -562,11 +600,11 @@ describe("queue editing on the engine (#102)", () => {
         fake.failTrack(GUILD);
         await current("Idol");
         await play("pretender");
-        expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-changed");
+        expect(await music.undo(GUILD, undo)).toBe("undo-changed");
         await music.remove(GUILD, 1, CATALOG[3]?.uri ?? "");
         await music.skip(GUILD);
         await current("Lemon");
-        expect(await music.undoPlayNow(GUILD, undo)).toBe("undo-changed");
+        expect(await music.undo(GUILD, undo)).toBe("undo-changed");
       });
     });
 
@@ -591,7 +629,7 @@ describe("queue editing on the engine (#102)", () => {
       if (player) player.lastPositionChange = Date.now() - 4000;
       const undo = await cutWith("gurenge");
       await current("Gurenge");
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+      expect(await music.undo(GUILD, undo)).toBe("ok");
       await current("Lemon");
       near(100_000);
       expect(fake.player(GUILD)?.paused).toBe(false);
@@ -629,7 +667,7 @@ describe("queue editing on the engine (#102)", () => {
         (s) => s?.current?.artworkUrl === "https://img.test/art.png" && s.current.title === "Gurenge",
       );
       const [searches, said] = [fake.searches().length, notices.length];
-      expect(await music.undoPlayNow(GUILD, undo)).toBe("ok");
+      expect(await music.undo(GUILD, undo)).toBe("ok");
       await current("Lemon");
       await eventually(
         () => plays.length,

@@ -33,14 +33,7 @@ export const toastOf = (text: string, action?: ToastAction): ToastMessage => ({
   action,
 });
 
-interface ToastProps {
-  message: ToastMessage | null;
-  onDone: () => void;
-  /** Under the top bar instead: over the song page, whose controls are at the bottom (#193). */
-  top?: boolean;
-}
-
-export function Toast({ message, onDone, top }: ToastProps) {
+export function Toast({ message, onDone }: { message: ToastMessage | null; onDone: () => void }) {
   const id = message?.id;
   const shownMs = message?.action ? SHOWN_WITH_ACTION_MS : SHOWN_MS;
   /** The message whose button is under the pointer or focused: it does not leave from there. */
@@ -51,19 +44,19 @@ export function Toast({ message, onDone, top }: ToastProps) {
     return () => clearTimeout(timer);
   }, [id, held, shownMs, onDone]);
   return (
-    <div className={`${styles.region} ${top ? styles.top : ""}`} role="status" aria-live="polite">
+    <div className={styles.region} role="status" aria-live="polite">
       <MotionConfig reducedMotion="user">
         <AnimatePresence mode="wait">
           {message ? (
             <motion.p
               key={message.id}
-              className={`${styles.toast} ${message.action ? styles.withAction : ""}`}
+              className={styles.toast}
               initial={{ opacity: 0, y: 8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 4, scale: 0.98 }}
               transition={{ duration: 0.24, ease: EASE }}
             >
-              {message.text}
+              <span>{message.text}</span>
               {message.action ? (
                 <button
                   type="button"

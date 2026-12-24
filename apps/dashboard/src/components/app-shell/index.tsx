@@ -168,8 +168,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
       ) : null}
       {userId ? <Landing userId={userId} pathname={pathname} /> : null}
-      {/* On a phone, clear of the controls at the bottom of the player. */}
-      {userId ? <AddedToast key={userId} top={!wide && (songPage || covered)} /> : null}
+      {userId ? <AddedToast key={userId} guildId={room} /> : null}
       {session.status === "signed-in" ? <BottomNav inert={covered} /> : null}
     </div>
   );

@@ -15,9 +15,9 @@ export type { ControlAck };
 export async function sendCommand(guildId: string, command: PlayerAction): Promise<ControlAck> {
   const token = currentAccessToken();
   if (!token) return { ok: false, error: "unauthorized" };
-  const socket = await getSocket();
   const request: ControlRequest = { guildId, command, token };
   try {
+    const socket = await getSocket();
     return (await socket.timeout(7000).emitWithAck(SocketEvents.playerCommand, request)) as ControlAck;
   } catch {
     return { ok: false, error: "timeout" };
@@ -52,7 +52,7 @@ export const ERROR_TH: Record<string, string> = {
   invalid: "คำสั่งไม่ถูกต้อง",
   "invalid-index": "ไม่พบเพลงนี้ในคิวแล้ว",
   stale: "คิวเปลี่ยนไประหว่างนั้น ลองอีกครั้ง",
-  "undo-gone": "เลิกทำไปแล้ว หรือมีคนเล่นเพลงอื่นแทนแล้ว",
+  "undo-gone": "เลิกทำไปแล้ว หรือเพลงนี้ไม่อยู่ในคิวแล้ว",
   "undo-changed": "คิวเปลี่ยนไปแล้ว",
   failed: "ทำไม่สำเร็จ ลองอีกครั้ง",
 };
@@ -63,15 +63,12 @@ export const ERROR_TH: Record<string, string> = {
  */
 export type PlayHow = "add" | "next" | "now";
 
-/**
- * Adds a track or link to a Guild's queue from a browse page or the Search tab (#105). `undo` comes
- * back from a play now that cut a song.
- */
+/** Adds a track or link to a Guild's queue (#105). `undo` and `place` are the Bot's (ControlAck). */
 export async function playInGuild(
   guildId: string,
   query: string,
   how: PlayHow = "add",
-): Promise<{ ok: boolean; text: string | null; undo?: string }> {
+): Promise<{ ok: boolean; text: string | null; undo?: string; place?: number }> {
   const send = (voiceChannelId: string | null) =>
     sendCommand(guildId, { action: "play", query, next: how === "next", now: how === "now", voiceChannelId });
   const chooser = voiceChannelOf(guildId);
@@ -81,15 +78,13 @@ export async function playInGuild(
     const channel = await chooser?.ask();
     if (channel) ack = await send(channel);
   }
-  return ack.ok ? { ok: true, text: null, undo: ack.undo } : { ok: false, text: explain(ack) };
+  return ack.ok ? { ok: true, text: null, undo: ack.undo, place: ack.place } : { ok: false, text: explain(ack) };
 }
 
-/** Brings back the song a play now cut (#191); says how it went. */
-export async function undoPlayNow(guildId: string, id: string): Promise<{ ok: boolean; text: string }> {
-  const ack = await sendCommand(guildId, { action: "undoPlayNow", id });
-  return ack.ok
-    ? { ok: true, text: "กลับไปเล่นเพลงเดิมต่อแล้ว" }
-    : { ok: false, text: `เลิกทำไม่ได้: ${explain(ack) ?? "ลองอีกครั้ง"}` };
+/** Takes back one play (#191, #207); says why when it cannot, else null. */
+export async function undoPlay(guildId: string, id: string): Promise<string | null> {
+  const ack = await sendCommand(guildId, { action: "undo", id });
+  return ack.ok ? null : `เลิกทำไม่ได้: ${explain(ack)}`;
 }
 
 export function explain(ack: ControlAck): string | null {

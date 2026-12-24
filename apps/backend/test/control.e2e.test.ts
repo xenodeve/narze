@@ -73,6 +73,7 @@ const command = (socket: Socket, body: unknown, token = tokens.get(socket)) =>
     reason?: string;
     error?: string;
     undo?: string;
+    place?: number;
   }>;
 
 beforeAll(async () => {
@@ -157,7 +158,7 @@ describe("Control Permission on the server (#101)", () => {
     const now = { action: "play", query: "x", next: false, now: true, voiceChannelId: null };
     const outsider = await signedIn(memberSession);
     const before = relayed.length;
-    for (const body of [now, { action: "undoPlayNow", id: "u1" }]) {
+    for (const body of [now, { action: "undo", id: "u1" }]) {
       expect(await command(outsider, body)).toMatchObject({ ok: false, reason: "not-in-voice" });
     }
     expect(relayed.length).toBe(before);
@@ -165,12 +166,12 @@ describe("Control Permission on the server (#101)", () => {
 
     const socket = await signedIn(ownerSession);
     try {
-      answer = { ok: true, undo: "u1" };
-      expect(await command(socket, now)).toEqual({ ok: true, undo: "u1" });
+      answer = { ok: true, undo: "u1", place: 8 };
+      expect(await command(socket, now)).toEqual({ ok: true, undo: "u1", place: 8 });
       expect(relayed.at(-1)?.command).toMatchObject({ action: "play", now: true });
       answer = { ok: false, error: "undo-changed" };
-      expect(await command(socket, { action: "undoPlayNow", id: "u1" })).toEqual({ ok: false, error: "undo-changed" });
-      expect(relayed.at(-1)?.command).toEqual({ action: "undoPlayNow", id: "u1" });
+      expect(await command(socket, { action: "undo", id: "u1" })).toEqual({ ok: false, error: "undo-changed" });
+      expect(relayed.at(-1)?.command).toEqual({ action: "undo", id: "u1" });
     } finally {
       answer = { ok: true };
       socket.close();
@@ -295,6 +296,34 @@ describe("Control Permission on the server (#101)", () => {
       headers: { authorization: `Bearer ${memberSession.access_token}` },
     });
     expect(await res.json()).toEqual([lounge]);
+  });
+
+  test("a refused member is told the Bot's channel by name, unless it is hidden from someone (#207)", async () => {
+    const lounge = { id: "80", name: "Lounge", members: [] };
+    const read = async () => {
+      const res = await fetch(`${url}/api/guilds/${GUILD}/player`, {
+        headers: { authorization: `Bearer ${memberSession.access_token}` },
+      });
+      return ((await res.json()) as { permission: unknown }).permission;
+    };
+    await summary({ playing: true, queueLength: 0, voiceChannelId: "80" });
+    await redis.hset(RedisKeys.voiceStates(GUILD), member.id, "81");
+    const socket = await signedIn(memberSession);
+    try {
+      for (const [visibleToEveryMember, voice] of [
+        [true, { voice: "Lounge" }],
+        [false, {}],
+      ] as const) {
+        const pushed = new Promise((resolve) => socket.once(SocketEvents.permissionUpdate, resolve));
+        await voiceUpdate([{ ...lounge, visibleToEveryMember }]);
+        const refused = { canControl: false, reason: "other-voice", ...voice };
+        expect(await Promise.race([pushed, Bun.sleep(2000).then(() => null)])).toEqual({ guildId: GUILD, ...refused });
+        expect(await read()).toEqual(refused);
+      }
+    } finally {
+      await redis.hset(RedisKeys.voiceStates(GUILD), member.id, "80");
+      socket.close();
+    }
   });
 
   test("a change of hands reaches an open tab within 2 s (permission:update with the Bot's owner, #141)", async () => {

@@ -9,10 +9,9 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Cover } from "@/components/cover";
 import { Icon, IconButton } from "@/components/icon";
-import { ADDED } from "@/components/now-playing/quick-add";
 import { formatTime } from "@/components/now-playing/seek";
 import { SkeletonRows } from "@/components/skeleton";
-import { explain, playInGuild, sendCommand } from "@/lib/control";
+import { explain, sendCommand } from "@/lib/control";
 import { thaiTime } from "@/lib/format";
 import { keysOf } from "@/lib/queue-keys";
 import { useTokenHex } from "@/lib/tokens";
@@ -91,15 +90,6 @@ export function QueuePanel({
     } else if (guess) {
       setTimeout(() => setOptimistic((current) => (current === guess ? null : current)), GUESS_TIMEOUT_MS);
     }
-  };
-
-  /** From the empty Queue's songs, in the words of the quick-add (#195). The row that comes shows it was added. */
-  const add = async (title: string, uri: string) => {
-    setMessage(null);
-    setAnnounce("");
-    const result = await playInGuild(guildId, uri);
-    if (result.ok) setAnnounce(ADDED.add(title));
-    else setMessage(result.text ?? "เพิ่มไม่สำเร็จ");
   };
 
   /** Every edit names its track: an index alone may point at another one by the time it lands. */
@@ -218,7 +208,7 @@ export function QueuePanel({
         <h2 ref={heading} id="queue-title" tabIndex={-1}>
           {shown.length > 0 ? (
             <>
-              ถัดไป <span className="num">{shown.length} เพลง</span>
+              ถัดไป<span className="num"> {shown.length} เพลง</span>
             </>
           ) : !canEdit ? (
             "ยังไม่มีเพลงต่อไป"
@@ -242,9 +232,7 @@ export function QueuePanel({
           {message}
         </p>
       ) : null}
-      {shown.length === 0 ? (
-        <EmptyQueue key={guildId} guildId={guildId} state={state} permission={permission} onAdd={add} />
-      ) : null}
+      {shown.length === 0 ? <EmptyQueue key={guildId} guildId={guildId} state={state} permission={permission} /> : null}
       {/* Always here, so the last row folds away like any other. */}
       <ol ref={list} data-testid="queue">
         {/* DESIGN.md §7 (#174): a new track drops in (`row`), a removed one folds away, a reorder

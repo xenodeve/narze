@@ -28,7 +28,7 @@ describe("Player commands relayed Backend → Bot (#101)", () => {
       { action: "clear" },
       // Play now is an addition (#191): a play without it, as above, still parses.
       { action: "play", query: "lemon", next: false, now: true, voiceChannelId: null },
-      { action: "undoPlayNow", id: "6f1c1e1e-2d55-4a7e-9a50-3a0d9d1f8b11" },
+      { action: "undo", id: "6f1c1e1e-2d55-4a7e-9a50-3a0d9d1f8b11" },
     ]) {
       expect(PlayerCommandSchema.safeParse(command(body)).success).toBe(true);
     }
@@ -46,9 +46,9 @@ describe("Player commands relayed Backend → Bot (#101)", () => {
       // Queue edits name the track they mean: an index alone goes stale when the queue moves (#102).
       { action: "remove", index: 0 },
       { action: "skipTo", index: 2 },
-      // An undo names the play now it undoes (#191).
-      { action: "undoPlayNow" },
-      { action: "undoPlayNow", id: "" },
+      // An undo names what it undoes (#191).
+      { action: "undo" },
+      { action: "undo", id: "" },
     ]) {
       expect(PlayerCommandSchema.safeParse(command(body)).success).toBe(false);
     }
@@ -59,7 +59,8 @@ describe("Player commands relayed Backend → Bot (#101)", () => {
   test("a result names its command and says whether it worked", () => {
     expect(CommandResultSchema.safeParse({ id: "x", ok: false, error: "not-found" }).success).toBe(true);
     expect(CommandResultSchema.safeParse({ id: "x" }).success).toBe(false);
-    expect(CommandResultSchema.parse({ id: "x", ok: true, undo: "u" })).toEqual({ id: "x", ok: true, undo: "u" });
+    const added = { id: "x", ok: true, undo: "u", place: 8 };
+    expect(CommandResultSchema.parse(added)).toEqual(added);
   });
 });
 

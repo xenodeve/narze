@@ -1,28 +1,23 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { type PlayHow, playInGuild, undoPlayNow } from "./control";
+import { type PlayHow, playInGuild, undoPlay } from "./control";
 
 /** What is said about the last song added. */
 interface Said {
   /** When it was said; new every time, so the same words again are still news. */
   id: number;
   text: string;
-  ok: boolean;
+  /** Where the song goes. */
+  guildId: string;
   /** Whoever says it, while they are on screen; the app shell's toast does otherwise. */
   place: string;
   undo?: () => void;
 }
 
-/** What is said once a song went into a Queue. `into` names its server, where the page is not of that one. */
-export const ADDED: Record<PlayHow, (title: string, into?: string) => string> = {
-  add: (title, into = "") => `เพิ่ม ${title} ${into}แล้ว`,
-  next: (title, into = "") => `เพิ่ม ${title} เป็นเพลงถัดไป${into}แล้ว`,
-  now: (title, into = "") => `เล่น ${title} ${into}แล้ว`,
-};
-
-/** Longer than this after it was said, the next page does not say it again. */
-const FRESH_MS = 10_000;
+/** What is said once a song is where it was asked to go. Without a `place` in the Queue it plays already. */
+const added = (title: string, how: PlayHow, place?: number): string =>
+  place === undefined ? `กำลังเล่น ${title}` : how === "next" ? "จะเล่นเป็นเพลงถัดไป" : `เพิ่มแล้ว อยู่ลำดับที่ ${place}`;
 
 let said: Said | null = null;
 /** The places that say it themselves, now on screen. */
@@ -47,10 +42,10 @@ export function forgetAdded(): void {
 
 /**
  * Adds a song to a server's Queue, and says how it goes at `place`, or in the app shell's toast. Here and
- * not in the page that asked: the answer, and the undo of a play now (#191), outlive that page.
+ * not in the page that asked: the answer, and the undo (#191, #207), outlive that page.
  */
 export async function addSong(
-  guild: { id: string; name?: string },
+  guild: { id: string },
   song: { title: string; query: string; how?: PlayHow },
   place = "",
 ): Promise<void> {
@@ -60,26 +55,23 @@ export async function addSong(
   if (adding.has(press)) return;
   adding.add(press);
   const mine = turn;
-  const say = (text: string, ok = true, undo?: () => void) => {
-    if (mine === turn) publish({ id: Date.now() + Math.random(), text, ok, place, undo });
+  const say = (text: string, undo?: () => void) => {
+    if (mine === turn) publish({ id: Date.now() + Math.random(), text, guildId: guild.id, place, undo });
   };
-  const into = guild.name ? `ใน ${guild.name} ` : "";
-  say(`${how === "now" ? "กำลังเปิด" : "กำลังเพิ่ม"} ${song.title} ${into}`.trim());
+  say(`${how === "now" ? "กำลังเปิด" : "กำลังเพิ่ม"} ${song.title}`);
   const result = await playInGuild(guild.id, song.query, how).finally(() => adding.delete(press));
-  if (!result.ok) {
-    return say(`${how === "now" ? "เล่น" : "เพิ่ม"}${into}ไม่ได้: ${result.text ?? "ลองอีกครั้ง"}`, false);
-  }
-  const { undo } = result;
+  if (!result.ok) return say(`${how === "now" ? "เล่น" : "เพิ่ม"}ไม่ได้: ${result.text ?? "ลองอีกครั้ง"}`);
+  const { undo, place: at } = result;
   // The button stays for a moment while its toast leaves: it works once.
   let used = false;
   const run = async (id: string) => {
     if (used) return;
     used = true;
     say("กำลังเลิกทำ");
-    const { text, ok } = await undoPlayNow(guild.id, id);
-    say(text, ok);
+    const refused = await undoPlay(guild.id, id);
+    say(refused ?? (at === undefined ? "กลับไปเล่นเพลงเดิมต่อแล้ว" : `เอา ${song.title} ออกแล้ว`));
   };
-  say(ADDED[how](song.title, into), true, undo ? () => void run(undo) : undefined);
+  say(added(song.title, how, at), undo ? () => void run(undo) : undefined);
 }
 
 /** `place` is on screen, until the returned function is called. What it was saying then goes to the toast. */
@@ -87,7 +79,7 @@ export function sayAt(place: string): () => void {
   places.add(place);
   return () => {
     places.delete(place);
-    publish(said?.place === place && Date.now() - said.id > FRESH_MS ? null : said);
+    publish(said);
   };
 }
 

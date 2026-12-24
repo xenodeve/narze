@@ -1,8 +1,7 @@
-/* Toast (#174): floats at the bottom centre, above the page, never pushing content. */
+/* Toast (#174): floats above the page, never pushing content. Near the bottom of a wide screen, over the playing bar. */
 .region {
   position: fixed;
-  /* Clear of the screen's edge, and of what is docked to it (#185). */
-  inset: auto 0 max(24px, env(safe-area-inset-bottom), calc(var(--dock-h) + 16px));
+  inset: auto 0 max(20px, calc(var(--dock-h) + 5px));
   z-index: 50;
   display: grid;
   justify-items: center;
@@ -10,59 +9,54 @@
   pointer-events: none;
 }
 
-/* Over a phone's player: under its top row, or where its Queue or its field leaves room. */
-.top {
-  inset: 64px 0 auto;
-}
+/* A phone has its controls there: under the top bar, or where the player's Queue or its field leaves room. */
+@media (max-width: 900px) {
+  .region {
+    inset: 64px 0 auto;
+  }
 
-:root:has([data-testid="phone-queue"][data-up="true"]) .top {
-  top: 200px;
-}
+  :root:has([data-testid="phone-queue"][data-up="true"]) .region {
+    top: 200px;
+  }
 
-:root:has([data-face="search"]:not([inert])) .top {
-  inset: auto 0 calc(132px + env(safe-area-inset-bottom));
+  :root:has([data-face="search"]:not([inert])) .region {
+    inset: auto 0 calc(132px + env(safe-area-inset-bottom));
+  }
+
+  :root:has([data-testid="phone-queue"][data-up="true"] [data-testid="empty-queue"]) .region {
+    inset: auto 0 calc(96px + env(safe-area-inset-bottom));
+  }
 }
 
 .toast {
-  margin: 0;
-  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
   border-radius: var(--r-pill);
   background: var(--ink);
   box-shadow: var(--shadow-menu);
   color: var(--bg);
   font-size: 0.875rem;
-  line-height: 20px;
-  /* It may name a server, which may be one long word. */
-  overflow-wrap: anywhere;
   pointer-events: auto;
 }
 
-.withAction {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-block: 2px;
-  padding-inline-end: 4px;
+/* What went wrong may take two lines. */
+.toast span {
+  min-width: 0;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
 }
 
 .action {
   flex: none;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: inherit;
-  font: inherit;
+  margin-right: -8px;
+  padding: 0 10px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .action:hover {
-    background: color-mix(in srgb, var(--bg) 12%, transparent);
-  }
 }

@@ -10,7 +10,6 @@ import {
   type PlayerState,
   type PlayerSummary,
   RedisKeys,
-  type VoiceChannelList,
 } from "@narze/shared";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
@@ -71,11 +70,14 @@ async function botPublishes(s: PlayerState): Promise<void> {
   await redis.publish(Channels.guildEvents, JSON.stringify(event(GuildEventTypes.playerSummary, summary)));
 }
 
-async function voiceUpdate(inVoice: Array<{ id: string; name: string }>): Promise<void> {
+async function voiceUpdate(
+  inVoice: Array<{ id: string; name: string }>,
+  visibleToEveryMember?: boolean,
+): Promise<void> {
   await redis.del(RedisKeys.voiceStates(GUILD));
   for (const m of inVoice) await redis.hset(RedisKeys.voiceStates(GUILD), m.id, VOICE);
-  const list: VoiceChannelList = [
-    { id: VOICE, name: "Lounge", members: inVoice.map((m) => ({ ...m, avatarUrl: null })) },
+  const list = [
+    { id: VOICE, name: "Lounge", members: inVoice.map((m) => ({ ...m, avatarUrl: null })), visibleToEveryMember },
     { id: "92", name: "Quiet room", members: [] },
   ];
   await redis.set(RedisKeys.voiceChannels(GUILD), JSON.stringify(list));
@@ -153,6 +155,9 @@ test("two users: the owner pauses; a member outside voice is refused, then allow
   // The member is not in voice: controls locked, with the reason.
   await expect(milo.getByTestId("control-reason")).toHaveText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้");
   await expect(milo.getByTestId("toggle-pause")).toHaveCount(0);
+  // It names the channel to join, once the Bot says that nobody is kept from seeing it (#207).
+  await voiceUpdate([], true);
+  await expect(milo.getByTestId("control-reason")).toHaveText("เข้าห้องเสียง “Lounge” ก่อน แล้วจะสั่งเพลงได้");
 
   // The owner may control from anywhere; the command reaches the Bot as Olive.
   answer = (cmd) => {

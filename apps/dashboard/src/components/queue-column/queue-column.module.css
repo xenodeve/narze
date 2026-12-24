@@ -11,6 +11,15 @@
   border-left: 1px solid var(--line);
 }
 
+/* The ground its letters need, as the left menu's (main-nav): in what scrolls, not behind it. */
+.column::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+}
+
 .field {
   margin-bottom: 8px;
 }

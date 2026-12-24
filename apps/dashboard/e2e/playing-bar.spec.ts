@@ -83,7 +83,7 @@ test.beforeAll(async () => {
     // bot:commands is shared by every spec's pages: count only this spec's servers.
     if (![G_PLAY, G_OTHER, G_IDLE].includes(command.guildId)) return;
     received.push(command);
-    const answer = ok ? { id: command.id, ok: true } : { id: command.id, ok: false, error: "failed" };
+    const answer = ok ? { id: command.id, ok: true, place: 1 } : { id: command.id, ok: false, error: "failed" };
     void redis.publish(Channels.botCommandResults, JSON.stringify(answer));
   });
 });
@@ -323,7 +323,7 @@ test("on a phone the bar sits on the menu and covers neither the page's end nor 
   await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
   await page.getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
-  const toast = page.getByText(/^เพิ่ม Lemon.* แล้ว$/);
+  const toast = page.getByText("เพิ่มแล้ว อยู่ลำดับที่ 1");
   await expect(toast).toBeVisible();
   const note = await box(toast);
   expect(note.y + note.height).toBeLessThanOrEqual(top);

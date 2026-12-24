@@ -1,13 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type ReactNode, useEffect, useId } from "react";
+import type { ReactNode } from "react";
 import type { PlayTarget } from "@/components/select-server";
 import { SkeletonRows } from "@/components/skeleton";
-import { addSong, sayAt, useAdded } from "@/lib/add-song";
-import styles from "./quick-add.module.css";
-
-export { ADDED } from "@/lib/add-song";
+import { addSong } from "@/lib/add-song";
 
 // Loaded when it is first shown: most visits only read the Queue (#140).
 const CatalogSearch = dynamic(() => import("@/components/catalog").then((m) => m.CatalogSearch), {
@@ -23,30 +20,15 @@ export function QuickAdd({
   guildId,
   idle,
   top,
+  place,
 }: {
   guildId: string;
   idle?: (play: (item: PlayTarget) => unknown) => ReactNode;
   /** Shows the best match as a card: where there is the room. */
   top?: boolean;
+  /** Where it is said how it went (AddedToast), when not in the app shell. */
+  place?: string;
 }) {
-  const place = useId();
-  useEffect(() => sayAt(place), [place]);
-  const status = useAdded(place);
   const add = (item: PlayTarget) => addSong({ id: guildId }, item, place);
-
-  return (
-    <>
-      {status ? (
-        <p role="status" className={status.ok ? styles.done : styles.error}>
-          {status.text}
-          {status.undo ? (
-            <button type="button" className={styles.undo} onClick={status.undo}>
-              เลิกทำ
-            </button>
-          ) : null}
-        </p>
-      ) : null}
-      <CatalogSearch guildId={guildId} onPlay={add} idle={idle?.(add)} top={top} />
-    </>
-  );
+  return <CatalogSearch guildId={guildId} onPlay={add} idle={idle?.(add)} top={top} />;
 }

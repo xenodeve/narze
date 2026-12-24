@@ -80,6 +80,9 @@ export interface ControlPermission {
   badge: PermissionBadge;
 }
 
+/** A user's Control Permission as their Dashboard gets it. `voice` names the Bot's channel, which they are to join. */
+export type PermissionView = Pick<ControlPermission, "canControl" | "reason"> & { voice?: string };
+
 /** The Control Permission ladder (CONTEXT.md), evaluated in order. */
 export function controlPermission(input: ControlPermissionInput): ControlPermission {
   if (input.isServerOwner) return { canControl: true, reason: "server-owner", badge: "owner" };

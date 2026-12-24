@@ -86,7 +86,7 @@ test("two tabs on two servers each add to their own, also after a reload (#186)"
     received.length = 0;
     await expect(name(tab)).toContainText(server);
     await addFlower(tab);
-    await expect(tab.getByText(new RegExp(`^เพิ่ม Flower.* ใน ${server} แล้ว$`))).toBeVisible();
+    await expect(tab.getByText(/^กำลังเล่น Flower/)).toBeVisible();
     await expect(tab.getByRole("dialog")).toHaveCount(0);
     expect(wentTo()).toEqual([id]);
   }
@@ -119,6 +119,17 @@ test("every page names the current server, and it changes from the top bar witho
   await picker.getByRole("button", { name: /Alpha Hall/ }).click();
   await expect(page).toHaveURL(`/guilds/${G_A}`);
   await expect(name(page)).toContainText("Alpha Hall");
+});
+
+test("a toast names the server its song went to once that is not the current one (#207)", async ({ page }) => {
+  await page.goto(`/guilds/${G_A}`);
+  await expect(name(page)).toContainText("Alpha Hall");
+  await page.goto("/search");
+  await addFlower(page);
+  await expect(page.getByText(/กำลังเล่น Flower/)).toHaveText(/^กำลังเล่น Flower/);
+  await page.getByRole("button", { name: /Beta Hall/ }).click();
+  await expect(name(page)).toContainText("Beta Hall");
+  await expect(page.getByText(/^Alpha Hall: กำลังเล่น Flower/)).toBeVisible();
 });
 
 test("a song pressed before the server list arrives waits for it, and asks nothing (#186)", async ({ page }) => {
@@ -154,7 +165,7 @@ test("a remembered server the user has left is not used: the user is asked, once
   await picker.getByRole("button", { name: /Beta Hall/ }).click();
   await expect.poll(wentTo).toEqual([G_B]);
   await expect(name(page)).toContainText("Beta Hall");
-  await expect(page.getByText(/^เพิ่ม Flower.* แล้ว$/)).toBeVisible();
+  await expect(page.getByText(/^กำลังเล่น Flower/)).toBeVisible();
   await pressAdd(page);
   await expect.poll(wentTo).toEqual([G_B, G_B]);
   await expect(page.getByRole("dialog")).toHaveCount(0);

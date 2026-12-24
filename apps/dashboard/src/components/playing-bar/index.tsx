@@ -2,7 +2,7 @@
 
 import type { PlayerState, Track } from "@narze/shared";
 import Link from "next/link";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { LockReason, PauseButton, SkipButton, Transport, Volume } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
 import { LikeButton, libraryTrack } from "@/components/like-button";
@@ -49,6 +49,18 @@ export function NowBar({ guildId, state, track, permission }: BarProps) {
   usePassingMessage(message, dismiss);
   const root = useRef<HTMLElement>(null);
   useFocusHandover(root);
+  // It is as high as what is in it, and less without the buttons.
+  useLayoutEffect(() => {
+    const bar = root.current;
+    if (!bar) return;
+    const { style } = document.documentElement;
+    const observer = new ResizeObserver(() => style.setProperty("--bar-h", `${bar.getBoundingClientRect().height}px`));
+    observer.observe(bar, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      style.removeProperty("--bar-h");
+    };
+  }, []);
   const { canControl } = permission;
   return (
     <section ref={root} className={styles.now} aria-label="เพลงที่กำลังเล่น" data-playing-bar data-testid="playing-bar">

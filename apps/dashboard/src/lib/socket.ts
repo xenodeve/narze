@@ -37,6 +37,10 @@ export function getSocket(): Promise<Socket> {
     });
     return s;
   });
+  // The code did not load, as when the network is down: the next call asks again.
+  socket.catch(() => {
+    socket = undefined;
+  });
   return socket;
 }
 

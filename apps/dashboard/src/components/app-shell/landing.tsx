@@ -51,5 +51,5 @@ export function Landing({ userId, pathname }: { userId: string; pathname: string
     router.replace(path);
   }, [pathname, guilds, current, router]);
 
-  return <Toast message={message} onDone={clear} top />;
+  return <Toast message={message} onDone={clear} />;
 }

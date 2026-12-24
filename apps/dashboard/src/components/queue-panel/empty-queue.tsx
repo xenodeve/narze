@@ -5,6 +5,7 @@ import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } fr
 import { LoadError } from "@/components/load-error";
 import { PickRow, type PickSong } from "@/components/pick-row";
 import { SkeletonRows } from "@/components/skeleton";
+import { addSong } from "@/lib/add-song";
 import { ago } from "@/lib/format";
 import { guildSongs, SONG_SHARING_SAVED, voiceMostPlayed } from "@/lib/history";
 import { onSocketEvents } from "@/lib/socket";
@@ -143,13 +144,10 @@ export function EmptyQueue({
   guildId,
   state,
   permission,
-  onAdd,
 }: {
   guildId: string;
   state: PlayerState | null;
   permission: Permission;
-  /** Adds a song and says how it went: this leaves the page once the Queue has one. */
-  onAdd: (title: string, uri: string) => Promise<void>;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const current = state?.current ?? null;
@@ -218,10 +216,11 @@ export function EmptyQueue({
       song={song}
       note={
         <span className={styles.note}>
-          {who ? <span className={styles.who}>{who}</span> : null} <span className="num">{what}</span>
+          {who ? <span className={styles.who}>{who}</span> : null}
+          <span className={styles.what}>{who ? ` ${what}` : what}</span>
         </span>
       }
-      onPlay={({ title, query }) => onAdd(title, query)}
+      onPlay={(target) => addSong({ id: guildId }, target)}
       heir={heading}
       testId="song-pick"
     />

@@ -88,7 +88,7 @@ test("search, open an artist, and play a track; the server is asked for once, th
   await expect(dialog.getByRole("button", { name: /Far Club/ })).toBeDisabled();
   await expect(dialog.getByText("เข้าห้องเสียงก่อนถึงจะเริ่มเล่นได้")).toBeVisible();
   await dialog.getByRole("button", { name: /Play Club/ }).click();
-  await expect(page.getByText("เพิ่ม Idol ใน Play Club แล้ว")).toBeVisible();
+  await expect(page.getByText("กำลังเล่น Idol")).toBeVisible();
   await expect(dialog).toBeHidden();
   // The way to where it played.
   await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เพลง" }).click();
@@ -122,7 +122,7 @@ test("the field over the Queue adds straight into that server, no server picker 
   const column = page.getByTestId("queue-column");
   await column.getByRole("searchbox").fill("idol");
   await column.getByRole("button", { name: "เล่น Idol", exact: true }).click();
-  await expect(page.getByText("เพิ่ม Idol แล้ว")).toBeVisible();
+  await expect(page.getByText("กำลังเล่น Idol")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(received).toContainEqual(
     expect.objectContaining({
@@ -198,12 +198,13 @@ test("the best match is a larger card on every screen, and it and each row can b
   }
 
   for (const [press, next, query, said] of [
-    [card.getByRole("button", { name: "เพิ่มต่อคิว" }), false, "lemon", "เพิ่ม Lemon ใน Play Club แล้ว"],
-    [card.getByRole("button", { name: "เล่นถัดไป" }), true, "lemon", "เพิ่ม Lemon เป็นเพลงถัดไปใน Play Club แล้ว"],
-    [row.getByRole("button", { name: "เพิ่ม Flower ต่อคิว" }), false, "flower", "เพิ่ม Flower ใน Play Club แล้ว"],
-    [row.getByRole("button", { name: "เล่นถัดไป: Flower" }), true, "flower", "เพิ่ม Flower เป็นเพลงถัดไปใน Play Club แล้ว"],
+    [card.getByRole("button", { name: "เพิ่มต่อคิว" }), false, "lemon", "เพิ่มแล้ว อยู่ลำดับที่ 3"],
+    [card.getByRole("button", { name: "เล่นถัดไป" }), true, "lemon", "จะเล่นเป็นเพลงถัดไป"],
+    [row.getByRole("button", { name: "เพิ่ม Flower ต่อคิว" }), false, "flower", "เพิ่มแล้ว อยู่ลำดับที่ 3"],
+    [row.getByRole("button", { name: "เล่นถัดไป: Flower" }), true, "flower", "จะเล่นเป็นเพลงถัดไป"],
   ] as const) {
     received.length = 0;
+    answer = { ok: true, undo: "u1", place: next ? 1 : 3 };
     await press.click();
     await expect(page.getByText(said)).toBeVisible();
     expect(received).toContainEqual(
@@ -220,7 +221,7 @@ test("the best match is a larger card on every screen, and it and each row can b
 
   answer = { ok: false, error: "not-found" };
   await card.getByRole("button", { name: "เล่นถัดไป" }).click();
-  await expect(page.getByText("เพิ่มใน Play Club ไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
+  await expect(page.getByText("เพิ่มไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
 
   // With nothing playing there is no Queue to go to: the song just plays.
   await stop();
@@ -346,7 +347,7 @@ test("play now says what it cuts before the press, and can be undone after it (#
     received.length = 0;
     answer = { ok: true, undo: "u1" };
     await playNow.click();
-    await expect(page.getByText("เล่น Lemon ใน Play Club แล้ว")).toBeVisible();
+    await expect(page.getByText("กำลังเล่น Lemon")).toBeVisible();
     expect(received).toContainEqual(
       expect.objectContaining({
         guildId: G_PLAY,
@@ -365,7 +366,7 @@ test("play now says what it cuts before the press, and can be undone after it (#
     await undo.click();
     await expect(page.getByText("กลับไปเล่นเพลงเดิมต่อแล้ว")).toBeVisible();
     await expect(undo).toHaveCount(0);
-    expect(received.at(-1)).toMatchObject({ guildId: G_PLAY, command: { action: "undoPlayNow", id: "u1" } });
+    expect(received.at(-1)).toMatchObject({ guildId: G_PLAY, command: { action: "undo", id: "u1" } });
 
     // Someone changed the Queue in between.
     answer = { ok: true, undo: "u2" };
@@ -378,8 +379,17 @@ test("play now says what it cuts before the press, and can be undone after it (#
     // Nothing was cut: nothing to undo.
     answer = { ok: true };
     await playNow.click();
-    await expect(page.getByText("เล่น Lemon ใน Play Club แล้ว")).toBeVisible();
+    await expect(page.getByText("กำลังเล่น Lemon")).toBeVisible();
     await expect(undo).toHaveCount(0);
+
+    // A song that went into the Queue comes out again (#207).
+    answer = { ok: true, undo: "u3", place: 1 };
+    await card.getByRole("button", { name: "เพิ่มต่อคิว" }).click();
+    await expect(page.getByText("เพิ่มแล้ว อยู่ลำดับที่ 1")).toBeVisible();
+    answer = { ok: true };
+    await undo.click();
+    await expect(page.getByText("เอา Lemon ออกแล้ว")).toBeVisible();
+    expect(received.at(-1)).toMatchObject({ guildId: G_PLAY, command: { action: "undo", id: "u3" } });
   } finally {
     await stop();
   }
@@ -404,7 +414,7 @@ test("over the Queue, a second press while the first is on its way is not a seco
   await page.waitForTimeout(500);
   expect(received).toHaveLength(1);
   release();
-  await expect(page.getByText("เพิ่ม Idol แล้ว")).toBeVisible();
+  await expect(page.getByText("กำลังเล่น Idol")).toBeVisible();
 });
 
 test("what became of a song, and its undo, follow the user to the next page (#190, #191)", async ({ page }) => {
@@ -422,7 +432,7 @@ test("what became of a song, and its undo, follow the user to the next page (#19
   await undo.click();
   await expect(page.getByText("กลับไปเล่นเพลงเดิมต่อแล้ว")).toBeVisible();
   await stop();
-  expect(received.at(-1)).toMatchObject({ guildId: G_PLAY, command: { action: "undoPlayNow", id: "u1" } });
+  expect(received.at(-1)).toMatchObject({ guildId: G_PLAY, command: { action: "undo", id: "u1" } });
 
   // Refused after the page was left.
   await menu(page).getByRole("link", { name: "ค้นหา" }).click();
@@ -436,7 +446,7 @@ test("what became of a song, and its undo, follow the user to the next page (#19
   await menu(page).getByRole("link", { name: "ที่ถูกใจ" }).click();
   await expect(page).toHaveURL("/library");
   release();
-  await expect(page.getByText("เล่นใน Play Club ไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
+  await expect(page.getByText("เล่นไม่ได้: ไม่พบเพลงที่ค้นหา")).toBeVisible();
 });
 
 test("an undo offered in the phone's add sheet is still there after closing it (#191, #207)", async ({ page }) => {
@@ -453,7 +463,7 @@ test("an undo offered in the phone's add sheet is still there after closing it (
     answer = { ok: true, undo: "u1" };
     await add.getByRole("button", { name: "เล่นเลย" }).click();
     const undo = page.getByRole("button", { name: "เลิกทำ" });
-    // Said once, beside the search.
+    // Said once, over the search.
     await expect(add.getByRole("button", { name: "เลิกทำ" })).toBeVisible();
     await expect(undo).toHaveCount(1);
     await page.keyboard.press("Escape");

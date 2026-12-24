@@ -50,6 +50,9 @@
 .content {
   grid-column: 2;
   min-width: 0;
+  /* The ground its letters need where the page is a layer of its own (main-nav). */
+  position: relative;
+  background: var(--bg);
   /* The bottom menu and the playing bar never cover the end of a page. */
   padding: 20px var(--gutter) calc(20px + var(--dock-h));
 }
