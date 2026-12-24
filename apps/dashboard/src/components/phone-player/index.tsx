@@ -152,6 +152,8 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
     if (wanted.current !== next) return;
     setPhoneMode(next);
     setPicking(false);
+    // What was asked for is under it.
+    setUp(false);
   };
   const closePicker = () => {
     wanted.current = undefined;
@@ -173,8 +175,8 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
   useEffect(() => {
     if (wasUp.current === up) return;
     wasUp.current = up;
-    // Folded away with the player: the bar's, below.
-    if (!open) return;
+    // Folded away with the player: the bar's, below. The top row stays in reach: a mode was picked there.
+    if (!open || document.activeElement?.closest("[data-player-head] :not([inert])")) return;
     const own = opener.current;
     const shown = own && getComputedStyle(own).display !== "none";
     (!up && shown ? own : pull.current)?.focus({ preventScroll: true });
