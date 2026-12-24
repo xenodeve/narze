@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { ART_ROWS, hasArt } from "@/lib/art";
 import { signIn } from "@/lib/session";
+import { useFade } from "@/lib/use-fade";
 import styles from "./sign-in.module.css";
 
 // Only drawn when there are no pictures; canvas, client-only.
@@ -63,6 +64,7 @@ export function SignIn() {
   const attempt = useRef<AbortController | null>(null);
   const enter = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const box = useFade<HTMLDivElement>(step);
 
   // The pressed button is replaced, so the keyboard moves to the one that took its place.
   const shown = useRef(step);
@@ -104,7 +106,7 @@ export function SignIn() {
           <h1>อยากฟังอะไร เปิดให้ทั้งห้องฟัง</h1>
           <p className={styles.what}>ค้นหาเพลงแล้วเพิ่มเข้าคิวของห้องเสียง Discord ได้ทันที</p>
         </div>
-        <div className={styles.enter}>
+        <div ref={box} className={styles.enter}>
           {step === "failed" ? (
             <p role="alert" className={styles.failed}>
               <strong>เข้าสู่ระบบไม่สำเร็จ</strong> คุณอาจกดยกเลิก หรือการเชื่อมต่อมีปัญหา
