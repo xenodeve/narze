@@ -21,16 +21,26 @@ const VOICE_ANSWER_MS = 10_000;
 /** Between two tries to read the info of a node that is connected. */
 const INFO_RETRY_MS = 2000;
 
+/** Players on their way out: the manager has forgotten them, and `playerDestroy` waits for the node's answer. */
+const leaving = new Set<Player>();
+export const isLeaving = (manager: LavalinkManager, guildId: string): boolean =>
+  [...leaving].some((player) => player.guildId === guildId && player.LavalinkManager === manager);
+
 /** A Player whose node may be away: lavalink-client leaves both failures below to nobody (#209). */
 class BotPlayer extends Player {
   /** Without its node the library removes the Player but never says so, and the Dashboard keeps showing it. */
   override async destroy(...args: Parameters<Player["destroy"]>) {
+    // One that its node took down is what Queue Recovery brings back.
+    const first = !leaving.has(this) && !String(args[0] ?? "").startsWith("Node");
+    if (first) leaving.add(this);
     try {
       return await super.destroy(...args);
     } catch (error) {
       if (this.LavalinkManager.getPlayer(this.guildId) === this) throw error;
       this.LavalinkManager.emit("playerDestroy", this, args[0]);
       return this;
+    } finally {
+      if (first) leaving.delete(this);
     }
   }
 

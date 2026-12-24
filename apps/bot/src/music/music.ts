@@ -2,6 +2,7 @@ import type { Requester, Track } from "@narze/shared";
 import { GuildEventTypes, moveTrack, type VoiceEventType } from "@narze/shared";
 import { createTtlCache } from "@narze/shared/ttl-cache";
 import type { LavalinkManager, Track as LavalinkTrack, Player, RepeatMode } from "lavalink-client";
+import { isLeaving } from "../lavalink";
 import { type AnnounceFlags, NO_FLAGS, nowPlayingNotice, recoveryNotice, shouldAnnounce } from "./announce";
 import type { Artwork } from "./artwork";
 import { type Choice, createSuggester } from "./autocomplete";
@@ -877,7 +878,7 @@ export function createMusic({
         // In the Guild's queue of work, so a /play arriving meanwhile waits for the restore. A
         // /play that got there first started a Player of its own: that one wins.
         const done = await serial(snapshot.guildId, async () => {
-          if (lavalink.getPlayer(snapshot.guildId)) return false;
+          if (lavalink.getPlayer(snapshot.guildId) || isLeaving(lavalink, snapshot.guildId)) return false;
           // Its Player may have left since the snapshots were read: then this one is cleared.
           const kept = await snapshots.get(snapshot.guildId);
           return kept !== null && restore(kept);

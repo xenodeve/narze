@@ -872,6 +872,34 @@ describe("Queue Recovery after a restart (#103, spec #21, #35, #123)", () => {
     expect(await music.recover()).toBe(0);
     expect(lavalink.getPlayer(GUILD)).toBeUndefined();
     expect(await snapshots.all()).toEqual([]);
+
+    // Nor one that is still leaving: the library says so only when the node has answered.
+    left = async () => {};
+    await play("lemon");
+    await music.flush();
+    const node = lavalink.getPlayer(GUILD)?.node;
+    if (!node) throw new Error("nothing plays");
+    let answer = () => {};
+    const answered = new Promise<void>((done) => {
+      answer = done;
+    });
+    const destroyPlayer = node.destroyPlayer.bind(node);
+    node.destroyPlayer = async (guildId) => {
+      await answered;
+      return destroyPlayer(guildId);
+    };
+    const leaving = music.leave(GUILD);
+    await eventually(
+      async () => lavalink.getPlayer(GUILD),
+      (player) => player === undefined,
+    );
+    expect(await music.recover()).toBe(0);
+    answer();
+    expect(await leaving).toBe(true);
+    expect(lavalink.getPlayer(GUILD)).toBeUndefined();
+    expect(await snapshots.get(GUILD)).toBeNull();
+    // The next song is not held up by it.
+    expect(await play("idol")).toMatchObject({ kind: "started" });
   });
 
   test("a restarted Bot restores the queue, current track, position and 24/7", async () => {
