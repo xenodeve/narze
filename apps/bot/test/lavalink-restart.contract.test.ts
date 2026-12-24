@@ -35,6 +35,7 @@ const CATALOG = ["Lemon", "Idol", "Gurenge", "Pretender"].map((title) => ({
   lengthMs: 240_000,
 }));
 const RETRY_MS = 50;
+const VOICE_ANSWER_MS = 400;
 
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
 const stateOf = async (guildId: string): Promise<PlayerState | null> => {
@@ -52,7 +53,7 @@ async function until(what: string, ok: () => unknown, ms = 4000): Promise<void> 
 }
 
 /** One Bot process as main.ts wires it, with Discord's gateway played by an emitter. */
-async function startBot(port: number, snapshots: SnapshotStore, echoMs = 0) {
+async function startBot(port: number, snapshots: SnapshotStore, echoMs = 0, clientId = BOT.id) {
   const discord = new EventEmitter();
   const left: string[] = [];
   const started: Array<{ guildId: string; title: string; recovered: boolean }> = [];
@@ -60,15 +61,18 @@ async function startBot(port: number, snapshots: SnapshotStore, echoMs = 0) {
   const notices: string[] = [];
   const log: string[] = [];
   let ahead = 0;
+  let mute = false;
   const lavalink: LavalinkManager = createLavalink({
     host: "127.0.0.1",
     port,
     password: "pw",
-    client: BOT,
+    client: { ...BOT, id: clientId },
     retryDelayMs: RETRY_MS,
+    voiceAnswerMs: VOICE_ANSWER_MS,
     sendToShard: (guildId, payload) => {
       const channelId = (payload as { d: { channel_id: string | null } }).d.channel_id;
       if (!channelId) left.push(guildId);
+      if (mute) return;
       const echo = () => {
         voiceState(guildId, channelId);
         if (channelId) voiceServer(guildId);
@@ -125,6 +129,10 @@ async function startBot(port: number, snapshots: SnapshotStore, echoMs = 0) {
     notices,
     log,
     tries: () => tries,
+    /** Discord says nothing: the channel is full, or nothing changed. */
+    discordSilent: (silent: boolean) => {
+      mute = silent;
+    },
     later: (ms: number) => {
       ahead += ms;
     },
@@ -555,6 +563,71 @@ describe("Lavalink restarts under a running Bot (#209)", () => {
       if (name === "skip" || name === "playNow") expect(title).toBe("Idol");
     }, 15_000);
   }
+
+  /** The node takes `ms` to handle a song. */
+  async function whileSongsTake(ms: number, run: () => Promise<void>): Promise<void> {
+    const request = globalThis.fetch;
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "PATCH" && String(init.body).includes('"encoded":"')) await Bun.sleep(ms);
+      return request(url, init);
+    }) as typeof fetch;
+    try {
+      await run();
+    } finally {
+      globalThis.fetch = request;
+    }
+  }
+
+  test("pause, resume and volume hold also when the song is on its way to the node (#213)", async () => {
+    await threeGuilds();
+    await whileSongsTake(300, async () => {
+      fake.stop();
+      await away();
+      await startNode();
+      await until("commands are taken again", () => bot.watch.ready());
+      await Bun.sleep(100);
+      expect(fake.player(PLAYING)?.track ?? null).toBeNull();
+      const [paused, , resumed] = await Promise.all([
+        bot.music.togglePause(PLAYING),
+        bot.music.setVolume(PLAYING, 77),
+        bot.music.togglePause(PAUSED),
+      ]);
+      expect([paused?.paused, resumed?.paused]).toEqual([true, false]);
+      await Bun.sleep(500);
+      expect(fake.player(PLAYING)).toMatchObject({ paused: true, volume: 77 });
+      expect(fake.player(PAUSED)).toMatchObject({ paused: false });
+      expect([PLAYING, PAUSED].map((g) => bot.music.status(g)?.paused)).toEqual([true, false]);
+    });
+  }, 15_000);
+
+  test("a command that waits too long is refused, and does not happen later (#213)", async () => {
+    await threeGuilds();
+    await whileSongsTake(3500, async () => {
+      fake.stop();
+      await away();
+      await startNode();
+      await until("commands are taken again", () => bot.watch.ready());
+      const since = Date.now();
+      await expect(bot.music.skip(PLAYING)).rejects.toThrow();
+      // Discord takes no answer after 3 s.
+      expect(Date.now() - since).toBeLessThan(3000);
+      await until("Lemon is back", () => fake.player(PLAYING)?.track?.info.title === "Lemon", 8000);
+      await Bun.sleep(300);
+      expect(bot.music.status(PLAYING)?.current?.title).toBe("Lemon");
+    });
+  }, 20_000);
+
+  test("a skip meant for a song that the node then refuses does not skip the next one (#213)", async () => {
+    await threeGuilds();
+    fake.stop();
+    await away();
+    await startNode({ refusals: { [PLAYING]: [503, 400] } });
+    await until("commands are taken again", () => bot.watch.ready());
+    await expect(bot.music.skip(PLAYING)).rejects.toThrow();
+    await until("Idol plays", () => fake.player(PLAYING)?.track?.info.title === "Idol");
+    await Bun.sleep(300);
+    expect(bot.music.status(PLAYING)?.current?.title).toBe("Idol");
+  }, 15_000);
 });
 
 describe("a Bot that starts with a node that fails its requests (#211)", () => {
@@ -605,20 +678,44 @@ describe("a Bot that starts with a node that fails its requests (#211)", () => {
     expect(bot.music.status(PLAYING)?.voiceChannelId).toBe("99");
   }, 30_000);
 
-  test("/join to another channel keeps the new Player when Discord answers late; a kick still ends it (#213)", async () => {
-    await bot.kill();
-    bot = await startBot(port, snapshots, 80);
-    await connected();
+  // "0" is what main.ts passes while DISCORD_CLIENT_ID is not set.
+  for (const clientId of [BOT.id, "0"]) {
+    test(`/join to another channel keeps the new Player when Discord answers late; a kick still ends it (client id ${clientId}) (#213)`, async () => {
+      await bot.kill();
+      bot = await startBot(port, snapshots, 80, clientId);
+      await connected();
+      await bot.play(PLAYING, "lemon");
+      await until("Lemon starts", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+      expect(await bot.music.join({ guildId: PLAYING, voiceChannelId: "99", textChannelId: "71" })).toBe("moved");
+      await Bun.sleep(300);
+      expect(bot.music.status(PLAYING)?.voiceChannelId).toBe("99");
+      await bot.play(PLAYING, "idol");
+      await until("Idol plays in the new channel", () => fake.player(PLAYING)?.track?.info.title === "Idol");
+
+      bot.voiceState(PLAYING, null);
+      await until("the kick ends the Player", () => bot.music.status(PLAYING) === null);
+    }, 15_000);
+  }
+
+  test("a kick counts also after a join and a leave that Discord never answered (#213)", async () => {
+    bot.discordSilent(true);
+    await bot.music.join({ guildId: PLAYING, voiceChannelId: VOICE, textChannelId: "71" });
+    await bot.music.leave(PLAYING);
+    bot.discordSilent(false);
+    await Bun.sleep(VOICE_ANSWER_MS + 100);
     await bot.play(PLAYING, "lemon");
     await until("Lemon starts", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
-    expect(await bot.music.join({ guildId: PLAYING, voiceChannelId: "99", textChannelId: "71" })).toBe("moved");
-    await Bun.sleep(300);
-    expect(bot.music.status(PLAYING)?.voiceChannelId).toBe("99");
-    await bot.play(PLAYING, "idol");
-    await until("Idol plays in the new channel", () => fake.player(PLAYING)?.track?.info.title === "Idol");
-
     bot.voiceState(PLAYING, null);
     await until("the kick ends the Player", () => bot.music.status(PLAYING) === null);
+  }, 15_000);
+
+  test("a /play right after a restore that gave up keeps its Player when Discord answers late (#213)", async () => {
+    await threeGuilds();
+    await restartInto(Array(2).fill(503), 80);
+    await until("the restore is under way", () => bot.lavalink.getPlayer(PLAYING)?.queue.current, 8000);
+    await bot.play(PLAYING, "pretender");
+    await Bun.sleep(300);
+    expect(bot.music.status(PLAYING)?.current?.title).toBe("Pretender");
   }, 15_000);
 
   test("a snapshot that cannot be read costs only its own Guild", async () => {

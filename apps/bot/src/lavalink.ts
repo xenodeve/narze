@@ -8,7 +8,12 @@ export interface LavalinkConfig {
   client: { id: string; username: string };
   /** Between two tries to reach a node that is away; lavalink-client's default is 10 s. */
   retryDelayMs?: number;
+  /** How long Discord may take to answer a request to join or leave voice. */
+  voiceAnswerMs?: number;
 }
+
+/** Discord does not answer a request that changes nothing, or a join it refuses: after this it is no longer awaited. */
+const VOICE_ANSWER_MS = 10_000;
 
 /** Between two tries to read the info of a node that is connected. */
 const INFO_RETRY_MS = 2000;
@@ -39,7 +44,11 @@ class BotPlayer extends Player {
 /** The Bot's one Lavalink manager. Every node option the Bot relies on is set here and nowhere else. */
 export function createLavalink(config: LavalinkConfig): LavalinkManager {
   /** Per Guild, the voice channels the Bot asked for (null: to leave) that Discord has not answered yet. */
-  const asked = new Map<string, Array<string | null>>();
+  const asked = new Map<string, Array<{ channelId: string | null; at: number }>>();
+  const awaited = (guildId: string) => {
+    const since = Date.now() - (config.voiceAnswerMs ?? VOICE_ANSWER_MS);
+    return (asked.get(guildId) ?? []).filter(({ at }) => at > since);
+  };
   const manager = new LavalinkManager({
     nodes: [
       {
@@ -56,7 +65,7 @@ export function createLavalink(config: LavalinkConfig): LavalinkManager {
     ],
     playerClass: BotPlayer,
     sendToShard: (guildId, payload) => {
-      asked.set(guildId, [...(asked.get(guildId) ?? []), payload.d.channel_id]);
+      asked.set(guildId, [...awaited(guildId), { channelId: payload.d.channel_id, at: Date.now() }]);
       config.sendToShard(guildId, payload);
     },
     client: config.client,
@@ -67,8 +76,10 @@ export function createLavalink(config: LavalinkConfig): LavalinkManager {
   manager.sendRawData = async (packet) => {
     if ("t" in packet && packet.t === "VOICE_STATE_UPDATE" && "d" in packet) {
       const { guild_id, user_id, channel_id } = packet.d as { guild_id: string; user_id: string; channel_id?: string };
-      const open = asked.get(guild_id) ?? [];
-      const answered = user_id === config.client.id ? open.indexOf(channel_id ?? null) : -1;
+      const open = awaited(guild_id);
+      // Not config.client: init() brings the real id when DISCORD_CLIENT_ID is not set.
+      const own = user_id === manager.options.client?.id;
+      const answered = own ? open.findIndex(({ channelId }) => channelId === (channel_id ?? null)) : -1;
       if (answered >= 0) {
         asked.set(guild_id, open.slice(answered + 1));
         if (!channel_id) return;
