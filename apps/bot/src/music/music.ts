@@ -723,6 +723,16 @@ export function createMusic({
     return run;
   }
 
+  /** The Player for a command that changes what plays. One being brought back would undo it, so that goes first (#213). */
+  async function settled(guildId: string): Promise<Player | null> {
+    const player = existing(guildId);
+    if (!player || !isLost(player)) return player;
+    await serial(guildId, async () => {});
+    const after = existing(guildId);
+    if (after && isLost(after)) throw new Error("Lavalink is away again");
+    return after;
+  }
+
   /** Spec #4: every track of a playlist, at the requested place, or played from idle. */
   async function addPlaylist(
     player: Player,
@@ -907,7 +917,7 @@ export function createMusic({
 
     /** v5 parity: "previous" restarts the current track; there is no history (spec #107). */
     async previous(guildId: string): Promise<boolean> {
-      const player = existing(guildId);
+      const player = await settled(guildId);
       if (!player?.queue.current) return false;
       await player.seek(0);
       player.set(LAST_SEEK, now());
@@ -970,7 +980,7 @@ export function createMusic({
      * Dashboard can animate it before the list changes (spec #39); no notice for it (spec #24).
      */
     async playNow(guildId: string, index: number, uri: string): Promise<QueueEdit> {
-      const player = existing(guildId);
+      const player = await settled(guildId);
       if (!player?.queue.current) return "invalid-index";
       const refused = checkAt(player, index, uri);
       if (refused) return refused;
@@ -1033,7 +1043,7 @@ export function createMusic({
 
     /** Spec #10: with nothing queued, /skip ends playback (24/7 lands in #103). */
     async skip(guildId: string): Promise<{ kind: "skipped" } | { kind: "ended" } | null> {
-      const player = existing(guildId);
+      const player = await settled(guildId);
       if (!player?.queue.current) return null;
       if (player.queue.tracks.length === 0) {
         // Stopping the last track ends the queue; the queue end decides between leaving and Idle.
@@ -1047,7 +1057,7 @@ export function createMusic({
     },
 
     async seek(guildId: string, positionMs: number): Promise<boolean> {
-      const player = existing(guildId);
+      const player = await settled(guildId);
       if (!player?.queue.current) return false;
       await player.seek(positionMs);
       player.set(LAST_SEEK, now());

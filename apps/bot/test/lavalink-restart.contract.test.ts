@@ -523,6 +523,38 @@ describe("Lavalink restarts under a running Bot (#209)", () => {
     expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
     expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
   }, 20_000);
+
+  const during = {
+    seek: () => bot.music.seek(PLAYING, 200_000),
+    skip: () => bot.music.skip(PLAYING),
+    pause: () => bot.music.togglePause(PLAYING),
+    previous: () => bot.music.previous(PLAYING),
+    playNow: () => bot.music.playNow(PLAYING, 0, "https://music.youtube.com/watch?v=idol"),
+  };
+  for (const [name, command] of Object.entries(during)) {
+    test(`${name} while the song is being brought back takes effect, not just answers so (#213)`, async () => {
+      await threeGuilds();
+      fake.stop();
+      await away();
+      // The first try fails, so the song is on its way for a moment.
+      await startNode({ refusals: { [PLAYING]: [503] } });
+      await until("commands are taken again", () => bot.watch.ready());
+      expect(fake.player(PLAYING)?.track ?? null).toBeNull();
+      expect(await command()).toBeTruthy();
+      await Bun.sleep(1500);
+      const { track, position, paused } = fake.player(PLAYING) ?? {};
+      const title = track?.info.title;
+      if (name === "seek")
+        expect({ title, there: (position ?? 0) >= 200_000 }).toEqual({ title: "Lemon", there: true });
+      if (name === "previous")
+        expect({ title, start: (position ?? 0) < 30_000 }).toEqual({ title: "Lemon", start: true });
+      if (name === "pause") {
+        expect({ title, paused }).toEqual({ title: "Lemon", paused: true });
+        expect(bot.music.status(PLAYING)?.paused).toBe(true);
+      }
+      if (name === "skip" || name === "playNow") expect(title).toBe("Idol");
+    }, 15_000);
+  }
 });
 
 describe("a Bot that starts with a node that fails its requests (#211)", () => {
