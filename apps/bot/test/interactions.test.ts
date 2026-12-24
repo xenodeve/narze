@@ -245,6 +245,12 @@ describe("/setchannel through the real handler (#209, spec #12, ADR-0008)", () =
     expect(rows.get(GUILD)).toMatchObject({ ownerId: SERVER_OWNER, musicChannelId: null });
   });
 
+  test("the answer does not wait for the Dashboard to be told (Redis away) (#211)", async () => {
+    settingsChanged.mockImplementation(() => new Promise(() => {}));
+    const { answers } = await use("setchannel", { user: SERVER_OWNER, options: { channel: TEXT } });
+    expect(answers[0]?.[1].description).toContain("สำเร็จ");
+  }, 1000);
+
   test("saved but the Dashboard cannot be told (Redis down): still a success", async () => {
     settingsChanged.mockImplementation(async () => Promise.reject(new Error("redis down")));
     const { answers } = await use("setchannel", { user: SERVER_OWNER, options: { channel: TEXT } });

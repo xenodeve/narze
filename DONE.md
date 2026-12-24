@@ -6,6 +6,18 @@
 
 ---
 
+## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
+
+**Goal:** what the Bot answers as done has happened, also when Discord, Lavalink or Redis answers late.
+
+**Change:**
+- **`/join` to another channel (#213):** the late answer to the leave no longer ends the next Player. `lavalink.ts` matches each voice answer to what the Bot asked for in the last 10 s, so a real kick still counts.
+- **A song being brought back (#213):** pause, skip, seek, previous, volume and play now wait for it, at most 1.5 s, and are refused when another song is there afterwards.
+- **Redis (#211):** a command that was sent but not answered when Redis went away waited until it was back, because ioredis keeps it in a second queue. A command now waits at most 1 s for the Dashboard to be told, and `/setchannel` does not wait at all.
+- **Queue Recovery (#213):** a Player that left while the snapshots were being read came back into the channel. The snapshot is now looked at again just before the restore.
+
+**Validated:** contract tests seen to fail first, `bun run verify`. **Not checked:** `/join` on a real Discord server. Found on the way and left open: #216.
+
 ## #210, #218 Playlist edits hold, and the Library catches up (2026-12-25, branch `fix/210-playlist-edits`)
 
 **Goal:** what the Library shows is what is saved, also on a slow line and with two tabs open.

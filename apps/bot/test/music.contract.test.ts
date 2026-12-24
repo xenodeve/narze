@@ -47,7 +47,7 @@ let music: Music;
 let voicePackets: Array<Record<string, unknown>>;
 let notices: Array<{ channelId: string; notice: Notice }>;
 let clock: number;
-let jumpSpy: (data: { fromIndex: number; title: string }) => void = () => {};
+let jumpSpy: (data: { fromIndex: number; title: string }) => unknown = () => {};
 
 const stored = async (): Promise<PlayerState | null> => {
   const raw = await redis.get(RedisKeys.playerState(GUILD));
@@ -106,7 +106,7 @@ beforeEach(async () => {
     lavalink,
     publisher: {
       ...createPlayerPublisher(redis),
-      jump: async (_guildId, _revision, data) => jumpSpy(data),
+      jump: async (_guildId, _revision, data) => void (await jumpSpy(data)),
     },
     epoch: "test-epoch",
     oembedTitle: async (url) =>
@@ -684,6 +684,17 @@ describe("queue editing on the engine (#102)", () => {
     });
   });
 
+  test("a queue that moves while the jump is announced costs no other song (#211)", async () => {
+    await four();
+    jumpSpy = async () => {
+      jumpSpy = () => {};
+      expect(await music.remove(GUILD, 0, await uriAt(0))).toBe("ok");
+    };
+    expect(await music.playNow(GUILD, 1, await uriAt(1))).toBe("stale");
+    expect(music.status(GUILD)?.current?.title).toBe("Lemon");
+    expect(music.status(GUILD)?.queue.map((t) => t.title)).toEqual(["Gurenge", "Pretender"]);
+  });
+
   test("play-now announces the jump first, then plays it and keeps the rest in order (spec #39)", async () => {
     await four();
     const order: string[] = [];
@@ -840,6 +851,55 @@ describe("Queue Recovery after a restart (#103, spec #21, #35, #123)", () => {
     });
     expect(await music.recover(() => false)).toBe(0);
     expect(gone).toEqual([GUILD]);
+  });
+
+  test("a Player that leaves while Queue Recovery looks round does not come back (#213)", async () => {
+    const snapshots = await snapshotsDir();
+    let left = async () => {};
+    music = engine(lavalink, {
+      ...snapshots,
+      all: async () => {
+        const found = await snapshots.all();
+        await left();
+        return found;
+      },
+    });
+    await play("lemon");
+    await music.flush();
+    left = async () => {
+      expect(await music.leave(GUILD)).toBe(true);
+    };
+    expect(await music.recover()).toBe(0);
+    expect(lavalink.getPlayer(GUILD)).toBeUndefined();
+    expect(await snapshots.all()).toEqual([]);
+
+    // Nor one that is still leaving: the library says so only when the node has answered.
+    left = async () => {};
+    await play("lemon");
+    await music.flush();
+    const node = lavalink.getPlayer(GUILD)?.node;
+    if (!node) throw new Error("nothing plays");
+    let answer = () => {};
+    const answered = new Promise<void>((done) => {
+      answer = done;
+    });
+    const destroyPlayer = node.destroyPlayer.bind(node);
+    node.destroyPlayer = async (guildId) => {
+      await answered;
+      return destroyPlayer(guildId);
+    };
+    const leaving = music.leave(GUILD);
+    await eventually(
+      async () => lavalink.getPlayer(GUILD),
+      (player) => player === undefined,
+    );
+    expect(await music.recover()).toBe(0);
+    answer();
+    expect(await leaving).toBe(true);
+    expect(lavalink.getPlayer(GUILD)).toBeUndefined();
+    expect(await snapshots.get(GUILD)).toBeNull();
+    // The next song is not held up by it.
+    expect(await play("idol")).toMatchObject({ kind: "started" });
   });
 
   test("a restarted Bot restores the queue, current track, position and 24/7", async () => {

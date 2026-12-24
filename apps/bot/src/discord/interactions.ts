@@ -245,7 +245,8 @@ async function saveMusicChannel(
       if (!canPost) return "cannot-post";
     }
     await settings.setMusicChannel(guild.id, channelId);
-    await settingsChanged?.(guild.id).catch(() => {});
+    // Not awaited: it goes through Redis, and Discord takes no answer after 3 s (#211).
+    void settingsChanged?.(guild.id).catch(() => {});
     return "ok";
   } catch {
     return "failed";
