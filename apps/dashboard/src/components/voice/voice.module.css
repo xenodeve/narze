@@ -19,10 +19,12 @@
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-window);
+  transform-origin: top;
 }
 
 @media (min-width: 901px) {
   .sheet {
+    transform-origin: top right;
     position: absolute;
     top: calc(100% + 8px);
     right: 0;
@@ -93,10 +95,11 @@
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+  transition: transform var(--t1) var(--ease);
 }
 
 .close:active {
-  transform: translateY(1px);
+  transform: scale(0.96);
 }
 
 /* 37px and its own reach make 44. */

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { ERROR_TH, explain, sendCommand } from "@/lib/control";
 import { canAnimate } from "@/lib/motion";
+import { useFade } from "@/lib/use-fade";
 import { type SpeechProblem, setVoiceSheetOpen, speechSupported, useSpeech } from "@/lib/voice";
 import styles from "./voice.module.css";
 
@@ -61,6 +62,7 @@ export function VoiceControl({ guildId }: { guildId: string }) {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const said = useFade<HTMLParagraphElement>(outcome?.text);
   const [animate, setAnimate] = useState(false);
   // A fresh pill after each utterance: the supplied pill keeps its own listening state.
   const [round, setRound] = useState(0);
@@ -173,7 +175,6 @@ export function VoiceControl({ guildId }: { guildId: string }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              style={{ transformOrigin: "top right" }}
             >
               <div className={`deep ${styles.stage}`}>
                 {animate ? (
@@ -193,6 +194,7 @@ export function VoiceControl({ guildId }: { guildId: string }) {
               ) : null}
               {outcome ? (
                 <p
+                  ref={said}
                   role={outcome.tone === "ok" || outcome.tone === "sending" ? "status" : "alert"}
                   className={outcome.tone === "ok" || outcome.tone === "sending" ? styles.ok : styles.refused}
                   data-testid="voice-outcome"
