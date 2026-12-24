@@ -62,10 +62,10 @@ export function OftenList({
   return (
     // No box of its own: the heading and the list take the gap of whatever holds them, as in the design.
     <section aria-labelledby={id} style={{ display: "contents" }}>
-      <h2 id={id} className="lead">
+      <h2 id={id} className="lead enter">
         {mine ? "เพลงที่คุณเล่นบ่อย" : "ห้องนี้เล่นบ่อย"}
       </h2>
-      <ul>
+      <ul className="enter">
         {songs.map((s) => (
           <PickRow
             // One row per title and artist.

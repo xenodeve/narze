@@ -1,10 +1,10 @@
 "use client";
 
 import { PlusSignIcon } from "@hugeicons/core-free-icons";
-import { byDay, type GuildSong } from "@narze/shared";
+import { byDay, type GuildSong, type Track } from "@narze/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
-import { Cover } from "@/components/cover";
+import { Artwork, Cover, useCover } from "@/components/cover";
 import { IconButton } from "@/components/icon";
 import { LoadError } from "@/components/load-error";
 import { Idle } from "@/components/now-playing/idle";
@@ -14,9 +14,11 @@ import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { thaiDate, thaiTime } from "@/lib/format";
 import { useUserId } from "@/lib/session";
 import { useGuildSettings } from "@/lib/settings";
+import { useFade } from "@/lib/use-fade";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { useGuildSongs } from "@/lib/use-guild-songs";
 import { retryGuilds } from "@/lib/use-guilds";
+import { usePageGlide } from "@/lib/use-page-glide";
 import { usePlayer } from "@/lib/use-player";
 import { useWide } from "@/lib/use-wide";
 import styles from "./timeline.module.css";
@@ -85,21 +87,12 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
   );
   useMidnight();
 
-  // A phone has the playing bar for this. What is next is in the Queue beside the page.
-  const now = wide ? playing : null;
-  if (songs === null || (wide && player.status === "loading")) return <Thinking label="กำลังโหลดประวัติ" />;
-  // Not where the player could not be read: nothing says then that nothing plays.
+  if (songs === null || player.status === "loading") return <Thinking label="กำลังโหลดประวัติ" />;
+  // A phone has the playing bar for this. Not where the player could not be read: nothing says then that nothing plays.
   const card =
     !wide || player.status !== "ready" ? null : (
-      <Now>
-        {now ? (
-          <div className={styles.card}>
-            <Cover className={styles.art} size={460} artwork={now.artworkUrl} uri={now.uri} />
-            <Meta track={now} heading="h3" />
-          </div>
-        ) : (
-          <Quiet guildId={guildId} locked={locked} />
-        )}
+      <Now playing={playing !== null}>
+        {playing ? <Card track={playing} /> : <Quiet guildId={guildId} locked={locked} />}
       </Now>
     );
   if (songs === "failed") {
@@ -110,33 +103,72 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
       </>
     );
   }
-  // The newest play is the one in the card. Player State does not name a play, so it is known by its address.
-  const past = now && songs.songs[0]?.uri === now.uri ? songs.songs.slice(1) : songs.songs;
+  // The newest play is the one that plays now. Player State does not name a play, so it is known by its address.
+  const past = playing && songs.songs[0]?.uri === playing.uri ? songs.songs.slice(1) : songs.songs;
   return (
-    <>
+    <Line now={playing?.uri} card={card} songs={past} wide={wide} play={locked ? null : play}>
+      {songs.next !== null ? (
+        <Older state={older} load={loadOlder} />
+      ) : (
+        <p className="empty">
+          {past.length > 0
+            ? "ครบแล้ว ไม่มีเพลงเก่ากว่านี้"
+            : playing
+              ? "ยังไม่มีเพลงก่อนหน้านี้"
+              : "ยังไม่มีเพลงในประวัติ พอบอทเล่นเพลง เพลงจะขึ้นที่นี่ ยกเว้นเพลงในห้องเสียงที่สมาชิกบางคนมองไม่เห็น"}
+        </p>
+      )}
+    </Line>
+  );
+}
+
+/** What was played, by day, under what plays now. `children` end it. */
+function Line({
+  now = "",
+  card,
+  songs,
+  wide,
+  play,
+  children,
+}: {
+  /** The song in the card: with another one it may be taller, which moves the rows too. */
+  now?: string;
+  card: ReactNode;
+  songs: GuildSong[];
+  wide: boolean;
+  play: Play | null;
+  children: ReactNode;
+}) {
+  const days = byDay(songs, Date.now());
+  const line = useRef<HTMLDivElement>(null);
+  usePageGlide(line, [now, ...days.flatMap((day) => [day.key, ...day.songs.map((song) => song.id)])]);
+  return (
+    <div ref={line} className={`${styles.line} enter`}>
       {card}
-      {byDay(past, Date.now()).map((day) => (
+      {days.map((day) => (
         <section key={day.key} aria-labelledby={`day-${day.key}`} data-testid="timeline-day">
-          <h2 id={`day-${day.key}`} className={`lead ${styles.day}`} data-ago={day.ago}>
+          <h2 id={`day-${day.key}`} className={`lead ${styles.day}`} data-ago={day.ago} data-key={day.key}>
             {day.ago ? DAY[day.ago] : thaiDate(day.songs[0]?.playedAt ?? 0)}
           </h2>
           <ol>
             {day.songs.map((song) => (
-              <Row key={song.id} song={song} wide={wide} play={locked ? null : play} />
+              <Row key={song.id} song={song} wide={wide} play={play} />
             ))}
           </ol>
         </section>
       ))}
-      {songs.next !== null ? (
-        <Older state={older} load={loadOlder} />
-      ) : past.length > 0 ? (
-        <p className="empty">ครบแล้ว ไม่มีเพลงเก่ากว่านี้</p>
-      ) : now ? (
-        <p className="empty">ยังไม่มีเพลงก่อนหน้านี้</p>
-      ) : (
-        <p className="empty">ยังไม่มีเพลงในประวัติ พอบอทเล่นเพลง เพลงจะขึ้นที่นี่ ยกเว้นเพลงในห้องเสียงที่สมาชิกบางคนมองไม่เห็น</p>
-      )}
-    </>
+      <div data-key="end">{children}</div>
+    </div>
+  );
+}
+
+function Card({ track }: { track: Track }) {
+  const [picture, fail] = useCover(track.artworkUrl, track.uri);
+  return (
+    <div className={styles.card}>
+      <Artwork className={styles.art} picture={picture} fail={fail} testId="cover" />
+      <Meta track={track} heading="h3" />
+    </div>
   );
 }
 
@@ -153,15 +185,18 @@ function Quiet({ guildId, locked }: { guildId: string; locked: boolean }) {
 }
 
 /** The top of the line: the song playing now, large, or that there is none. It is controlled from the playing bar. */
-function Now({ children }: { children: ReactNode }) {
+function Now({ playing, children }: { playing: boolean; children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   useFocusHandover(root);
+  const box = useFade<HTMLDivElement>(playing);
   return (
     <section ref={root} className={styles.now} aria-labelledby="timeline-now" data-testid="timeline-now">
       <h2 id="timeline-now" className={styles.nowLabel}>
         ตอนนี้
       </h2>
-      {children}
+      <div ref={box} className={styles.what}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -192,7 +227,7 @@ function Row({ song, wide, play }: { song: GuildSong; wide: boolean; play: Play 
   );
   const cover = <Cover artwork={song.thumbnail} uri={song.uri} />;
   return (
-    <li ref={root} className={wide ? styles.row : "row"} data-testid="timeline-song">
+    <li ref={root} className={wide ? styles.row : "row"} data-key={song.id} data-testid="timeline-song">
       {wide ? (
         <>
           {time}

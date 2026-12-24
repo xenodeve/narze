@@ -2,7 +2,8 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { Channels, DEFAULT_REDIS_URL, PlayerCommandSchema, RedisKeys } from "@narze/shared";
 import { expect, test } from "@playwright/test";
 import Redis from "ioredis";
-import { currentGuild, signInHere, signInThroughPopup, signOut } from "./support";
+import { RECORD, started } from "./recorder";
+import { currentGuild, moving, signInHere, signInThroughPopup, signOut } from "./support";
 
 const G_LIB = "939000000000000001";
 const wen = { id: "490000000000000107", username: "wen107", globalName: "Wen" };
@@ -134,6 +135,94 @@ test("liked songs that cannot load say so, and a retry brings them (#185)", asyn
   await main.getByRole("button", { name: "ลองอีกครั้ง" }).click();
   await expect(main.getByText("โหลดเพลงที่ถูกใจไม่ได้")).toHaveCount(0);
   await expect(main.getByRole("status", { name: "กำลังโหลดเพลงที่ถูกใจ" })).toHaveCount(0);
+});
+
+const songs = ["Lemon", "Idol", "Flower", "Yoru"].map((title, i) => ({
+  title,
+  artist: "Narze Test",
+  duration: 200_000,
+  thumbnail: null,
+  uri: `https://music.example.test/${title}`,
+  likedAt: new Date(Date.now() - i * 60_000).toISOString(),
+}));
+
+test("an unliked song leaves the list and the ones under it glide up, the playlists with them (#208)", async ({
+  page,
+}) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  await page.route("**/api/library/likes", (route) => route.fulfill({ json: songs }));
+  await page.route("**/api/library/likes?**", (route) => route.fulfill({ json: {} }));
+  await page.addInitScript(RECORD);
+  await page.goto("/library");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByRole("status", { name: "กำลังโหลด Playlist" })).toHaveCount(0);
+  const glides = async () => (await started(page)).filter(([what]) => what === "script").map(([, where]) => where);
+  await page.waitForTimeout(500);
+  expect(
+    (await glides()).filter((where) => where === "library-track"),
+    "on load",
+  ).toEqual([]);
+
+  const heart = (title: string) => rows.filter({ hasText: title }).getByRole("button", { name: `ถูกใจ ${title}` });
+  const third = await rows.nth(2).boundingBox();
+  await heart("Lemon").click();
+  await expect(rows).toHaveText([/Idol/, /Flower/, /Yoru/]);
+  expect((await glides()).filter((where) => where === "library-track")).toHaveLength(3);
+  // Another one before they have arrived.
+  await heart("Idol").click();
+  await expect(rows).toHaveText([/Flower/, /Yoru/]);
+  await expect.poll(async () => (await moving(page)).filter(([, where]) => where === "library-track")).toEqual([]);
+  expect((await rows.nth(1).boundingBox())?.y).toBeCloseTo((third?.y ?? 0) - 64, 0);
+  await glides();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await heart("Flower").click();
+  await expect(rows).toHaveText([/Yoru/]);
+  expect(await glides()).toEqual([]);
+});
+
+test("a playlist's song glides one step, and the keyboard stays on its button (#208)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  // One song twice: each keeps its own row.
+  const list = {
+    id: "p1",
+    name: "Four Songs",
+    description: null,
+    thumbnail: null,
+    sourcePlatform: null,
+    sourceUrl: null,
+    updatedAt: new Date().toISOString(),
+    tracks: [...songs.slice(0, 3), songs[0]],
+  };
+  await page.route("**/api/library/playlists/p1", async (route) => {
+    if (route.request().method() === "PUT") Object.assign(list, route.request().postDataJSON());
+    await route.fulfill({ json: list });
+  });
+  await page.addInitScript(RECORD);
+  await page.goto("/library/p1");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveText([/Lemon/, /Idol/, /Flower/, /Lemon/]);
+  const glides = async () =>
+    (await started(page)).filter(([what, where]) => what === "script" && where === "library-track").length;
+  expect(await glides(), "on load").toBe(0);
+
+  const down = page.getByRole("button", { name: "เลื่อน Idol ลง" });
+  await down.focus();
+  await down.press("Enter");
+  await expect(rows).toHaveText([/Lemon/, /Flower/, /Idol/, /Lemon/]);
+  expect(await glides()).toBe(2);
+  await expect(down).toBeFocused();
+  // At the end its arrow down is off: the one up has the keyboard.
+  await down.press("Enter");
+  await expect(rows).toHaveText([/Lemon/, /Flower/, /Lemon/, /Idol/]);
+  await expect(page.getByRole("button", { name: "เลื่อน Idol ขึ้น" })).toBeFocused();
+  await started(page);
+  await page.getByRole("button", { name: "ลบ Flower ออกจาก Playlist" }).click();
+  await expect(rows).toHaveText([/Lemon/, /Lemon/, /Idol/]);
+  expect(await glides()).toBe(2);
 });
 
 test("a playlist made in the app starts empty; with no source playlist, play-all is off (#107)", async ({ page }) => {

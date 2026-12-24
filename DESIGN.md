@@ -160,7 +160,7 @@ Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unl
 | Seek let go | no motion, a hold: the bar and the time stay where they were let go until the server says the song is there. A refusal, or 5 s without an answer, puts them back |
 | A box that is shown | `.enter`: opacity, 160 ms; `.rise`: also 8px up, 320 ms. One box, never its rows |
 | Words that change in place | `useFade`: opacity, 160 ms, once per change; never on load, nor when a hidden parent is shown |
-| A list whose rows changed place | `useGlide`: each row in view glides 320 ms to its place, a new one enters as `row`. The Queue has its own (below) |
+| A list whose rows changed place | `useGlide`: each row in view glides 320 ms to its place, a new one enters as `row`. For someone who has scrolled past the top of it nothing moves: the page scrolls by as much (`usePageGlide`). The Queue has its own (below) |
 | Waiting for content | shimmer: a light band moves across, 1.4 s, linear; still with reduced motion |
 | Toast | in 240 ms, 8px from the edge it is near, scale .98 → 1; out 160 ms, 4px back to that edge. One pill for one operation: its words change with `useFade` (กำลังเพิ่ม → เพิ่มแล้ว → its undo). When the controls near it move, it glides to its new place, 320 ms |
 | Route change | `page`: 260 ms, blur 6px → 0, scale .985 → 1 |
@@ -359,7 +359,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | ปล่อยแถบเวลาเพลง | ไม่มีการเคลื่อนไหว แต่ค้างไว้: แถบกับเวลาอยู่ตรงที่ปล่อยจนกว่าเซิร์ฟเวอร์จะบอกว่าเพลงไปถึงแล้ว ถ้าถูกปฏิเสธ หรือไม่มีคำตอบใน 5 วินาที จะกลับไปที่เดิม |
 | กล่องที่ถูกแสดง | `.enter`: opacity 160 ms ส่วน `.rise`: ลอยขึ้น 8px ด้วย 320 ms ใช้กับกล่องเดียว ไม่ใช้กับทีละแถว |
 | ตัวหนังสือที่เปลี่ยนอยู่กับที่ | `useFade`: opacity 160 ms หนึ่งครั้งต่อการเปลี่ยนหนึ่งครั้ง ไม่เล่นตอนโหลดหน้า และไม่เล่นเมื่อกล่องแม่ที่ซ่อนอยู่กลับมาแสดง |
-| รายการที่แถวเปลี่ยนตำแหน่ง | `useGlide`: แถวที่มองเห็นอยู่เลื่อนไปที่ของมันใน 320 ms แถวใหม่เข้ามาแบบ `row` ส่วนคิวมีของตัวเอง (ด้านล่าง) |
+| รายการที่แถวเปลี่ยนตำแหน่ง | `useGlide`: แถวที่มองเห็นอยู่เลื่อนไปที่ของมันใน 320 ms แถวใหม่เข้ามาแบบ `row` ถ้าคนอ่านเลื่อนเลยหัวรายการไปแล้ว จะไม่มีอะไรขยับ: หน้าเลื่อนตามให้เท่ากันแทน (`usePageGlide`) ส่วนคิวมีของตัวเอง (ด้านล่าง) |
 | กำลังรอเนื้อหา | shimmer: แถบสว่างเลื่อนผ่าน 1.4 วินาที ความเร็วคงที่ อยู่นิ่งเมื่อตั้งลดการเคลื่อนไหว |
 | Toast | เข้า 240 ms จาก 8px ฝั่งขอบจอที่อยู่ใกล้, scale .98 → 1 ออก 160 ms ถอย 4px กลับไปทางขอบเดิม งานหนึ่งครั้งมี pill เดียว: ข้อความเปลี่ยนด้วย `useFade` (กำลังเพิ่ม → เพิ่มแล้ว → ผลของการเลิกทำ) เมื่อปุ่มควบคุมใกล้ ๆ ขยับ มันเลื่อนไปที่ใหม่ใน 320 ms |
 | เปลี่ยนหน้า | `page`: 260 ms, เบลอ 6px → 0, scale .985 → 1 |

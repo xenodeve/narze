@@ -116,10 +116,10 @@ function Servers({ userId }: { userId: string }) {
     return <LoadError onRetry={() => retryGuilds(userId)}>โหลดรายชื่อเซิร์ฟเวอร์ไม่ได้</LoadError>;
   }
   if (view.guilds.length === 0) {
-    return <p className="empty">ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน</p>;
+    return <p className="empty enter">ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน</p>;
   }
   return (
-    <ul>
+    <ul className="enter">
       {view.guilds.map((g) => (
         <Row
           key={g.id}

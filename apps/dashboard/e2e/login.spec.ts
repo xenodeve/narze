@@ -4,6 +4,7 @@ import { expect, type Page, type Response, test } from "@playwright/test";
 import Redis from "ioredis";
 import { ART_ROWS } from "../src/lib/art";
 import { AUTH_STORAGE_KEY } from "../src/lib/supabase";
+import { RECORD, started } from "./recorder";
 import { atDiscord, refused, setArt, signInButton, signInThroughPopup, signOut, undecided } from "./support";
 
 const G = "951000000000000001";
@@ -205,17 +206,23 @@ test("while Discord waits the page says so, and cancel closes the popup and offe
   page,
 }) => {
   await atDiscord(page, undecided);
+  await page.addInitScript(RECORD);
   await page.goto("/");
+  await started(page);
   const popup = await startSignIn(page);
   await expect(signInButton(page)).toHaveCount(0);
   const cancel = page.getByRole("button", { name: "ยกเลิก" });
   await expect(cancel).toBeFocused();
+  // The button and its words fade to the next ones as one box, once a step (#208).
+  const fades = async () => (await started(page)).filter(([what]) => what === "script").length;
+  expect(await fades()).toBe(1);
 
   const closed = popup.waitForEvent("close");
   await cancel.press("Enter");
   await closed;
   await expect(signInButton(page)).toBeFocused();
   await expect(failure(page)).toHaveCount(0);
+  expect(await fades()).toBe(1);
 
   // A cancelled attempt does not spoil the next one.
   await page.context().unroute("**/auth/v1/authorize**");

@@ -78,7 +78,7 @@ function Room({ guildId, userId }: { guildId: string; userId: string }) {
   const { canControl, reason } = permission;
   const playing = Boolean(state?.current);
   return (
-    <>
+    <div className="enter">
       {playing ? null : (
         <>
           <Idle
@@ -108,7 +108,7 @@ function Room({ guildId, userId }: { guildId: string; userId: string }) {
           <VoiceChoice guildId={guildId} />
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -126,7 +126,11 @@ function Servers({ userId, currentId }: { userId: string; currentId: string | un
     return <LoadError onRetry={() => retryGuilds(userId)}>โหลดรายชื่อเซิร์ฟเวอร์ไม่ได้</LoadError>;
   }
   if (view.guilds.length === 0) {
-    return <p className="empty">ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน ชวนบอทเข้าเซิร์ฟเวอร์ก่อนแล้วกลับมาดูอีกที</p>;
+    return <p className="empty enter">ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน ชวนบอทเข้าเซิร์ฟเวอร์ก่อนแล้วกลับมาดูอีกที</p>;
   }
-  return <RoomList guilds={view.guilds} currentId={currentId} />;
+  return (
+    <div className="enter">
+      <RoomList guilds={view.guilds} currentId={currentId} />
+    </div>
+  );
 }

@@ -13,7 +13,8 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { currentGuild, signInThroughPopup } from "./support";
+import { RECORD, started } from "./recorder";
+import { currentGuild, moving, signInThroughPopup } from "./support";
 
 const G_A = "957000000000000001";
 const G_B = "957000000000000002";
@@ -179,7 +180,6 @@ test.describe("in Bangkok", () => {
       ...Array.from({ length: 25 }, (_, i) => song(`Z${i}`, yesterday - (i + 1) * 60_000)),
     ];
     await serveSongs(page, G_A, songs, never);
-    // A phone lists the song playing too, so each one can be counted.
     await page.setViewportSize({ width: 390, height: 844 });
     await openHistory(page);
     await expect(days(page).first()).toHaveText("วันนี้");
@@ -190,7 +190,12 @@ test.describe("in Bangkok", () => {
     await rows(page).nth(15).scrollIntoViewIfNeeded();
     songs.unshift(song("Newest", Date.now()));
     await publish("Newest");
-    await expect(rows(page).first()).toContainText("Newest", { timeout: 6000 });
+    await expect(page.getByTestId("playing-bar")).toContainText("Newest");
+    // Saved a moment after it starts; it joins the list once it has ended.
+    await page.waitForTimeout(2500);
+    await expect(rows(page).first()).toContainText("Midnight");
+    await publish(null);
+    await expect(rows(page).first()).toContainText("Newest");
 
     await expect(async () => {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -203,7 +208,7 @@ test.describe("in Bangkok", () => {
   });
 });
 
-test("on a desktop the now card follows the live song and nothing upcoming is listed; a phone has no card (#197)", async ({
+test("on a desktop the now card follows the live song and nothing upcoming is listed; a phone has it in its bar only (#197, #207)", async ({
   page,
 }) => {
   const songs = [song("Lemon", Date.now() - 60_000), song("Idol", Date.now() - 120_000)];
@@ -230,7 +235,7 @@ test("on a desktop the now card follows the live song and nothing upcoming is li
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(card(page)).toHaveCount(0);
   await expect(page.getByTestId("playing-bar")).toContainText("Yoru");
-  await expect.poll(() => titles(page)).toEqual(["Yoru", "Lemon", "Idol"]);
+  await expect.poll(() => titles(page)).toEqual(["Lemon", "Idol"]);
   for (const target of [rows(page).first().getByRole("button"), page.getByRole("tab", { name: "ห้องนี้" })]) {
     // A pill is 36px tall and takes presses a little beyond its edge.
     const reach = await target.evaluate((el) => {
@@ -242,6 +247,97 @@ test("on a desktop the now card follows the live song and nothing upcoming is li
     expect(reach).toBe(true);
   }
 });
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const)
+  test(`at ${width}px the song that ended joins the list, and only then does anything in it move (#208)`, async ({
+    page,
+  }) => {
+    const songs = ["Lemon", "Idol", "Flower"].map((title, i) => song(title, Date.now() - (i + 1) * 60_000));
+    await serveSongs(page, G_A, songs, never);
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(RECORD);
+    await publish("Lemon");
+    await openHistory(page);
+    await expect.poll(() => titles(page)).toEqual(["Idol", "Flower"]);
+    // Past the read that follows a song's start, which finds nothing new.
+    await page.waitForTimeout(2500);
+    const inList = async () => (await started(page)).filter(([, where]) => where === "timeline-song");
+    expect(await inList(), "on load").toEqual([]);
+
+    // Its next state, with the same song.
+    await publish("Lemon", ["Yoru"]);
+    await expect(page.getByTestId(width > 900 ? "queue-column" : "playing-bar")).toContainText(
+      width > 900 ? "Yoru" : "Lemon",
+    );
+    expect(await inList(), "same song").toEqual([]);
+
+    const from = await rows(page).first().boundingBox();
+    songs.unshift(song("Yoru", Date.now()));
+    await publish("Yoru");
+    await expect(rows(page)).toHaveCount(3);
+    expect(await inList(), "the new one and those under it").toEqual(Array(3).fill(["script", "timeline-song"]));
+    // Another song before they have arrived.
+    songs.unshift(song("Blue", Date.now()));
+    await publish("Blue");
+    await expect.poll(() => titles(page)).toEqual(["Yoru", "Lemon", "Idol", "Flower"]);
+    await expect.poll(async () => (await moving(page)).filter(([, where]) => where === "timeline-song")).toEqual([]);
+    // Two rows further down, and nothing left on it.
+    expect((await rows(page).nth(2).boundingBox())?.y).toBeCloseTo((from?.y ?? 0) + 128, 0);
+    expect(await rows(page).evaluateAll((all) => all.map((el) => getComputedStyle(el).transform))).toEqual(
+      Array(4).fill("none"),
+    );
+
+    // Taken back while they are on their way: they turn round.
+    await publish("Yoru");
+    await expect(rows(page)).toHaveCount(5);
+    await publish("Blue");
+    await expect.poll(() => titles(page)).toEqual(["Yoru", "Lemon", "Idol", "Flower"]);
+    await expect.poll(async () => (await moving(page)).filter(([, where]) => where === "timeline-song")).toEqual([]);
+    expect((await rows(page).nth(2).boundingBox())?.y).toBeCloseTo((from?.y ?? 0) + 128, 0);
+    await started(page);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await publish(null);
+    await expect.poll(() => titles(page)).toEqual(["Blue", "Yoru", "Lemon", "Idol", "Flower"]);
+    expect(await inList(), "reduced motion").toEqual([]);
+  });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`someone reading further down keeps their place when a song joins the list (#208, motion: ${reducedMotion})`, async ({
+    page,
+  }) => {
+    const songs = Array.from({ length: 25 }, (_, i) => song(`Song ${i}`, Date.now() - (i + 1) * 60_000));
+    await serveSongs(page, G_A, songs, never);
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await publish("Song 0");
+    await openHistory(page);
+    await expect(rows(page)).toHaveCount(24);
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => window.scrollTo(0, 500));
+    // In every frame, not only at the end.
+    const places = rows(page)
+      .nth(12)
+      .evaluate(
+        (el) =>
+          new Promise<number[]>((done) => {
+            const seen: number[] = [];
+            const look = () => {
+              seen.push(Math.round(el.getBoundingClientRect().y));
+              if (seen.length < 90) requestAnimationFrame(look);
+              else done([...new Set(seen)]);
+            };
+            look();
+          }),
+      );
+    songs.unshift(song("Yoru", Date.now()));
+    await publish("Yoru");
+    await expect(rows(page)).toHaveCount(25);
+    expect(await places).toHaveLength(1);
+  });
 
 test("the real list: no hidden song and no hidden name, and the plus adds to this server's Queue (#197)", async ({
   page,

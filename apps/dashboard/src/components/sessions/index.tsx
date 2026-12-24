@@ -76,7 +76,9 @@ function History({ play }: { play: (target: PlayTarget) => void }) {
           items={VIEWS}
         />
       </div>
-      {mine ? <SessionList /> : <GuildTimeline play={play} />}
+      <div key={String(mine)} className="enter">
+        {mine ? <SessionList /> : <GuildTimeline play={play} />}
+      </div>
     </>
   );
 }
@@ -145,11 +147,11 @@ function SessionList() {
       ) : sessions === "failed" ? (
         <LoadError>โหลดประวัติไม่ได้</LoadError>
       ) : sessions.length === 0 ? (
-        <p className="empty">
+        <p className="empty enter">
           {query.trim() ? "ไม่มีเซสชันที่ตรงกับคำค้นนี้" : "ยังไม่มีเซสชัน พอได้ฟังเพลงกับบอทในห้องเสียง ประวัติจะขึ้นที่นี่"}
         </p>
       ) : (
-        <ul>
+        <ul className="enter">
           {sessions.map((s) => (
             <li key={s.id} className="row" data-testid="session-card">
               <Link href={`/sessions/${encodeURIComponent(s.id)}`} className={`hit ${styles.session}`}>
@@ -208,7 +210,7 @@ function SessionDetail({ id, play, guildId }: { id: string; play: (target: PlayT
     );
   if (session === "failed") return <LoadError>โหลดเซสชันไม่สำเร็จ</LoadError>;
   return (
-    <>
+    <div className="enter">
       <header className={styles.head}>
         <SessionGuild session={session} size={56} />
         <div>
@@ -235,6 +237,6 @@ function SessionDetail({ id, play, guildId }: { id: string; play: (target: PlayT
           />
         ))}
       </ol>
-    </>
+    </div>
   );
 }

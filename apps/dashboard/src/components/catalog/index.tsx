@@ -17,6 +17,7 @@ import { useSources } from "@/lib/catalog";
 import { formatTime, initial } from "@/lib/format";
 import { useUserId } from "@/lib/session";
 import { isLink, useCatalogSearch } from "@/lib/use-catalog-search";
+import { useFade } from "@/lib/use-fade";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { usePlayer } from "@/lib/use-player";
 import styles from "./catalog.module.css";
@@ -71,22 +72,42 @@ function Art({
  * undo that for one song, not for an album.
  */
 function TopHit({
-  result,
+  result: found,
   guildId,
   onPlay,
 }: {
-  result: TopResultData;
+  /** Null for one nobody sees, which only takes the room. */
+  result: TopResultData | null;
   guildId: string;
   onPlay: (item: PlayTarget) => void;
 }) {
   const id = useId();
+  const ghost = found === null;
+  const result = found ?? NO_SONG;
   const { name, query, page } = cardOf(result);
   const song = result.type === "track" ? result.data : null;
   const place = useSongPlace(guildId, { title: name, uri: query ?? "", artist: song?.artist ?? "" });
   const playsNow = song !== null && !place.playing;
+  const where =
+    result.type === "artist"
+      ? "ศิลปิน"
+      : result.type === "album"
+        ? "อัลบั้ม"
+        : place.playing
+          ? "กำลังเล่นอยู่ตอนนี้"
+          : place.place > 0
+            ? `อยู่ในคิว ลำดับที่ ${place.place}`
+            : place.ready
+              ? "ยังไม่อยู่ในคิว"
+              : null;
+  // Not the number: a place that counts down is not news.
+  const line = useFade<HTMLParagraphElement>(place.place > 0 || where);
   return (
-    <section className={styles.tophit} data-testid="top-result" aria-label="ผลที่ตรงที่สุด">
-      {song ? (
+    <section
+      className={`${styles.tophit} rise`}
+      {...(ghost ? { inert: true } : { "data-testid": "top-result", "aria-label": "ผลที่ตรงที่สุด" })}
+    >
+      {song && !ghost ? (
         <Cover size={208} artwork={song.thumbnail} uri={song.uri} />
       ) : (
         <Art
@@ -108,18 +129,8 @@ function TopHit({
             {result.data.releaseDate ? ` ${result.data.releaseDate.slice(0, 4)}` : ""}
           </p>
         ) : null}
-        <p className="by">
-          {result.type === "artist"
-            ? "ศิลปิน"
-            : result.type === "album"
-              ? "อัลบั้ม"
-              : place.playing
-                ? "กำลังเล่นอยู่ตอนนี้"
-                : place.place > 0
-                  ? `อยู่ในคิว ลำดับที่ ${place.place}`
-                  : place.ready
-                    ? "ยังไม่อยู่ในคิว"
-                    : null}
+        <p ref={line} className="by">
+          {where}
         </p>
         {page || !place.locked ? (
           <div className={styles.acts}>
@@ -168,6 +179,11 @@ function TopHit({
 }
 
 type TopResultData = NonNullable<SearchResponse["topResult"]>;
+const NO_SONG: TopResultData = {
+  type: "track",
+  data: { id: "", title: "\u00a0", artist: "\u00a0", uri: "none", duration: 0, thumbnail: null },
+  score: 0,
+};
 function cardOf(result: TopResultData): {
   name: string;
   /** What the Bot plays; an artist, or an album Spotify gave no link for, has nothing to play. */
@@ -208,39 +224,60 @@ function Tips({ words, onPick }: { words: string[]; onPick: (word: string) => vo
   );
 }
 
+/** How far a side that has more sources fades out, as in the style sheet. */
+const FADE = 28;
+
 /** The choice of source, at the end of the heading over the songs: it moves nothing below it (#207). */
 function SongsHead({
   id,
   title,
+  songs,
   source,
   sources,
   onPick,
 }: {
   id: string;
-  /** Left out where no songs follow. */
-  title: string | null;
+  title: string;
+  /** Without songs the title only keeps its room, so the sources stay where they are. */
+  songs: boolean;
   source: SearchSource;
   sources: typeof SOURCES;
   onPick: (source: SearchSource) => void;
 }) {
+  const words = useFade<HTMLHeadingElement>(songs);
   const root = useRef<HTMLDivElement>(null);
-  // Where the tabs do not all fit, the chosen one is among those in sight.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another source, or less room beside the title
+  /** The sides where the sources go on, out of sight. */
+  const [more, setMore] = useState("");
+  const look = (tabs: Element) => {
+    const after = tabs.scrollWidth - tabs.clientWidth - tabs.scrollLeft;
+    setMore([tabs.scrollLeft > 1 ? "start" : "", after > 1 ? "end" : ""].join(" ").trim());
+  };
+  // Where they do not all fit, the chosen one is among those in sight.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: observed again, and so called, for another source
   useEffect(() => {
     const tabs = root.current?.querySelector('[role="tablist"]');
-    const chosen = tabs?.querySelector('[aria-selected="true"]');
-    if (!tabs || !chosen) return;
-    const [box, tab] = [tabs.getBoundingClientRect(), chosen.getBoundingClientRect()];
-    if (tab.left < box.left) tabs.scrollLeft -= box.left - tab.left;
-    else if (tab.right > box.right) tabs.scrollLeft += tab.right - box.right;
-  }, [source, title]);
+    if (!tabs) return;
+    const room = new ResizeObserver(() => {
+      const [box, tab] = [tabs, tabs.querySelector('[aria-selected="true"]') ?? tabs].map((el) =>
+        el.getBoundingClientRect(),
+      ) as [DOMRect, DOMRect];
+      if (tab.left < box.left + FADE) tabs.scrollLeft -= box.left + FADE - tab.left;
+      else if (tab.right > box.right - FADE) tabs.scrollLeft += tab.right - box.right + FADE;
+      look(tabs);
+    });
+    room.observe(tabs);
+    return () => room.disconnect();
+  }, [source]);
   return (
-    <div ref={root} className="leadrow">
-      {title ? (
-        <h2 id={id} className="lead">
-          {title}
-        </h2>
-      ) : null}
+    <div
+      ref={root}
+      className={`leadrow ${styles.sources}`}
+      data-more={more || undefined}
+      onScrollCapture={(e) => look(e.target as Element)}
+    >
+      <h2 ref={words} id={id} className="lead" data-empty={!songs || undefined}>
+        {title}
+      </h2>
       <Tabs
         label="แหล่งเพลง"
         value={source}
@@ -297,14 +334,25 @@ export function CatalogSearch({
   const songs = found?.tracks.filter((t) => best?.type !== "track" || t.id !== best.data.id || t.uri !== best.data.uri);
   // Its own: the phone's player may have a search over the one on the page (#198).
   const id = useId();
-  const wait = (
-    <div className={styles.wait}>
-      <Thinking label="กำลังค้นหา" size={64} />
-      <p className="by" aria-hidden="true">
-        กำลังค้นหา
-      </p>
-    </div>
-  );
+  /** What is said while there are no results. */
+  const instead = none ? (
+    <p role="status" className="empty">
+      ไม่พบ “{none.query}” ลองคำอื่น หรือเปลี่ยนแหล่งเพลง{top ? "ด้านล่าง" : "ด้านบน"}
+    </p>
+  ) : failed ? (
+    <LoadError onRetry={retry}>ค้นหาไม่สำเร็จ</LoadError>
+  ) : null;
+  const meanwhile =
+    found || !text || link ? null : searching || !instead ? (
+      <div className={styles.wait}>
+        <Thinking label="กำลังค้นหา" size={64} />
+        <p className="by" aria-hidden="true">
+          กำลังค้นหา
+        </p>
+      </div>
+    ) : (
+      instead
+    );
 
   return (
     <div className={styles.search} data-top={top || undefined} data-field-last={foot ? "" : undefined}>
@@ -317,7 +365,11 @@ export function CatalogSearch({
           placeholder={foot ? "อยากฟังอะไร" : "ค้นหาเพลงหรือวางลิงก์"}
           autoFocus={autoFocus}
         >
-          {searching && found ? <Thinking label="กำลังค้นหา" /> : null}
+          {searching && found ? (
+            <span className={styles.again}>
+              <Thinking label="กำลังค้นหา" />
+            </span>
+          ) : null}
           {guildId ? <VoiceControl key={guildId} guildId={guildId} /> : null}
         </SearchField>
       </div>
@@ -325,16 +377,20 @@ export function CatalogSearch({
       {top && permission?.canControl === false ? <LockReason permission={permission} /> : null}
 
       {link ? <LinkPlay link={text} onPlay={onPlay} /> : null}
-      {/* Where the best match will be, about as tall: what is under it stays in its place. */}
       {best ? (
         <TopHit result={best} guildId={guildId ?? ""} onPlay={onPlay} />
-      ) : top && !found && searching ? (
-        wait
+      ) : top && meanwhile ? (
+        // Where the best match will be, and as tall as it is for a song in this room: what is under it stays (#207).
+        <div className={styles.slot}>
+          <TopHit result={null} guildId={guildId ?? ""} onPlay={onPlay} />
+          {meanwhile}
+        </div>
       ) : null}
       {text && !link ? (
         <SongsHead
           id={id}
-          title={songs?.length ? (best?.type === "track" ? "เพลงอื่นที่เจอ" : "เพลง") : null}
+          title={top && (!best || best.type === "track") ? "เพลงอื่นที่เจอ" : "เพลง"}
+          songs={Boolean(songs?.length)}
           source={source}
           sources={SOURCES.filter((s) => !spotifyOff || !s.value.startsWith("spotify"))}
           onPick={setPicked}
@@ -342,17 +398,9 @@ export function CatalogSearch({
       ) : null}
       {found ? (
         <Results result={found} songs={songs ?? []} songsId={id} guildId={guildId ?? ""} onPlay={onPlay} />
-      ) : searching ? (
-        top ? null : (
-          wait
-        )
-      ) : failed ? (
-        <LoadError onRetry={retry}>ค้นหาไม่สำเร็จ</LoadError>
-      ) : none ? (
-        <p role="status" className="empty">
-          ไม่พบ “{none.query}” ลองคำอื่น หรือเปลี่ยนแหล่งเพลงด้านบน
-        </p>
-      ) : null}
+      ) : top ? null : (
+        meanwhile
+      )}
       {/* Hidden, not removed: clearing the search shows it as it was, with nothing fetched again. */}
       {idle ? (
         <div className={styles.idle} hidden={text !== ""}>
@@ -380,14 +428,14 @@ function Results({
   return (
     <>
       {songs.length > 0 ? (
-        <ol aria-labelledby={songsId}>
+        <ol className="enter" aria-labelledby={songsId}>
           {songs.map((t) => (
             <PickRow key={`${t.id}-${t.uri}`} guildId={guildId} song={pickOf(t)} onPlay={onPlay} />
           ))}
         </ol>
       ) : null}
       {result.artists.length > 0 ? (
-        <section aria-labelledby={`${id}-artists`}>
+        <section className="enter" aria-labelledby={`${id}-artists`}>
           <h2 id={`${id}-artists`} className="lead">
             ศิลปิน
           </h2>
@@ -401,7 +449,7 @@ function Results({
         </section>
       ) : null}
       {result.albums.length > 0 ? (
-        <section aria-labelledby={`${id}-albums`}>
+        <section className="enter" aria-labelledby={`${id}-albums`}>
           <h2 id={`${id}-albums`} className="lead">
             อัลบั้ม
           </h2>

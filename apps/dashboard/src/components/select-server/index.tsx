@@ -78,9 +78,9 @@ export function SelectServer({
       ) : guilds === "failed" ? (
         <LoadError onRetry={() => setAttempt((n) => n + 1)}>โหลดรายชื่อเซิร์ฟเวอร์ไม่ได้</LoadError>
       ) : guilds.length === 0 ? (
-        <p className={styles.note}>ยังไม่มีเซิร์ฟเวอร์ที่มีบอทอยู่</p>
+        <p className={`${styles.note} enter`}>ยังไม่มีเซิร์ฟเวอร์ที่มีบอทอยู่</p>
       ) : (
-        <ul className={styles.list}>
+        <ul className={`${styles.list} enter`}>
           {guilds.map((g) => (
             <li key={g.guildId}>
               <button

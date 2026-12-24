@@ -70,12 +70,12 @@ export function ChartPanel({ guildId, onPlay }: { guildId?: string; onPlay: (tar
         <Tabs label="ประเทศ" value={region} onChange={setRegion} items={REGIONS} />
       </div>
       {chart === null ? null : chart === "unavailable" ? (
-        <p role="status" className="empty">
+        <p role="status" className="empty enter">
           ชาร์ตนี้ยังโหลดไม่ได้ แหล่งข้อมูลไม่ตอบ ลองใหม่ภายหลัง
         </p>
       ) : (
         <>
-          <ol className={styles.rows}>
+          <ol key={region} className={`${styles.rows} enter`}>
             {chart.entries.slice(0, CHART_SHOWN).map((entry) => (
               <PickRow
                 key={entry.rank}
@@ -87,7 +87,7 @@ export function ChartPanel({ guildId, onPlay }: { guildId?: string; onPlay: (tar
               />
             ))}
           </ol>
-          <p className={styles.source}>
+          <p className={`${styles.source} enter`}>
             <span className="mono">Apple Music · {chart.title}</span>
             {chart.stale ? ` · แหล่งข้อมูลไม่ตอบ แสดงชุดเมื่อ ${updatedOn(chart.fetchedAt)}` : ""}
           </p>

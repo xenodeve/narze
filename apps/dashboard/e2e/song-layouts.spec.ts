@@ -11,6 +11,7 @@ import {
 } from "@narze/shared";
 import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
+import { RECORD, started } from "./recorder";
 import { signInThroughPopup } from "./support";
 
 /** #199: the song page's layouts on a wide screen. */
@@ -251,16 +252,22 @@ test("all rooms: each room is live and its buttons act on its own server only", 
 
 test("all rooms with nothing playing; a room enters when its song starts and leaves when it ends", async ({ page }) => {
   await signIn(page);
+  await page.addInitScript(RECORD);
   await page.goto("/rooms");
   await expect(page.getByText("ตอนนี้ยังไม่มีห้องไหนเปิดเพลง")).toBeVisible();
   const idle = page.getByRole("list", { name: "ยังว่าง" });
   await expect(idle.getByRole("link")).toHaveCount(4);
 
+  // Only a card that joins a list fades in: not on load, and the others neither fade nor glide (#208).
+  const fades = async () => (await started(page)).filter(([what]) => what === "script").map(([, where]) => where);
+  expect(await fades()).toEqual([]);
   await publish(G_ONE, "Lemon");
   await expect(card(page, "First Hall")).toContainText("Lemon");
   await expect(idle.getByRole("link", { name: /First Hall/ })).toHaveCount(0);
+  expect(await fades()).toEqual(["room-card"]);
   await publish(G_TWO, "Gurenge");
   await expect(page.getByTestId("room-card")).toHaveCount(2);
+  expect(await fades()).toEqual(["room-card"]);
   // 24/7 keeps the Player after the last song; otherwise it is destroyed. Both leave.
   await publish(G_ONE, null, { twentyFourSeven: true });
   await expect(card(page, "First Hall")).toHaveCount(0);

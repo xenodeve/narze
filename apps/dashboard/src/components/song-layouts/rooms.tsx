@@ -2,7 +2,7 @@
 
 import type { GuildSummary, PlayerState } from "@narze/shared";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { LockReason, PauseButton, SkipButton } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
 import { Finder } from "@/components/finder";
@@ -14,6 +14,7 @@ import { Often } from "@/components/often";
 import { QueuePanel } from "@/components/queue-panel";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
 import { Tabs } from "@/components/tabs";
+import { play } from "@/lib/slide";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { retryGuilds, useGuilds } from "@/lib/use-guilds";
 import { usePassingMessage, usePlayback } from "@/lib/use-playback";
@@ -76,11 +77,11 @@ function Under({ guildId, player }: { guildId: string; player: Extract<PlayerVie
           { value: "add", label: "เพิ่มเพลง" },
         ]}
       />
-      <div hidden={tab !== "queue"}>
+      <div className="enter" hidden={tab !== "queue"}>
         <QueuePanel guildId={guildId} player={player} />
       </div>
       {opened || tab === "add" ? (
-        <div className={styles.stack} hidden={tab !== "add"}>
+        <div className={`${styles.stack} enter`} hidden={tab !== "add"}>
           <Finder
             guildId={guildId}
             label="ค้นหาเพลงหรือวางลิงก์"
@@ -98,7 +99,6 @@ function Under({ guildId, player }: { guildId: string; player: Extract<PlayerVie
 function RoomList({ userId, guildId }: { userId: string; guildId?: string }) {
   const guilds = useGuilds(userId);
   const playing = usePlayingGuilds(userId);
-  const id = useId();
   if (guilds.status === "failed" || playing.status === "failed") {
     const retry = () => {
       if (guilds.status === "failed") retryGuilds(userId);
@@ -114,13 +114,32 @@ function RoomList({ userId, guildId }: { userId: string; guildId?: string }) {
     );
   }
   if (guilds.guilds.length === 0) {
-    return <p className="empty">ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน</p>;
+    return <p className="empty enter">ยังไม่มีเซิร์ฟเวอร์ที่คุณกับบอทอยู่ด้วยกัน</p>;
   }
   // In the order of the server list, so a card stays where it is when another room starts.
   const busy = guilds.guilds.filter((g) => playing.ids.has(g.id));
   const idle = guilds.guilds.filter((g) => !playing.ids.has(g.id));
+  return <Cards busy={busy} idle={idle} userId={userId} guildId={guildId} />;
+}
+
+interface CardsProps {
+  busy: GuildSummary[];
+  idle: GuildSummary[];
+  userId: string;
+  guildId?: string;
+}
+function Cards({ busy, idle, userId, guildId }: CardsProps) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  /** The cards of the last render: one that joined a list since fades in, and the others stay put (#208). */
+  const known = useRef<Element[] | null>(null);
+  useLayoutEffect(() => {
+    const cards = [...(box.current?.querySelectorAll("li") ?? [])];
+    for (const card of cards) if (known.current?.includes(card) === false) play(card, { opacity: 0 }, 160);
+    known.current = cards;
+  });
   return (
-    <>
+    <div ref={box} className="enter">
       <h3 id={`${id}-busy`} className="lead">
         กำลังเล่น {busy.length} ห้อง
       </h3>
@@ -149,7 +168,7 @@ function RoomList({ userId, guildId }: { userId: string; guildId?: string }) {
           </ul>
         </>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -215,7 +234,7 @@ function RoomSong({
   return (
     <>
       <Room guild={guild} selected={selected}>
-        <span className={styles.song}>
+        <span className={`${styles.song} enter`}>
           <Cover artwork={track.artworkUrl} uri={track.uri} />
           <span className="tx">
             <b>{track.title}</b>

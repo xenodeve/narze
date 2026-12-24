@@ -157,7 +157,7 @@ function ArtistBody({ id, play, guildId }: { id: string; play: Play; guildId?: s
   const page = useCatalog("artist", id);
   if (page === null || page === "missing" || page === "failed") return <Pending page={page} />;
   return (
-    <>
+    <div className="enter">
       <h1 className={`ptitle ${styles.name}`}>{page.artist.name}</h1>
       <p className="sub">{count(page.artist.followers, "ผู้ติดตาม")}</p>
       <h2 className="lead">เพลงยอดนิยม</h2>
@@ -170,7 +170,7 @@ function ArtistBody({ id, play, guildId }: { id: string; play: Play; guildId?: s
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 
@@ -183,7 +183,7 @@ function AlbumBody({ id, play, guildId }: { id: string; play: Play; guildId?: st
   if (page === null || page === "missing" || page === "failed") return <Pending page={page} />;
   const { album, tracks } = page;
   return (
-    <>
+    <div className="enter">
       <h1 className={`ptitle ${styles.name}`}>{album.name}</h1>
       <p className="sub">
         {album.artistName}
@@ -200,7 +200,7 @@ function AlbumBody({ id, play, guildId }: { id: string; play: Play; guildId?: st
         </button>
       ) : null}
       <Tracks tracks={tracks} guildId={guildId} play={play} />
-    </>
+    </div>
   );
 }
 
@@ -212,11 +212,11 @@ function ChannelBody({ id, play, guildId }: { id: string; play: Play; guildId?: 
   const page = useCatalog("channel", id);
   if (page === null || page === "missing" || page === "failed") return <Pending page={page} />;
   return (
-    <>
+    <div className="enter">
       <h1 className={`ptitle ${styles.name}`}>{page.channel.name}</h1>
       <p className="sub">{count(page.channel.subscribers, "ผู้ติดตาม")}</p>
       {page.channel.description ? <p className={styles.about}>{page.channel.description}</p> : null}
       <Tracks tracks={page.tracks} guildId={guildId} play={play} />
-    </>
+    </div>
   );
 }

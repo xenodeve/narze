@@ -195,6 +195,29 @@ test("I choose whether others see which songs I played: kept, and never shown as
   await page.reload();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
 
+  // The last answer stays, paler, while the next one is asked: what is under it does not move (#208).
+  const saved = privacy.getByText("บันทึกแล้ว");
+  const under = privacy.getByText("ปิดแล้ว ชื่อคุณจะไม่ขึ้น");
+  await toggle.click();
+  await expect(saved).toHaveCSS("opacity", "1");
+  const there = await under.boundingBox();
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/me/song-sharing", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await toggle.click();
+  await expect(saved).toHaveCSS("opacity", "0.5");
+  expect(await under.boundingBox()).toEqual(there);
+  answer();
+  await expect(saved).toHaveCSS("opacity", "1");
+  expect(await under.boundingBox()).toEqual(there);
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.unroute("**/api/me/song-sharing");
+
   // Not saved: the switch goes back to what is stored, and says so.
   const url = "**/api/me/song-sharing";
   await page.route(url, (route) => (route.request().method() === "PUT" ? route.abort() : route.fallback()));
