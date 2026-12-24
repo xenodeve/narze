@@ -23,7 +23,10 @@ decision) · 🔴 **UNTRACKED** (MD-only, no GitHub issue — highest miss-risk)
 | Time from adding a song to hearing it: the Bot searches first, then joining voice and loading from YouTube overlap; not measured yet (#201 covers pause and skip only) | 🔴 | — | Time each step on a real node, then file an issue for the slowest |
 | Dashboard redesign — PRD #184, merged as #214; the checks by a person are in #200 | 🟡 | the developer agrees to the rollout | Roll out in the order in `DONE.md`, then the first 12 checks of #200 |
 | Check the redesign on a real phone, with real voice and real Spotify (#200) | 🟡 | a person with the devices | Work through the list in #200 |
-| Late answers from Discord and Redis (#211 part 2, #213) on `fix/213-join-late-voice` | 🟡 | the merge of its PR | Try `/join` to another channel on a real server |
+| A Spotify song could play another song with the same name (#220) | ✅ | merge, then a rollout that restarts the Bot | Add "จีบใหม่" by BENT KITTITAT on the running Bot |
+| "Play all" and `/play` of a Spotify playlist need a Lavalink with its Spotify source on (#222) | 🟡 | the developer agrees to restart Lavalink | Turn the source on, then press "Play all" |
+| A Spotify playlist could not be imported when Lavalink has no Spotify source (#221) | ✅ | merge, then a rollout that restarts the Backend | Import the reported playlist on the running Dashboard |
+| Late answers from Discord and Redis (#211 part 2, #213) merged as #217 | 🟡 | a rollout that restarts the Bot | Try `/join` to another channel on a real server |
 | A voice drop undoes pause and seek; Queue edits lost when a restore gives up (#216) | 🟢 | #213 | One test per fault, red first |
 | The Dashboard build crashes on comments in `.env` with Node 21.7.1 (#215) | 🟢 | — | Find the comment that triggers it |
 | Small faults left after the redesign review (#212) | 🟢 | — | One test per fault, red first |

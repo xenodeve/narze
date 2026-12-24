@@ -29,6 +29,8 @@ export interface FakeLavalinkOptions {
   infoDelayMs?: number;
   /** The first answers of /v4/info are errors: a node on a loaded machine. `json` as Lavalink words one. */
   infoFailures?: Array<"empty" | "json">;
+  /** By identifier: how many of its first loads fail, as a source that answers with an error (#220). */
+  loadFailures?: Record<string, number>;
   /** Per Guild: the first PATCHes that name a track are refused with these statuses, one each. */
   refusals?: Record<string, number[]>;
 }
@@ -144,8 +146,24 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     for (const socket of sockets.values()) socket.send(JSON.stringify(payload));
   };
 
+  const loadFailures = { ...options.loadFailures };
   function loadTracks(identifier: string) {
     searches.push(identifier);
+    const left = loadFailures[identifier] ?? 0;
+    if (left > 0) {
+      loadFailures[identifier] = left - 1;
+      return {
+        loadType: "error",
+        data: {
+          // As LavaSrc on Lavalink 4.2: the reason is only in the stack trace.
+          message: "Something went wrong",
+          severity: "fault",
+          cause: "FriendlyException: Something went wrong",
+          causeStackTrace:
+            "FriendlyException: Something went wrong\n\tat fake.Source\nCaused by: java.lang.IllegalStateException: Fake source answered 503\n\tat fake.Http\n",
+        },
+      };
+    }
     const playlist = options.playlists?.find((p) => p.url === identifier);
     if (playlist) {
       return {

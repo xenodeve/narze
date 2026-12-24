@@ -119,6 +119,7 @@ const music = createMusic({
   lavalink,
   publisher: publisher ?? silent,
   announce: announcer(client),
+  spotifyTrack: spotify.track,
   // Queue Snapshots are local files, so Queue Recovery works in both Runtime Modes (CONTEXT.md).
   snapshots: createSnapshotStore(env.QUEUE_SNAPSHOT_DIR ?? ".data/queue-snapshots"),
   // Track Resolution pictures (#104). Credentials only from the environment; without them a

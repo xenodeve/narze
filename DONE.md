@@ -6,6 +6,28 @@
 
 ---
 
+## #220 A Spotify song no longer plays another song with the same name (2026-12-25, branch `fix/220-spotify-same-song`)
+
+**Goal:** adding a song found on Spotify plays that song (reported: another artist's song with a similar name played).
+
+**Root cause:** when Lavalink cannot load a Spotify track link, the fallback of spec #70 searched by the oEmbed title, which has no artist, and took the first result. Nothing said so in the log. The running node most likely has no Spotify source (read from its config, not asked of the node), and then every Spotify link takes this path.
+
+**Change:** the Bot asks the Spotify Web API which song the link names, searches YouTube Music by title and artist, and takes a result only when two of title, artist and length agree (`same-song.ts`). Without credentials only exactly the same title counts. A failed load is logged with the reason from its trace, and an error that came fast is tried once more. No match is "not found". Search text that starts with a source prefix stays a search.
+
+**Validated:** tests red first. Against a real Lavalink and Spotify, 40 songs: the old fallback found 38, the first version of the new one 40. The final rule was tried on 15 songs and found all 15. **Not checked:** the running Bot, until it is rolled out. The reason why a node *with* Spotify would refuse a link was not seen.
+
+## #221 A Spotify playlist is imported also when Lavalink cannot load it (2026-12-25, branch `fix/220-spotify-same-song`)
+
+**Goal:** "Import Playlist" takes every public Spotify playlist (reported with a playlist of 5 songs).
+
+**Root cause:** the songs came only from Lavalink, which finds nothing without a Spotify source. The Backend had asked the Spotify Web API for the same playlist and used only its albums and dates.
+
+**Change:** the Web API gives the playlist, all pages of it. Lavalink is asked only when it does not (no credentials, a playlist that Spotify does not give to apps, a page that fails), and a playlist is never shown cut short.
+
+**Found on the way:** the link that Spotify gives for the next page repeats the fields of the first request, so page 2 came back empty and a long playlist stopped at 100 songs. The fake now does the same. Left open: "Play all" of such a playlist (#222).
+
+**Validated:** tests red first, and the real Web API with the reported playlist and with two long ones (554 and 255 songs, all there). **Not checked:** the running Backend, until it is rolled out.
+
 ## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
 
 **Goal:** what the Bot answers as done has happened, also when Discord, Lavalink or Redis answers late.

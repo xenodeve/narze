@@ -1,5 +1,6 @@
 import { createSpotifyApi, largestImage } from "@narze/shared/spotify-api";
 import { createTtlCache, WEEK_MS } from "@narze/shared/ttl-cache";
+import type { SongFacts } from "./same-song";
 
 type Image = { url: string; width?: number | null };
 
@@ -36,6 +37,17 @@ export function createSpotify({
       const found = largestImage(body.artists?.items?.[0]?.images);
       artists.set(key, found);
       return found;
+    },
+
+    /** The song a track link names, to find the same one elsewhere (#220); null for any other URL. */
+    async track(url: string): Promise<SongFacts | null> {
+      const id = /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]+)/i.exec(url)?.[1];
+      if (!id) return null;
+      const body = await api.get<{ name?: string; artists?: Array<{ name: string }>; duration_ms?: number }>(
+        `/tracks/${id}?market=TH`,
+      );
+      if (!body?.name) return null;
+      return { title: body.name, artists: body.artists?.map((a) => a.name), durationMs: body.duration_ms };
     },
 
     /** Spec #64: a Spotify playlist's largest image; any other URL answers null. */

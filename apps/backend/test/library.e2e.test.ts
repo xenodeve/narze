@@ -35,6 +35,39 @@ const call = (session: FakeSession, method: string, path: string, body?: unknown
     headers: { authorization: `Bearer ${session.access_token}`, "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+let spotifyPageFails = false;
+const spotifyItem = (id: string, name: string) => ({
+  added_at: "2026-01-02T03:04:05Z",
+  track: {
+    id,
+    type: "track",
+    name,
+    duration_ms: 213_000,
+    artists: [{ name: "YOASOBI" }, { name: "Someone" }],
+    album: {
+      name: "THE BOOK",
+      images: [
+        { url: "https://img.test/small.jpg", width: 64 },
+        { url: "https://img.test/big.jpg", width: 640 },
+      ],
+    },
+  },
+});
+const SPOTIFY_LISTS: Record<string, { about: object; pages: object[][] }> = {
+  PLX: { about: { name: "Anime Hits", owner: { display_name: "Dee" } }, pages: [[spotifyItem("t1", "Idol")]] },
+  // Only Spotify knows this one: Lavalink has no Spotify source, or cannot load it (#221).
+  PLLONG: {
+    about: { name: "Long", owner: { display_name: "Dee" }, images: [{ url: "https://img.test/list.jpg" }] },
+    pages: [
+      // A file of the owner's own computer has no id and no page.
+      [spotifyItem("t1", "Idol"), { added_at: null, track: { id: null, name: "my.mp3" } }],
+      [
+        spotifyItem("t2", "Gurenge"),
+        { added_at: null, track: { ...spotifyItem("e1", "A podcast").track, type: "episode" } },
+      ],
+    ],
+  },
+};
 const track = (title: string) => ({
   title,
   artist: "YOASOBI",
@@ -73,14 +106,19 @@ beforeAll(async () => {
     fetch(req) {
       const path = new URL(req.url).pathname;
       if (path === "/api/token") return Response.json({ access_token: "t", expires_in: 3600 });
-      if (path === "/v1/playlists/PLX")
-        return Response.json({
-          owner: { display_name: "Dee" },
-          tracks: {
-            items: [{ added_at: "2026-01-02T03:04:05Z", track: { id: "t1", album: { name: "THE BOOK" } } }],
-            next: null,
-          },
-        });
+      const [, list, tracks] = /^\/v1\/playlists\/(\w+)(\/tracks)?$/.exec(path) ?? [];
+      const known = list ? SPOTIFY_LISTS[list] : undefined;
+      if (known && !tracks) return Response.json(known.about);
+      if (known) {
+        // Spotify puts the fields that were asked for on the link of the next page (#221).
+        const { searchParams } = new URL(req.url);
+        const fields = searchParams.get("fields") ?? "";
+        const page = Number(searchParams.get("offset") ?? 0) / 100;
+        if (page > 0 && spotifyPageFails) return new Response("nope", { status: 500 });
+        if (!fields.startsWith("items(")) return Response.json({});
+        const next = `http://127.0.0.1:${spotify.port}${path}?offset=${(page + 1) * 100}&limit=100&fields=${fields}`;
+        return Response.json({ items: known.pages[page], next: known.pages[page + 1] ? next : null });
+      }
       return new Response("nope", { status: 404 });
     },
   });
@@ -212,6 +250,36 @@ describe("import preview (#107, spec #50, #71)", () => {
       playlist: { name: "Anime Hits", trackCount: 1, owner: "Dee" },
     });
     expect(preview.tracks[0]).toMatchObject({ title: "Idol", album: "THE BOOK", addedAt: "2026-01-02T03:04:05Z" });
+  });
+
+  test("a Spotify playlist that Lavalink cannot load comes from Spotify, every page of it (#221)", async () => {
+    const res = await call(umaSession, "POST", "/api/library/import", {
+      url: "https://open.spotify.com/playlist/PLLONG?si=x",
+    });
+    expect(res.status).toBe(200);
+    const preview = ImportPreviewSchema.parse(await res.json());
+    expect(preview).toEqual({
+      platform: "spotify",
+      playlist: { name: "Long", trackCount: 2, owner: "Dee", thumbnail: "https://img.test/list.jpg" },
+      tracks: ["Idol", "Gurenge"].map((title, i) => ({
+        title,
+        artist: "YOASOBI",
+        duration: 213_000,
+        thumbnail: "https://img.test/big.jpg",
+        uri: `https://open.spotify.com/track/t${i + 1}`,
+        album: "THE BOOK",
+        addedAt: "2026-01-02T03:04:05Z",
+      })),
+    });
+  });
+
+  test("a Spotify playlist is never shown cut short when a page of it fails (#221)", async () => {
+    spotifyPageFails = true;
+    const res = await call(umaSession, "POST", "/api/library/import", {
+      url: "https://open.spotify.com/playlist/PLLONG",
+    });
+    spotifyPageFails = false;
+    expect(res.status).toBe(502);
   });
 
   test("a YouTube playlist works; any other link is refused before anything is loaded", async () => {
