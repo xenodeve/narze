@@ -1,5 +1,5 @@
 import type { PlayerState, Track } from "@narze/shared";
-import type { ComponentType } from "react";
+import { type ComponentType, memo } from "react";
 import type { PhoneMode } from "@/lib/phone-mode";
 import type { PlayerView } from "@/lib/use-player";
 
@@ -28,7 +28,8 @@ const loaded = new Map<PhoneMode, ComponentType<FaceProps>>();
  * first: the app shell for the saved one, the player for a new choice. So the player never shows a gap.
  */
 export async function loadFace(mode: PhoneMode): Promise<void> {
-  if (!loaded.has(mode)) loaded.set(mode, (await LOAD[mode]()).default);
+  // A slide begins and ends without drawing it again.
+  if (!loaded.has(mode)) loaded.set(mode, memo((await LOAD[mode]()).default));
 }
 
 export const faceOf = (mode: PhoneMode) => loaded.get(mode);

@@ -46,6 +46,30 @@
   }
 }
 
+/*
+ * A phone does without the blur, the dearest thing to draw in every frame, and a page that comes while the
+ * player lies over it is just there.
+ */
+@media (max-width: 900px) {
+  .page {
+    animation: none;
+    transition:
+      opacity 260ms var(--ease),
+      transform 260ms var(--ease);
+  }
+
+  @starting-style {
+    .page {
+      opacity: 0;
+      transform: scale(0.985);
+    }
+  }
+
+  :root:has(:is([data-sliding], [data-player-over])) .page {
+    transition: none;
+  }
+}
+
 /* The content always sits after the menu's column, whether or not the menu has rendered yet. */
 .content {
   grid-column: 2;

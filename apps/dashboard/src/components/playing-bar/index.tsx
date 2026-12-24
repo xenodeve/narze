@@ -123,6 +123,7 @@ export function Mini({
       className={styles.mini}
       aria-label="เพลงที่กำลังเล่น"
       inert={covered}
+      data-mini
       data-playing-bar
       data-testid="playing-bar"
     >

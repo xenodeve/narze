@@ -1,28 +1,33 @@
 /*
- * A phone's player (#188). --k is 0 when it fills the screen and 1 when it is folded into the bar above
- * the bottom menu; it follows the finger, and glides when let go.
+ * A phone's player (#188). It fills the screen, or is folded into the bar above the bottom menu, --travel further
+ * down. What moves it between the two is slide.ts, which writes on it only until it is there.
  */
-@property --k {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
+@property --travel {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* How long the Queue takes to where it goes. */
+@property --ms {
+  syntax: "<time>";
+  inherits: false;
+  initial-value: 420ms;
 }
 
 .root {
-  transition: --k var(--t-glide) var(--ease);
+  --travel: calc(100dvh - var(--menu-h) - var(--bar-h));
 }
 
 .root[data-drag] {
   user-select: none;
   -webkit-user-select: none;
-  transition: none;
 }
 
 .sheet {
   /* What shows of the Queue under the song, and what the song itself then keeps clear at the bottom. */
   --peek: calc(72px + env(safe-area-inset-bottom));
   --px: max(var(--gutter), env(safe-area-inset-left), env(safe-area-inset-right));
-  --corner: calc(min(1, var(--k) * 12) * var(--r-window));
   position: fixed;
   inset: 0;
   /* Over the top bar, the playing bar and the bottom menu, under a toast. */
@@ -30,14 +35,17 @@
   display: flex;
   flex-direction: column;
   overflow: clip;
-  border-radius: var(--corner) var(--corner) 0 0;
   background: var(--bg);
-  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / calc(var(--k) * 0.6));
-  opacity: min(1, (1 - var(--k)) * 4);
-  /* 125px: DOCK in index.tsx. */
-  transform: translateY(calc(var(--k) * (100dvh - 125px)));
+  /* Also at rest, so that what is fixed in it stays in it. */
+  transform: translateY(0);
   /* Up and down is ours: no scroll, no pull-to-refresh. Sideways and pinching stay the browser's. */
   touch-action: pan-x pinch-zoom;
+}
+
+.root[data-sliding] .sheet {
+  border-radius: var(--r-window) var(--r-window) 0 0;
+  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.6);
+  will-change: transform;
 }
 
 /* Without this the browser may take a drag on the seek bar or the volume for a scroll. */
@@ -142,7 +150,7 @@
 
 /*
  * The Queue (#189): a sheet inside the player. Down, --peek of it shows under the song; up, it covers all but
- * the top row. --q is how far a finger has dragged it, set only while dragging.
+ * the top row. index.tsx writes its place only while a finger has it.
  */
 .queue {
   --row: var(--surface);
@@ -154,12 +162,16 @@
   border-radius: var(--r-window) var(--r-window) 0 0;
   background: var(--surface);
   box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.3);
-  transform: translateY(clamp(0px, calc(var(--down) + var(--q, 0px)), var(--down)));
-  transition: transform var(--t-glide) var(--ease);
+  transform: translateY(var(--down));
 }
 
 .queue[data-up="true"] {
-  transform: translateY(clamp(0px, var(--q, 0px), var(--down)));
+  transform: translateY(0);
+}
+
+/* Not while it is down: a phone that is turned moves nothing. */
+.queue[data-moves] {
+  transition: transform var(--ms) var(--ease);
 }
 
 .root[data-drag] .queue {
@@ -293,9 +305,12 @@
 
   .queue {
     visibility: hidden;
+  }
+
+  .queue[data-moves] {
     transition:
-      transform var(--t-glide) var(--ease),
-      visibility 0s linear var(--t-glide);
+      transform var(--ms) var(--ease),
+      visibility 0s linear var(--ms);
   }
 
   .queue[data-up="true"],
@@ -304,7 +319,7 @@
   }
 
   .queue[data-up="true"] {
-    transition: transform var(--t-glide) var(--ease);
+    transition: transform var(--ms) var(--ease);
   }
 
   .queue .edge,

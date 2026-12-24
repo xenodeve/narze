@@ -9,7 +9,7 @@ import {
   RedisKeys,
   type Track,
 } from "@narze/shared";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { moving, signInThroughPopup } from "./support";
 
@@ -133,12 +133,6 @@ async function onSearch(page: Page): Promise<void> {
   await expect(page).toHaveURL("/search");
 }
 
-const middle = async (locator: Locator) => {
-  const box = await locator.boundingBox();
-  if (!box) throw new Error("not on screen");
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-};
-
 /** What `look` finds on the page in every frame, until the returned function is called; the same twice in a row is said once. */
 async function watch<T>(page: Page, look: () => T): Promise<() => Promise<T[]>> {
   await page.evaluate(`{
@@ -179,4 +173,126 @@ test("a mode picked with the Queue up takes the Queue down, and the button keeps
   await player(page).getByRole("button", { name: "เลือกโหมด" }).click();
   await page.getByRole("dialog", { name: "เลือกโหมด" }).getByRole("button", { name: "แผ่นเลื่อน" }).click();
   await expect(queue(page)).toHaveAttribute("data-up", "false");
+});
+
+test("folded on its server's page it shows Home once: what is under it stays, and loads nothing again (#207)", async ({
+  page,
+}) => {
+  const songs = await watch(page, () => document.querySelectorAll('main [data-testid="top-played"]').length);
+  await fold(page).click();
+  await expect(page).toHaveURL("/");
+  await expect(player(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(await songs()).toEqual([2]);
+  expect(await moving(page)).toEqual([]);
+
+  // It is Home from here on: another server is picked there without leaving it, and the page can be loaded again.
+  await page.getByTestId("current-guild").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Reading Room/ })
+    .click();
+  await expect(page.locator("main").getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await page.reload();
+  await expect(page.locator("main").getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
+});
+
+/** The player's slide, stopped `ms` after it begins. */
+const stopSlideAt = (page: Page, ms: number) =>
+  page.evaluate((at) => {
+    addEventListener(
+      "transitionrun",
+      (e) => {
+        const el = e.target as Element;
+        if (!el.matches('[data-testid="phone-player"]')) return;
+        for (const a of el.getAnimations()) {
+          a.pause();
+          a.currentTime = at;
+        }
+      },
+      { once: true, capture: true },
+    );
+  }, ms);
+
+const topOf = (page: Page) => player(page).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+
+test("a slide that is cut short goes on from where it is, by button and by finger (#208)", async ({ page }) => {
+  await onSearch(page);
+  await stopSlideAt(page, 80);
+  await unfold(page).click();
+  await expect.poll(async () => (await moving(page)).length).toBe(0);
+  const top = await topOf(page);
+  expect(top).toBeGreaterThan(100);
+  expect(top).toBeLessThan(600);
+
+  // Held there, and moved from there.
+  await page.mouse.move(200, 780);
+  await page.mouse.down();
+  await page.mouse.move(200, 800, { steps: 4 });
+  expect(Math.abs((await topOf(page)) - top - 20)).toBeLessThanOrEqual(10);
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await expect.poll(() => topOf(page)).toBe(0);
+  await expect(bar(page)).toHaveCount(0);
+  // Nothing is left of the slide.
+  await expect(player(page)).not.toHaveAttribute("style", /transform/);
+
+  const seen = await tops(page);
+  await page.evaluate(async () => {
+    document.querySelector<HTMLElement>('[aria-label="ย่อเพลงลง"]')?.click();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    document.querySelector<HTMLElement>("[data-unfold]")?.click();
+  });
+  await page.waitForTimeout(600);
+  const way = (await seen()) as number[];
+  // Down, then back up, and it never jumps ahead of where it was.
+  const far = way.indexOf(Math.max(...way));
+  expect(way[far]).toBeLessThan(700);
+  expect(way.slice(far).every((y, i, rest) => i === 0 || y <= (rest[i - 1] ?? 0))).toBe(true);
+  expect(way.at(-1)).toBe(0);
+});
+
+/** A finger on the song that goes to each `y` below where it began, `ms` after the one before; timed in the page, not over the wire. */
+const swipe = (page: Page, way: Array<[y: number, ms: number]>) =>
+  page.getByTestId("now-title").evaluate(async (el, moves) => {
+    const { left, top } = el.getBoundingClientRect();
+    const send = (type: string, y: number) =>
+      el.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          isPrimary: true,
+          pointerId: 7,
+          clientX: left + 40,
+          clientY: top + 10 + y,
+        }),
+      );
+    send("pointerdown", 0);
+    for (const [y, ms] of moves) {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      send("pointermove", y);
+    }
+    send("pointerup", moves.at(-1)?.[0] ?? 0);
+  }, way);
+
+test("how a finger lets go decides, not how far it once was (#208)", async ({ page }) => {
+  // Far down, then quickly back up a little.
+  await swipe(page, [
+    [60, 30],
+    [120, 30],
+    [180, 30],
+    [180, 150],
+    [160, 5],
+    [130, 5],
+  ]);
+  await page.waitForTimeout(600);
+  await expect(player(page)).not.toHaveAttribute("inert");
+  expect(await topOf(page)).toBe(0);
+  // Quickly down, though not far.
+  await swipe(page, [
+    [20, 10],
+    [50, 10],
+  ]);
+  await expect(player(page)).toHaveCount(0);
 });

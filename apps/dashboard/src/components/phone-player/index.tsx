@@ -3,12 +3,12 @@
 import { ArrowDown01Icon, DashboardSquare01Icon, PlusSignIcon, RemoteControlIcon } from "@hugeicons/core-free-icons";
 import type { PlayerState, Track } from "@narze/shared";
 import dynamic from "next/dynamic";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
-  type CSSProperties,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -28,29 +28,23 @@ import { useVoiceSheetOpen } from "@/lib/voice";
 import { faceOf, loadFace } from "./faces";
 import { ModePicker } from "./mode-picker";
 import styles from "./phone-player.module.css";
+import { GLIDE_MS, letGo, msFor, place, rest, type Way, yOf } from "./slide";
+
+const QueueWaiting = () => (
+  <div className={styles.queueBody}>
+    <div className={styles.list} role="status" aria-busy="true" aria-label="กำลังโหลดคิว">
+      <SkeletonRows rows={4} />
+    </div>
+  </div>
+);
 
 // Loaded when the Queue is first pulled up: most looks at the song never do (#140).
-const QueueBody = dynamic(() => import("./queue-body").then((m) => m.QueueBody), {
-  ssr: false,
-  loading: () => (
-    <div className={styles.queueBody}>
-      <div className={styles.list} role="status" aria-busy="true" aria-label="กำลังโหลดคิว">
-        <SkeletonRows rows={4} />
-      </div>
-    </div>
-  ),
-});
+const QueueBody = dynamic(() => import("./queue-body").then((m) => m.QueueBody), { ssr: false, loading: QueueWaiting });
 
 type Ready = Extract<PlayerView, { status: "ready" }>;
 
-/** The slide in phone-player.module.css (--t-glide), and a little more so it always ends. */
-const SLIDE_MS = 460;
-/** What is left of the player when it is folded: the bar and the bottom menu (the same in phone-player.module.css). */
-const DOCK = 125;
-/** A slow drag folds or unfolds past this far; a quick one (px per ms) sooner. */
-const FAR = 90;
-const FLICK = 24;
-const FAST = 0.5;
+/** After a slide its parts are at rest: a little more, so it always ends. */
+const REST_MS = 40;
 
 interface PhonePlayerProps {
   guildId: string;
@@ -76,7 +70,6 @@ interface PhonePlayerProps {
 export function PhonePlayer({ guildId, player, state, track, songPage, server, onCover, setAdding }: PhonePlayerProps) {
   const { permission } = player;
   const next = state.queue[0];
-  const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(() => songPage || hasPlayerEntry());
   /** The Queue is pulled up over the player. */
@@ -99,10 +92,31 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
     setWas(open);
     setBoth(true);
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a change of `open` starts the slide's time again
-  useEffect(() => {
-    if (!both || dragging) return;
-    const timer = setTimeout(() => setBoth(false), SLIDE_MS);
+  const root = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLElement>(null);
+  const queue = useRef<HTMLElement>(null);
+  /** The player's slide: whether one is on, where a finger has it (0 open, 1 folded), and how long it takes. */
+  const slide = useRef({ on: false, k: 0, ms: GLIDE_MS });
+  const parts = () => ({ sheet: sheet.current, bar: root.current?.querySelector<HTMLElement>("[data-mini]") });
+  /** How far down the player goes: what is left of the screen above the bar and the bottom menu. */
+  const travel = () =>
+    root.current ? Number.parseFloat(getComputedStyle(root.current).getPropertyValue("--travel")) : 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `parts` and `travel` only read the page
+  useLayoutEffect(() => {
+    const now = slide.current;
+    if (!both) {
+      Object.assign(now, { on: false, ms: GLIDE_MS });
+      return rest(parts());
+    }
+    // One of the two is on screen since this moment: it joins the other where that is.
+    if (dragging === "player") return place(parts(), now.k, travel());
+    if (!now.on) {
+      place(parts(), open ? 1 : 0, travel());
+      if (sheet.current) yOf(sheet.current);
+    }
+    now.on = true;
+    place(parts(), open ? 0 : 1, travel(), now.ms);
+    const timer = setTimeout(() => setBoth(false), now.ms + REST_MS);
     return () => clearTimeout(timer);
   }, [both, dragging, open]);
 
@@ -116,23 +130,30 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
   }, [songPage, pathname]);
 
   const change = useCallback(
-    (next: boolean) => {
+    (next: boolean, ms = GLIDE_MS) => {
+      slide.current.ms = ms;
       setOpen(next);
       if (next) {
         if (!songPage) pushPlayerEntry();
-      } else if (songPage) router.push("/");
+      }
+      // Home is what lies under it already (guild-view): only the address changes, and nothing is loaded again (#207).
+      else if (songPage) window.history.pushState(null, "", "/");
       else dropPlayerEntry();
     },
-    [songPage, router],
+    [songPage],
   );
-  useEffect(() => {
-    if (songPage) router.prefetch("/");
-  }, [songPage, router]);
+  const turn = useCallback((next: boolean, ms = GLIDE_MS) => {
+    queue.current?.style.setProperty("--ms", `${ms}ms`);
+    queue.current?.style.removeProperty("transform");
+    setUp(next);
+  }, []);
 
   useLayoutEffect(() => {
     onCover(open);
     return () => onCover(false);
   }, [open, onCover]);
+
+  const add = useCallback(() => setAdding(true), [setAdding]);
 
   /** The mode on its way: the player changes once its code is here, and to the last one asked for. */
   const wanted = useRef<PhoneMode>(undefined);
@@ -153,7 +174,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
     setPhoneMode(next);
     setPicking(false);
     // What was asked for is under it.
-    setUp(false);
+    turn(false);
   };
   const closePicker = () => {
     wanted.current = undefined;
@@ -161,8 +182,6 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
   };
 
   // Focus goes where the user is now.
-  const root = useRef<HTMLDivElement>(null);
-  const sheet = useRef<HTMLElement>(null);
   const pull = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   useFocusHandover(root);
@@ -196,15 +215,17 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
     if (!open || voiceOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
-      if (up) setUp(false);
+      if (up) turn(false);
       else change(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, up, voiceOpen, change]);
+  }, [open, up, voiceOpen, change, turn]);
 
-  // Only while it can be seen: the edge alone needs neither its code nor its rows.
-  const body = usePresence(up || dragging === "queue" ? true : null, SLIDE_MS).value;
+  // Only while it can be seen: the edge alone needs neither its code nor its rows, which are not drawn in the
+  // frame that starts to move it.
+  const body = usePresence(up || dragging === "queue" ? true : null, GLIDE_MS + REST_MS).value;
+  const rows = useDeferredValue(body);
 
   /** Set while a drag ends, so the press it began with does nothing. */
   const swiped = useRef(false);
@@ -230,16 +251,21 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
     gesture.current?.abort();
     const stop = new AbortController();
     gesture.current = stop;
-    const { pointerId, clientX, clientY, timeStamp } = e;
+    const { pointerId, clientX, clientY } = e;
     const inHead = (e.target as Element).closest("[data-player-head]") !== null;
     // Reduced motion: the swipe still folds and unfolds, but nothing slides along.
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let axis: ReturnType<typeof axisOf> = null;
-    let y = 0;
+    const way: Way = [[e.timeStamp, 0]];
     let sheetOf: "player" | "queue" | null = null;
+    /** Where that sheet was when the finger took it, and how far it can go. */
+    let from = 0;
+    let far = 0;
+    const at = (y: number) => Math.min(far, Math.max(0, from + y));
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
-      y = ev.clientY - clientY;
+      const y = ev.clientY - clientY;
+      way.push([ev.timeStamp, y]);
       if (!axis) {
         axis = axisOf(ev.clientX - clientX, y);
         if (axis === "x") stop.abort();
@@ -247,18 +273,24 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
         swiped.current = true;
         const queued = open && (y < 0 || (up && !inHead));
         sheetOf = queued ? (pulls ? "queue" : null) : "player";
+        far = travel();
         if (!still && sheetOf) {
+          const held = (sheetOf === "queue" ? queue : sheet).current;
+          from = held ? yOf(held) : far;
           setDragging(sheetOf);
-          if (sheetOf === "player") setBoth(true);
+          if (sheetOf === "player") {
+            slide.current.on = true;
+            setBoth(true);
+          }
         }
       }
       if (still || !sheetOf) return;
-      if (sheetOf === "queue") {
-        el.style.setProperty("--q", `${y}px`);
-        return;
+      if (sheetOf === "queue")
+        queue.current?.style.setProperty("transform", `translateY(min(${at(y)}px, var(--down)))`);
+      else {
+        slide.current.k = at(y) / far;
+        place(parts(), slide.current.k, far);
       }
-      const folded = (open ? 0 : 1) + y / (window.innerHeight - DOCK);
-      el.style.setProperty("--k", String(Math.min(1, Math.max(0, folded))));
     };
     const end = (ev: PointerEvent) => {
       if (ev.pointerId !== pointerId) return;
@@ -267,17 +299,16 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
       setTimeout(() => {
         swiped.current = false;
       });
-      el.style.removeProperty("--q");
-      // React sets it again only when `open` changes.
-      el.style.setProperty("--k", open ? "0" : "1");
       setDragging(null);
       if (!sheetOf) return;
+      const { to, speed } = ev.type === "pointerup" ? letGo(way, ev.timeStamp) : { to: 0, speed: 0 };
       const shown = sheetOf === "queue" ? up : open;
-      const far = shown ? y : -y;
-      const quick = far > FLICK && far / (ev.timeStamp - timeStamp) > FAST;
-      if (ev.type !== "pointerup" || !(far > FAR || quick)) return;
-      if (sheetOf === "queue") setUp(!up);
-      else change(!open);
+      const next = to === 0 ? shown : to < 0;
+      // The Queue goes as far as the player, within a few px.
+      const ms = msFor(Math.abs(at(way.at(-1)?.[1] ?? 0) - (next ? 0 : far)), far, speed);
+      if (sheetOf === "queue") return turn(next, ms);
+      slide.current.ms = ms;
+      if (next !== open) change(next, ms);
     };
     window.addEventListener("pointermove", move, { signal: stop.signal });
     window.addEventListener("pointerup", end, { signal: stop.signal });
@@ -290,8 +321,8 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
       <div
         ref={root}
         className={styles.root}
-        style={{ "--k": open ? 0 : 1 } as CSSProperties}
         data-drag={dragging || undefined}
+        data-sliding={both || undefined}
         data-player-over={open || dragging || undefined}
         onPointerDown={startSwipe}
         onDragStart={(e) => e.preventDefault()}
@@ -331,7 +362,7 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
                   ref={opener}
                   type="button"
                   className={`btn slim ${styles.openQueue}`}
-                  onClick={() => setUp(true)}
+                  onClick={() => turn(true)}
                   inert={up}
                 >
                   คิว <span className="num">{state.queue.length}</span>
@@ -363,24 +394,24 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
             ) : null}
             <div className={styles.face} data-peek={pulls || undefined} inert={up}>
               {Face ? (
-                <Face
-                  key={mode}
-                  guildId={guildId}
-                  player={player}
-                  state={state}
-                  track={track}
-                  onAdd={() => setAdding(true)}
-                />
+                <Face key={mode} guildId={guildId} player={player} state={state} track={track} onAdd={add} />
               ) : null}
             </div>
             {pulls ? (
-              <section className={styles.queue} data-up={up} aria-label="คิวเพลง" data-testid="phone-queue">
+              <section
+                ref={queue}
+                className={styles.queue}
+                data-up={up}
+                data-moves={body || undefined}
+                aria-label="คิวเพลง"
+                data-testid="phone-queue"
+              >
                 <div className={styles.edge}>
                   <button
                     ref={pull}
                     type="button"
                     className={styles.pull}
-                    onClick={() => setUp(!up)}
+                    onClick={() => turn(!up)}
                     aria-label={up ? "ย่อคิวลง" : undefined}
                   >
                     {up ? null : (
@@ -396,25 +427,14 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
                     )}
                   </button>
                   {!up && permission.canControl ? (
-                    <IconButton
-                      icon={PlusSignIcon}
-                      line
-                      label="เพิ่มเพลง"
-                      aria-haspopup="dialog"
-                      onClick={() => setAdding(true)}
-                    />
+                    <IconButton icon={PlusSignIcon} line label="เพิ่มเพลง" aria-haspopup="dialog" onClick={add} />
                   ) : null}
                 </div>
-                {body ? (
-                  <QueueBody
-                    guildId={guildId}
-                    player={player}
-                    state={state}
-                    track={track}
-                    up={up}
-                    onAdd={() => setAdding(true)}
-                  />
-                ) : null}
+                {!body ? null : rows ? (
+                  <QueueBody guildId={guildId} player={player} state={state} track={track} up={up} onAdd={add} />
+                ) : (
+                  <QueueWaiting />
+                )}
               </section>
             ) : null}
           </section>

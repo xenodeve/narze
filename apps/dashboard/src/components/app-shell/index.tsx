@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { Account } from "@/components/account";
 import { LoadError } from "@/components/load-error";
@@ -75,6 +75,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Rendered once by the (app) layout (#168), so the Guild comes from the path, not from a page.
   const pathname = usePathname();
   const guildId = /^\/guilds\/([^/]+)/.exec(pathname)?.[1] ?? "";
+  // The page itself: on a phone the address can change without it (phone-player).
+  const page = useSelectedLayoutSegments().join("/");
   const router = useRouter();
   const userId = useUserId();
   const guilds = useGuilds(userId);
@@ -140,9 +142,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Takes focus from whatever leaves with it (use-focus-handover). */}
           <main className={styles.content} tabIndex={-1} inert={covered}>
             {wide && visited ? <div className={styles.visited}>{visited}</div> : null}
-            {/* Keyed by the path, so every page change (a new server included) enters with DESIGN.md's
+            {/* Keyed by the page, so every page change (a new server included) enters with DESIGN.md's
                 `page` motion; a search-param change (a tab) does not replay it (#172). */}
-            <div key={pathname} className={styles.page} data-testid="page">
+            <div key={page} className={styles.page} data-testid="page">
               {/* A press loads the page again, which also gets the new code after a deploy (#192). */}
               {session.status === "failed" ? <LoadError>โหลดบัญชีของคุณไม่ได้</LoadError> : children}
             </div>

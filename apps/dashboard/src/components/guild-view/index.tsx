@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Home } from "@/components/home/lazy";
 import { useUserId } from "@/lib/session";
@@ -41,6 +42,8 @@ function WidePage(props: WideProps) {
 export function GuildView({ guildId }: { guildId: string }) {
   const userId = useUserId();
   const wide = useWide();
+  // Folding the player there changes only the address: it is Home itself then, for whatever server is picked.
+  const home = usePathname() === "/";
   if (!userId) return null;
-  return wide ? <WidePage guildId={guildId} userId={userId} /> : <Home guildId={guildId} />;
+  return wide ? <WidePage guildId={guildId} userId={userId} /> : <Home guildId={home ? undefined : guildId} />;
 }
