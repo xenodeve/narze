@@ -38,6 +38,8 @@ class BotPlayer extends Player {
 
 /** The Bot's one Lavalink manager. Every node option the Bot relies on is set here and nowhere else. */
 export function createLavalink(config: LavalinkConfig): LavalinkManager {
+  /** Per Guild, the voice channels the Bot asked for (null: to leave) that Discord has not answered yet. */
+  const asked = new Map<string, Array<string | null>>();
   const manager = new LavalinkManager({
     nodes: [
       {
@@ -53,9 +55,27 @@ export function createLavalink(config: LavalinkConfig): LavalinkManager {
       },
     ],
     playerClass: BotPlayer,
-    sendToShard: config.sendToShard,
+    sendToShard: (guildId, payload) => {
+      asked.set(guildId, [...(asked.get(guildId) ?? []), payload.d.channel_id]);
+      config.sendToShard(guildId, payload);
+    },
     client: config.client,
   });
+  // The answer to a leave can come when the next Player of the Guild is there already, and the library would
+  // take it for that one being kicked (#213). Discord answers in order, so what was asked before is over too.
+  const sendRawData = manager.sendRawData.bind(manager);
+  manager.sendRawData = async (packet) => {
+    if ("t" in packet && packet.t === "VOICE_STATE_UPDATE" && "d" in packet) {
+      const { guild_id, user_id, channel_id } = packet.d as { guild_id: string; user_id: string; channel_id?: string };
+      const open = asked.get(guild_id) ?? [];
+      const answered = user_id === config.client.id ? open.indexOf(channel_id ?? null) : -1;
+      if (answered >= 0) {
+        asked.set(guild_id, open.slice(answered + 1));
+        if (!channel_id) return;
+      }
+    }
+    return sendRawData(packet);
+  };
   // The library's socket handler rejects, to nobody, when the node dies between accepting the socket
   // and answering /v4/info. The socket's close follows and starts the next try.
   for (const node of manager.nodeManager.nodes.values()) {

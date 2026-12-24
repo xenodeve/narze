@@ -573,6 +573,22 @@ describe("a Bot that starts with a node that fails its requests (#211)", () => {
     expect(bot.music.status(PLAYING)?.voiceChannelId).toBe("99");
   }, 30_000);
 
+  test("/join to another channel keeps the new Player when Discord answers late; a kick still ends it (#213)", async () => {
+    await bot.kill();
+    bot = await startBot(port, snapshots, 80);
+    await connected();
+    await bot.play(PLAYING, "lemon");
+    await until("Lemon starts", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+    expect(await bot.music.join({ guildId: PLAYING, voiceChannelId: "99", textChannelId: "71" })).toBe("moved");
+    await Bun.sleep(300);
+    expect(bot.music.status(PLAYING)?.voiceChannelId).toBe("99");
+    await bot.play(PLAYING, "idol");
+    await until("Idol plays in the new channel", () => fake.player(PLAYING)?.track?.info.title === "Idol");
+
+    bot.voiceState(PLAYING, null);
+    await until("the kick ends the Player", () => bot.music.status(PLAYING) === null);
+  }, 15_000);
+
   test("a snapshot that cannot be read costs only its own Guild", async () => {
     await threeGuilds();
     await bot.music.flush();
