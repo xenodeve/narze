@@ -50,7 +50,7 @@ function SettingsBody({ guildId }: { guildId: string }) {
     return null;
   };
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} enter`}>
       <h1 className="ptitle">ตั้งค่าเซิร์ฟเวอร์</h1>
       <p className="sub">
         เจ้าของเซิร์ฟเวอร์และ Bot Owner (คนที่เชิญบอท) ควบคุมเพลงได้จากทุกที่และเปลี่ยนการตั้งค่าได้ สมาชิกคนอื่นควบคุมได้เมื่ออยู่ห้องเสียงเดียวกับบอท
@@ -141,7 +141,7 @@ function MusicChannel({ view, onSave }: { view: SettingsView; onSave: (c: Settin
         บันทึก Music Channel
       </button>
       {status ? (
-        <p role="status" className={status.ok ? styles.ok : styles.error}>
+        <p role="status" className={`${status.ok ? styles.ok : styles.error} enter`}>
           {status.text}
         </p>
       ) : null}
@@ -216,7 +216,7 @@ function Outfit({ view, onSave }: { view: SettingsView; onSave: (c: SettingsUpda
         บันทึกชุด
       </button>
       {status ? (
-        <p role="status" className={status.ok ? styles.ok : styles.error}>
+        <p role="status" className={`${status.ok ? styles.ok : styles.error} enter`}>
           {status.text}
         </p>
       ) : null}

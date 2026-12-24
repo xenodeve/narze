@@ -10,6 +10,11 @@
   white-space: normal;
 }
 
+/* The last answer stays while the next is asked, so nothing under it moves. */
+.note[data-saving] {
+  opacity: 0.5;
+}
+
 .error {
   color: var(--danger);
 }

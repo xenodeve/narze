@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { LoadError } from "@/components/load-error";
 import { SkeletonRows } from "@/components/skeleton";
 import { Switch } from "@/components/switch";
@@ -12,7 +12,7 @@ export function SongSharing() {
   const [shared, setShared] = useState<boolean | "loading" | "failed">("loading");
   const [note, setNote] = useState<"saved" | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const saving = useRef(false);
+  const [saving, setSaving] = useState(false);
   const id = useId();
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` asks again.
   useEffect(() => {
@@ -38,18 +38,17 @@ export function SongSharing() {
   }
   const change = async (next: boolean) => {
     // One save at a time, so the last answer is what is stored.
-    if (saving.current) return;
-    saving.current = true;
+    if (saving) return;
+    setSaving(true);
     setShared(next);
-    setNote(null);
     const saved = await saveSongSharing({ shared: next });
-    saving.current = false;
+    setSaving(false);
     setShared(saved?.shared ?? !next);
     setNote(saved ? "saved" : "failed");
   };
   return (
     <>
-      <label htmlFor={id} className={styles.share}>
+      <label htmlFor={id} className={`${styles.share} enter`}>
         <span className="tx">
           <b>ให้คนในห้องเห็นเพลงที่ฉันเปิดบ่อย</b>
           <small>ใช้แนะนำเพลงตอนคิวว่าง เพลงที่กดหัวใจไม่มีใครเห็นนอกจากคุณ</small>
@@ -57,11 +56,11 @@ export function SongSharing() {
         <Switch id={id} checked={shared} onChange={(on) => void change(on)} />
       </label>
       {note === "saved" ? (
-        <p role="status" className="by">
+        <p role="status" className={`by enter ${styles.note}`} data-saving={saving || undefined}>
           บันทึกแล้ว
         </p>
       ) : note === "failed" ? (
-        <p role="alert" className={`by ${styles.error}`}>
+        <p role="alert" className={`by enter ${styles.note} ${styles.error}`} data-saving={saving || undefined}>
           บันทึกไม่สำเร็จ ลองอีกครั้ง
         </p>
       ) : null}

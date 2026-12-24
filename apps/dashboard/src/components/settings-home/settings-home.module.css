@@ -64,4 +64,9 @@
   .page > .wideOnly + section {
     margin-top: 0;
   }
+
+  /* Its words take a line more here: the same air over and under them as on a wide screen (#207). */
+  .page > section > label {
+    padding-block: 11px;
+  }
 }
