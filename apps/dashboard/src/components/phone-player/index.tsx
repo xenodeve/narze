@@ -15,11 +15,8 @@ import {
   useState,
 } from "react";
 import { IconButton } from "@/components/icon";
-import { QuickAdd } from "@/components/now-playing/quick-add";
 import { VoiceLine, voiceOf } from "@/components/now-playing/voice-line";
-import { Often } from "@/components/often";
 import { Mini } from "@/components/playing-bar";
-import { Sheet } from "@/components/sheet";
 import { SkeletonRows } from "@/components/skeleton";
 import { type PhoneMode, setPhoneMode, usePhoneMode } from "@/lib/phone-mode";
 import { dropPlayerEntry, hasPlayerEntry, pushPlayerEntry } from "@/lib/player-history";
@@ -423,28 +420,5 @@ export function PhonePlayer({ guildId, player, state, track, songPage, server, o
       </div>
       <ModePicker open={picking} mode={mode} failed={failed} onPick={(next) => void pick(next)} onClose={closePicker} />
     </>
-  );
-}
-
-/** The search that adds a song, over the player (#189). It outlives the song, so the app shell holds it. */
-export function AddSheet({ guildId, open, onClose }: { guildId: string; open: boolean; onClose: () => void }) {
-  // The button that opened it may be gone, with the song or with the player that folded: focus goes on to what is left.
-  useEffect(
-    () => () => {
-      setTimeout(() => {
-        if (document.activeElement !== document.body) return;
-        const left =
-          document.querySelector<HTMLElement>('[data-testid="phone-player"]:not([inert])') ??
-          document.querySelector<HTMLElement>("[data-unfold]") ??
-          document.querySelector<HTMLElement>("main");
-        left?.focus({ preventScroll: true });
-      });
-    },
-    [],
-  );
-  return (
-    <Sheet open={open} title="เพิ่มเพลง" tall onClose={onClose}>
-      <QuickAdd guildId={guildId} top idle={(play) => <Often guildId={guildId} limit={6} onPlay={play} />} />
-    </Sheet>
   );
 }

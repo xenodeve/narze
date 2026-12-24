@@ -10,7 +10,7 @@ import { signInThroughPopup } from "./support";
  * redesign as measured plus 1 KB, and never more than v7 before it (405.7 at both widths). Not the target, which
  * is 180 KB (perf.spec.ts). Lower it whenever the page shrinks.
  */
-const LIMIT_KB = { 1440: 397.4, 390: 405.7 };
+const LIMIT_KB = { 1440: 397.4, 390: 402.3 };
 
 const GUILD = "943000000000000001";
 const user = { id: "499300000000000001", username: "bund", globalName: "Bund" };
@@ -61,6 +61,8 @@ for (const width of [1440, 390] as const) {
     await page.setViewportSize({ width, height: 900 });
     await setFakeDiscordUser(user, [{ id: GUILD, name: "Budget Room", icon: null, owner: true }]);
     await signInThroughPopup(page, "Bund");
+    // Nothing the page before still waits for counts as this page's.
+    await page.goto("about:blank");
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Network.clearBrowserCache");
     const scripts = new Set<string>();
