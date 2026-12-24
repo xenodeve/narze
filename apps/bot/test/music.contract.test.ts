@@ -47,7 +47,7 @@ let music: Music;
 let voicePackets: Array<Record<string, unknown>>;
 let notices: Array<{ channelId: string; notice: Notice }>;
 let clock: number;
-let jumpSpy: (data: { fromIndex: number; title: string }) => void = () => {};
+let jumpSpy: (data: { fromIndex: number; title: string }) => unknown = () => {};
 
 const stored = async (): Promise<PlayerState | null> => {
   const raw = await redis.get(RedisKeys.playerState(GUILD));
@@ -106,7 +106,7 @@ beforeEach(async () => {
     lavalink,
     publisher: {
       ...createPlayerPublisher(redis),
-      jump: async (_guildId, _revision, data) => jumpSpy(data),
+      jump: async (_guildId, _revision, data) => void (await jumpSpy(data)),
     },
     epoch: "test-epoch",
     oembedTitle: async (url) =>
@@ -682,6 +682,17 @@ describe("queue editing on the engine (#102)", () => {
       expect(notices).toHaveLength(said);
       near(100_000);
     });
+  });
+
+  test("a queue that moves while the jump is announced costs no other song (#211)", async () => {
+    await four();
+    jumpSpy = async () => {
+      jumpSpy = () => {};
+      expect(await music.remove(GUILD, 0, await uriAt(0))).toBe("ok");
+    };
+    expect(await music.playNow(GUILD, 1, await uriAt(1))).toBe("stale");
+    expect(music.status(GUILD)?.current?.title).toBe("Lemon");
+    expect(music.status(GUILD)?.queue.map((t) => t.title)).toEqual(["Gurenge", "Pretender"]);
   });
 
   test("play-now announces the jump first, then plays it and keeps the rest in order (spec #39)", async () => {

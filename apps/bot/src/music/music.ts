@@ -1002,6 +1002,8 @@ export function createMusic({
       const track = player.queue.tracks[index] as LavalinkTrack;
       const jump = { fromIndex: index, title: track.info.title };
       await tell("publish queue jump", publisher.jump(guildId, player.get<number | undefined>(REVISION) ?? 0, jump));
+      // The queue may have moved meanwhile.
+      if (player.queue.tracks[index] !== track) return "stale";
       await player.queue.splice(index, 1);
       await player.queue.add(track, 0);
       // The track start that follows bumps the revision once for this edit.
