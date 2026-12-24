@@ -42,11 +42,13 @@ export function useSongPlace(guildId: string, song: Pick<PickSong, "title" | "ur
 
 /**
  * One song to add. Its second line is the artist, or where the song already is in this server: playing, or
- * its place in the Queue. A `note` takes the artist's place, and the เล่นถัดไป button's room.
+ * its place in the Queue. `before` stands in front of the artist. A `note` takes the artist's place, and
+ * the เล่นถัดไป button's room.
  */
 export function PickRow({
   song,
   guildId = "",
+  before,
   note,
   onPlay,
   heir,
@@ -56,6 +58,7 @@ export function PickRow({
   song: PickSong;
   /** Where it would go; without one nothing is known about it there. */
   guildId?: string;
+  before?: ReactNode;
   note?: ReactNode;
   /** A promise keeps the row busy until it is settled. */
   onPlay: (target: PlayTarget) => unknown;
@@ -94,7 +97,12 @@ export function PickRow({
                 ? "กำลังเล่นอยู่"
                 : place > 0
                   ? `อยู่ในคิว ลำดับที่ ${place}`
-                  : (note ?? (song.artist || "ไม่ทราบชื่อศิลปิน"))}
+                  : (note ?? (
+                      <>
+                        {before}
+                        {song.artist || "ไม่ทราบชื่อศิลปิน"}
+                      </>
+                    ))}
           </small>
         </span>
       </span>

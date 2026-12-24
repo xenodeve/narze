@@ -3,7 +3,7 @@
 import { PlayIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
 import type { SearchAlbum, SearchArtist, SearchResponse, SearchSource, SearchTrack } from "@narze/shared";
 import Link from "next/link";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { LockReason } from "@/components/controls/parts";
 import { Cover } from "@/components/cover";
 import { Icon } from "@/components/icon";
@@ -18,8 +18,8 @@ import { useSources } from "@/lib/catalog";
 import { initial } from "@/lib/format";
 import { useUserId } from "@/lib/session";
 import { isLink, useCatalogSearch } from "@/lib/use-catalog-search";
+import { useFocusHandover } from "@/lib/use-focus-handover";
 import { usePlayer } from "@/lib/use-player";
-import { useWide } from "@/lib/use-wide";
 import styles from "./catalog.module.css";
 import { LinkPlay } from "./link-play";
 import { Thinking } from "./thinking";
@@ -192,20 +192,84 @@ function cardOf(result: TopResultData): {
   }
 }
 
+/** Words to search for with one press, in place of typing them. */
+function Tips({ words, onPick }: { words: string[]; onPick: (word: string) => void }) {
+  const root = useRef<HTMLDivElement>(null);
+  // The row leaves with the press: what is typed next goes in the field.
+  useFocusHandover(root, (leaving) => leaving.parentElement?.querySelector("input"));
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser we support
+    <div ref={root} className={`tabs ${styles.tips}`} role="group" aria-label="ลองค้น">
+      {words.map((word) => (
+        <button key={word} type="button" onClick={() => onPick(word)}>
+          <span>{word}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The choice of source, at the end of the heading over the songs: it moves nothing below it (#207). */
+function SongsHead({
+  id,
+  title,
+  source,
+  sources,
+  onPick,
+}: {
+  id: string;
+  /** Left out where no songs follow. */
+  title: string | null;
+  source: SearchSource;
+  sources: typeof SOURCES;
+  onPick: (source: SearchSource) => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  // Where the tabs do not all fit, the chosen one is among those in sight.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another source, or less room beside the title
+  useEffect(() => {
+    const tabs = root.current?.querySelector('[role="tablist"]');
+    const chosen = tabs?.querySelector('[aria-selected="true"]');
+    if (!tabs || !chosen) return;
+    const [box, tab] = [tabs.getBoundingClientRect(), chosen.getBoundingClientRect()];
+    if (tab.left < box.left) tabs.scrollLeft -= box.left - tab.left;
+    else if (tab.right > box.right) tabs.scrollLeft += tab.right - box.right;
+  }, [source, title]);
+  return (
+    <div ref={root} className="leadrow">
+      {title ? (
+        <h2 id={id} className="lead">
+          {title}
+        </h2>
+      ) : null}
+      <Tabs
+        label="แหล่งเพลง"
+        value={source}
+        onChange={onPick}
+        items={sources.map((s) => ({ value: s.value, title: s.hint, label: s.label }))}
+      />
+    </div>
+  );
+}
+
 /**
- * Catalog search (#105, spec #57, #85, #90): a source tab, a debounced query (250 ms), then the songs,
- * artists and albums it finds. A pasted link plays as one item.
+ * Catalog search (#105, spec #57, #85, #90): a debounced query (250 ms), then the songs, artists and
+ * albums it finds, with the choice of source. A pasted link plays as one item.
  */
 export function CatalogSearch({
   onPlay,
   guildId,
+  tips = [],
   idle,
   foot,
   top = false,
+  autoFocus,
 }: {
   onPlay: (item: PlayTarget) => void;
   /** Where a song would go, when that is known. */
   guildId?: string;
+  /** Words to try, under the field until something is typed. A user who may only watch gets none. */
+  tips?: string[];
   /** Shown until something is typed. */
   idle?: ReactNode;
   /**
@@ -215,8 +279,8 @@ export function CatalogSearch({
   foot?: (search: (text: string) => void, typed: boolean) => ReactNode;
   /** It is what the page is for: the best match is a card (#190), and a user who may only watch is told why. */
   top?: boolean;
+  autoFocus?: boolean;
 }) {
-  const wide = useWide();
   const player = usePlayer(guildId ?? "", useUserId());
   const permission = player.status === "ready" ? player.permission : null;
   const sources = useSources();
@@ -228,6 +292,20 @@ export function CatalogSearch({
   const { found, none, failed, searching, retry } = useCatalogSearch(query, source);
 
   const text = query.trim();
+  const link = isLink(text);
+  const best = (top && found?.topResult) || null;
+  // The card is that song: it is not listed a second time below it.
+  const songs = found?.tracks.filter((t) => best?.type !== "track" || t.id !== best.data.id || t.uri !== best.data.uri);
+  // Its own: the phone's player may have a search over the one on the page (#198).
+  const id = useId();
+  const wait = (
+    <div className={styles.wait}>
+      <Thinking label="กำลังค้นหา" size={64} />
+      <p className="by" aria-hidden="true">
+        กำลังค้นหา
+      </p>
+    </div>
+  );
 
   return (
     <div className={styles.search} data-top={top || undefined} data-field-last={foot ? "" : undefined}>
@@ -238,38 +316,37 @@ export function CatalogSearch({
           onChange={setQuery}
           label="ค้นหาเพลง ศิลปิน หรืออัลบั้ม"
           placeholder={foot ? "อยากฟังอะไร" : "ค้นหาเพลงหรือวางลิงก์"}
-          autoFocus={top && wide}
+          autoFocus={autoFocus}
         >
           {searching && found ? <Thinking label="กำลังค้นหา" /> : null}
           {guildId ? <VoiceControl key={guildId} guildId={guildId} /> : null}
         </SearchField>
       </div>
-      {/* Under a field at the bottom, a choice of where to look waits for something to look for. */}
-      {foot && !text ? null : (
-        <Tabs
-          label="แหล่งเพลง"
-          value={source}
-          onChange={setPicked}
-          items={SOURCES.filter((s) => !spotifyOff || !s.value.startsWith("spotify")).map((s) => ({
-            value: s.value,
-            title: s.hint,
-            label: s.label,
-          }))}
-        />
-      )}
+      {!text && tips.length > 0 && permission?.canControl ? <Tips words={tips} onPick={setQuery} /> : null}
       {top && permission?.canControl === false ? <LockReason permission={permission} /> : null}
 
-      {isLink(text) ? (
-        <LinkPlay link={text} onPlay={onPlay} />
-      ) : found ? (
-        <Results result={found} guildId={guildId ?? ""} top={top} onPlay={onPlay} />
+      {link ? <LinkPlay link={text} onPlay={onPlay} /> : null}
+      {/* Where the best match will be, about as tall: what is under it stays in its place. */}
+      {best ? (
+        <TopHit result={best} guildId={guildId ?? ""} onPlay={onPlay} />
+      ) : top && !found && searching ? (
+        wait
+      ) : null}
+      {text && !link ? (
+        <SongsHead
+          id={id}
+          title={songs?.length ? (best?.type === "track" ? "เพลงอื่นที่เจอ" : "เพลง") : null}
+          source={source}
+          sources={SOURCES.filter((s) => !spotifyOff || !s.value.startsWith("spotify"))}
+          onPick={setPicked}
+        />
+      ) : null}
+      {found ? (
+        <Results result={found} songs={songs ?? []} songsId={id} guildId={guildId ?? ""} onPlay={onPlay} />
       ) : searching ? (
-        <div className={styles.wait}>
-          <Thinking label="กำลังค้นหา" size={64} />
-          <p className="by" aria-hidden="true">
-            กำลังค้นหา
-          </p>
-        </div>
+        top ? null : (
+          wait
+        )
       ) : failed ? (
         <LoadError onRetry={retry}>ค้นหาไม่สำเร็จ</LoadError>
       ) : none ? (
@@ -278,41 +355,37 @@ export function CatalogSearch({
         </p>
       ) : null}
       {/* Hidden, not removed: clearing the search shows it as it was, with nothing fetched again. */}
-      {idle ? <div hidden={text !== ""}>{idle}</div> : null}
+      {idle ? (
+        <div className={styles.idle} hidden={text !== ""}>
+          {idle}
+        </div>
+      ) : null}
     </div>
   );
 }
 
 function Results({
   result,
+  songs,
+  songsId,
   guildId,
-  top,
   onPlay,
 }: {
   result: SearchResponse;
+  songs: SearchTrack[];
+  songsId: string;
   guildId: string;
-  top: boolean;
   onPlay: (item: PlayTarget) => void;
 }) {
-  // The card is that song: it is not listed a second time below it.
-  const best = top && result.topResult?.type === "track" ? result.topResult.data : null;
-  // Its own: the phone's player may have a search over the one on the page (#198).
   const id = useId();
-  const songs = result.tracks.filter((t) => t.id !== best?.id || t.uri !== best.uri);
   return (
     <>
-      {top && result.topResult ? <TopHit result={result.topResult} guildId={guildId} onPlay={onPlay} /> : null}
       {songs.length > 0 ? (
-        <section aria-labelledby={`${id}-songs`}>
-          <h2 id={`${id}-songs`} className="lead">
-            {best ? "เพลงอื่นที่เจอ" : "เพลง"}
-          </h2>
-          <ol>
-            {songs.map((t) => (
-              <PickRow key={`${t.id}-${t.uri}`} guildId={guildId} song={pickOf(t)} onPlay={onPlay} />
-            ))}
-          </ol>
-        </section>
+        <ol aria-labelledby={songsId}>
+          {songs.map((t) => (
+            <PickRow key={`${t.id}-${t.uri}`} guildId={guildId} song={pickOf(t)} onPlay={onPlay} />
+          ))}
+        </ol>
       ) : null}
       {result.artists.length > 0 ? (
         <section aria-labelledby={`${id}-artists`}>

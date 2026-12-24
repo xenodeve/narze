@@ -55,8 +55,8 @@ const pressAdd = (page: Page) =>
 
 /** Finds Flower on the Search page and adds it. */
 async function addFlower(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
+  await page.getByRole("tab", { name: "YouTube Music" }).click();
   await pressAdd(page);
 }
 

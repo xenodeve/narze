@@ -22,8 +22,13 @@
     margin-bottom: 10px;
   }
 
-  .search[data-top] > :global(.tabs) {
+  .search[data-top] > .tips {
     margin-bottom: 8px;
+  }
+
+  /* With no card between, the pills are as far from the field as the words to try were. */
+  .search[data-top] > .field + :global(.leadrow) {
+    margin-top: 18px;
   }
 }
 
@@ -35,6 +40,7 @@
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
+  gap: 0;
 }
 
 .search[data-field-last] > .field {
@@ -50,6 +56,26 @@
   padding: 10px var(--px) calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--bg);
+}
+
+/* Margins do not meet in a flex column: the larger of the two is enough. */
+.search[data-field-last] > .tophit + :global(.leadrow) {
+  margin-top: 0;
+}
+
+/* Several names in one end in "…": the words to try are one short line. */
+.tips > button {
+  max-width: min(180px, 100%);
+}
+
+.tips span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Laid out by the search, with its gaps. */
+.idle:not([hidden]) {
+  display: contents;
 }
 
 /* The best match (#190). */
@@ -147,7 +173,21 @@
   grid-column: 1 / -1;
 }
 
+/* As tall as the card that follows, for a song. */
+.wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 272px;
+  margin: 8px 0 16px;
+}
+
 @media (min-width: 901px) {
+  .wait {
+    min-height: calc(clamp(140px, 17vw, 208px) + 34px);
+  }
+
   .search .tophit {
     grid-template-columns: clamp(140px, 17vw, 208px) minmax(0, 1fr);
     gap: 24px;
@@ -196,15 +236,6 @@
   .info > :global(.song) {
     font-size: 1.25rem;
   }
-}
-
-/* Nothing to keep on screen while a search runs: about as tall as the card that follows. */
-.wait {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  min-height: 200px;
 }
 
 /* Also on the pages these cards lead to. */

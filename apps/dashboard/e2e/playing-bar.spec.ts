@@ -320,8 +320,9 @@ test("on a phone the bar sits on the menu and covers neither the page's end nor 
   const menu = await box(page.getByRole("navigation", { name: "เมนูหลัก" }));
   expect(top + (await box(bar(page))).height).toBeLessThanOrEqual(menu.y + 1);
 
-  await page.getByRole("tab", { name: "YouTube Music" }).click();
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
+  await page.getByRole("tab", { name: "YouTube Music" }).click();
+  await expect(page.getByTestId("top-result")).toContainText("Lemon");
   await page.getByTestId("top-result").getByRole("button", { name: "เพิ่มต่อคิว" }).click();
   const toast = page.getByText("เพิ่มแล้ว อยู่ลำดับที่ 1");
   await expect(toast).toBeVisible();

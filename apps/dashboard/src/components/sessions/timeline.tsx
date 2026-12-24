@@ -1,17 +1,19 @@
 "use client";
 
 import { PlusSignIcon } from "@hugeicons/core-free-icons";
-import { byDay, type GuildSong, type Track } from "@narze/shared";
-import { useEffect, useRef, useState } from "react";
+import { byDay, type GuildSong } from "@narze/shared";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
 import { Cover } from "@/components/cover";
 import { IconButton } from "@/components/icon";
 import { LoadError } from "@/components/load-error";
+import { Idle } from "@/components/now-playing/idle";
 import { Meta } from "@/components/now-playing/meta";
 import { type PlayTarget, SelectServer } from "@/components/select-server";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
 import { thaiDate, thaiTime } from "@/lib/format";
 import { useUserId } from "@/lib/session";
+import { useGuildSettings } from "@/lib/settings";
 import { useFocusHandover } from "@/lib/use-focus-handover";
 import { useGuildSongs } from "@/lib/use-guild-songs";
 import { retryGuilds } from "@/lib/use-guilds";
@@ -86,7 +88,20 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
   // A phone has the playing bar for this. What is next is in the Queue beside the page.
   const now = wide ? playing : null;
   if (songs === null || (wide && player.status === "loading")) return <Thinking label="กำลังโหลดประวัติ" />;
-  const card = now ? <NowCard track={now} /> : null;
+  // Not where the player could not be read: nothing says then that nothing plays.
+  const card =
+    !wide || player.status !== "ready" ? null : (
+      <Now>
+        {now ? (
+          <div className={styles.card}>
+            <Cover className={styles.art} size={460} artwork={now.artworkUrl} uri={now.uri} />
+            <Meta track={now} heading="h3" />
+          </div>
+        ) : (
+          <Quiet guildId={guildId} locked={locked} />
+        )}
+      </Now>
+    );
   if (songs === "failed") {
     return (
       <>
@@ -125,8 +140,20 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
   );
 }
 
-/** The song playing now, large, at the top of the line. It is controlled from the playing bar. */
-function NowCard({ track }: { track: Track }) {
+/** The Bot at rest, in this server's outfit. */
+function Quiet({ guildId, locked }: { guildId: string; locked: boolean }) {
+  const [settings] = useGuildSettings(guildId);
+  return (
+    <Idle
+      outfit={settings.status === "ready" ? settings.view.settings.avatar : undefined}
+      locked={locked}
+      heading="h3"
+    />
+  );
+}
+
+/** The top of the line: the song playing now, large, or that there is none. It is controlled from the playing bar. */
+function Now({ children }: { children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   useFocusHandover(root);
   return (
@@ -134,10 +161,7 @@ function NowCard({ track }: { track: Track }) {
       <h2 id="timeline-now" className={styles.nowLabel}>
         ตอนนี้
       </h2>
-      <div className={styles.card}>
-        <Cover className={styles.art} size={460} artwork={track.artworkUrl} uri={track.uri} />
-        <Meta track={track} heading="h3" />
-      </div>
+      {children}
     </section>
   );
 }
@@ -151,7 +175,7 @@ function Row({ song, wide, play }: { song: GuildSong; wide: boolean; play: Play 
   const root = useRef<HTMLLIElement>(null);
   useFocusHandover(root);
   const time = (
-    <time className="num" dateTime={new Date(song.playedAt).toISOString()}>
+    <time className={wide ? "num" : undefined} dateTime={new Date(song.playedAt).toISOString()}>
       {thaiTime(song.playedAt)}
     </time>
   );

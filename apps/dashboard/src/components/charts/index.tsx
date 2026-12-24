@@ -39,7 +39,6 @@ function Rank({ entry }: { entry: ChartEntry }) {
           {move.mark}
         </span>
       ) : null}{" "}
-      {entry.artist}
     </>
   );
 }
@@ -62,8 +61,9 @@ export function ChartPanel({ guildId, onPlay }: { guildId?: string; onPlay: (tar
     };
   }, [region]);
   return (
-    <section aria-labelledby={id}>
-      <div className={styles.head}>
+    // No box of its own, as with the songs played often: its parts take the gap of whatever holds them.
+    <section aria-labelledby={id} style={{ display: "contents" }}>
+      <div className="leadrow">
         <h2 id={id} className="lead">
           ชาร์ตเพลง
         </h2>
@@ -81,7 +81,7 @@ export function ChartPanel({ guildId, onPlay }: { guildId?: string; onPlay: (tar
                 key={entry.rank}
                 guildId={guildId}
                 song={{ title: entry.title, artist: entry.artist, artwork: entry.artwork, uri: queryOf(entry) }}
-                note={<Rank entry={entry} />}
+                before={<Rank entry={entry} />}
                 onPlay={onPlay}
                 testId="chart-entry"
               />
