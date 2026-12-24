@@ -171,7 +171,11 @@ Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unl
 | Song changes: the glow | 800 ms `--ease-soft`, one trip: the old colour stays until the new picture's is known. The colour is the most telling one in the picture, by how strong and how light it is and how much of it there is; a picture without colour has a calm grey |
 | Track added to queue | `row`: 360 ms from −6px |
 | Queue reorder | layout move 320 ms `--ease` |
-| Idle ↔ playing | `phase`: 420 ms `--ease-soft`, 8px and blur 4px, the words 60 ms after the picture |
+| Track leaves the Queue | fades where it was, 160 ms, while the rows below glide into its place, 320 ms. Played now: 12px up and scale .98 as it fades, 320 ms |
+| Queue row dragged | dimmed to .45 and goes with the pointer, no easing; let go, it glides to its place from there, 320 ms |
+| Queue beside the song hides or shows | the song glides to its new middle, 420 ms `--ease-soft`; the Queue comes 24px from the right, 320 ms, and leaves in a cut. Only for the one who pressed |
+| Account and Settings in the side menu | glide when the playing bar comes or goes, 320 ms |
+| Idle ↔ playing | `phase`: 420 ms `--ease-soft`, 8px and blur 4px, the words 60 ms after the picture. Only while the page is open: never on load or when the server changes |
 | Collapse / expand | `grid-template-rows 0fr → 1fr`, 420 ms `--ease-soft` |
 | Status indicator swap | `orb`: 450 ms, blur 3px, scale .82 → 1 |
 | Sign-in pictures | `drift`: one third of the row in 90 s, linear, without end; the second row in reverse |
@@ -366,7 +370,11 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | เปลี่ยนเพลง: แสงนวล | 800 ms `--ease-soft` เที่ยวเดียว: สีเดิมอยู่จนกว่าจะรู้สีของภาพใหม่ สีที่ใช้คือสีที่บอกตัวตนของภาพได้มากที่สุด ดูจากความสด ความสว่าง และพื้นที่ของมัน ภาพที่ไม่มีสีใช้สีเทานิ่ง ๆ |
 | เพิ่มเพลงเข้าคิว | `row`: 360 ms จาก −6px |
 | สลับลำดับคิว | ย้ายตำแหน่ง 320 ms `--ease` |
-| ว่าง ↔ มีเพลงเล่น | `phase`: 420 ms `--ease-soft`, เลื่อน 8px และเบลอ 4px ตัวหนังสือตามหลังปก 60 ms |
+| เพลงออกจากคิว | จางอยู่กับที่ 160 ms ระหว่างที่แถวข้างล่างเลื่อนขึ้นมาแทน 320 ms ถ้าเล่นทันที: ลอยขึ้น 12px และ scale .98 ไปพร้อมกับจาง 320 ms |
+| ลากแถวในคิว | จางเหลือ .45 และตามเคอร์เซอร์โดยไม่มี easing พอปล่อยก็เลื่อนจากตรงนั้นไปที่ของมัน 320 ms |
+| ซ่อนหรือเปิดคิวข้างหน้าเพลง | เพลงเลื่อนไปอยู่กลางที่ใหม่ 420 ms `--ease-soft` คิวเข้ามาจากขวา 24px ใน 320 ms และออกแบบตัดทันที เล่นเฉพาะกับคนที่กด |
+| บัญชีและตั้งค่าในเมนูข้าง | เลื่อนเมื่อแถบเพลงมาหรือไป 320 ms |
+| ว่าง ↔ มีเพลงเล่น | `phase`: 420 ms `--ease-soft`, เลื่อน 8px และเบลอ 4px ตัวหนังสือตามหลังปก 60 ms เล่นเฉพาะตอนที่เปิดหน้าอยู่ ไม่เล่นตอนโหลดหน้าหรือเปลี่ยนเซิร์ฟเวอร์ |
 | พับ / กาง | `grid-template-rows 0fr → 1fr`, 420 ms `--ease-soft` |
 | สลับไฟสถานะ | `orb`: 450 ms, เบลอ 3px, scale .82 → 1 |
 | ภาพในหน้าเข้าสู่ระบบ | `drift`: เลื่อนหนึ่งในสามของแถวใน 90 วินาที ความเร็วคงที่ วนไม่จบ แถวที่สองเลื่อนกลับทาง |
