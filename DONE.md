@@ -6,7 +6,7 @@
 
 ---
 
-## #184 The Dashboard redesign for phone and desktop (2026-12-24, branch `feat/184-redesign`, not merged yet)
+## #184 The Dashboard redesign for phone and desktop (2026-12-24, branch `feat/184-redesign`)
 
 **Goal:** the chosen design on every page, a phone version made for one hand, careful motion, and every system tested (#185-#199, #207, #208, #209).
 

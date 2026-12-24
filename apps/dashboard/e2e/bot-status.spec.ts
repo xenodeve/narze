@@ -56,6 +56,9 @@ test("a server's page says when the Bot is offline, and a wide one keeps no spac
     await expect(status).toContainText("บอทออฟไลน์");
 
     await page.setViewportSize({ width: 1440, height: 900 });
+    // The wide page has a card of its own, empty for its first moment: without this, that passes for the Bot's return.
+    await expect(page.getByRole("button", { name: "ซ่อนคิว" })).toBeVisible();
+    await expect(status).toContainText("บอทออฟไลน์");
     bot = startBot();
     // Longer than below: the first start of the Bot in a run can take over 10 s.
     await expect(status).toBeEmpty({ timeout: 20_000 });
