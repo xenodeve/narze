@@ -229,6 +229,25 @@ describe("live server list and Presence over the socket (#99)", () => {
     socket.close();
   });
 
+  test("a Player that is gone takes its song off the user's server list (#209)", async () => {
+    const socket = await connect(aliceSession.access_token);
+    const update = new Promise<GuildSummary>((resolve) => socket.on(SocketEvents.guildSummary, resolve));
+    await redis.del(RedisKeys.playerSummary(G_OWNED));
+    const event: GuildEvent = {
+      type: GuildEventTypes.playerGone,
+      guildId: G_OWNED,
+      revision: 0,
+      sequence: 2,
+      ts: Date.now(),
+      data: null,
+    };
+    await redis.publish(Channels.guildEvents, JSON.stringify(event));
+    const summary = await update;
+    expect(summary).toMatchObject({ id: G_OWNED, playing: false, queueLength: 0, badge: "owner" });
+    expect(summary.title).toBeUndefined();
+    socket.close();
+  });
+
   test("a socket without a valid token is turned away", async () => {
     await expect(connect("not-a-jwt")).rejects.toThrow("unauthorized");
   });

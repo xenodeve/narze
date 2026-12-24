@@ -7,6 +7,7 @@ import {
   GuildEventTypes,
   type GuildSettings,
   PlayerStateSchema,
+  type PlayerSummary,
   PlayerSummarySchema,
   parseJson,
   SessionEventSchema,
@@ -234,6 +235,8 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     if (!event) return;
     if (event.type === GuildEventTypes.playerState || event.type === GuildEventTypes.playerGone) {
       this.onPlayerEvent(event);
+      // The Bot sends no last summary for a Player that is gone: without this one the server list kept its song.
+      if (event.type === GuildEventTypes.playerGone) await this.pushSummary(event.guildId, null);
       return;
     }
     if (DRAWN_ONLY.has(event.type)) {
@@ -264,13 +267,17 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     }
     if (event.type !== GuildEventTypes.playerSummary) return;
     const player = PlayerSummarySchema.safeParse(event.data);
-    if (!player.success) return;
-    const listeners = await this.listeners(event.guildId);
+    if (player.success) await this.pushSummary(event.guildId, player.data);
+  }
+
+  /** Every tab in the Guild gets its row of the server list and its Control Permission; no Player, no song. */
+  private async pushSummary(guildId: string, player: PlayerSummary | null): Promise<void> {
+    const listeners = await this.listeners(guildId);
     const [voices, memberCount, settings, voice] = await Promise.all([
-      this.directory.userVoices(event.guildId, [...new Set(listeners.map((l) => l.discordId))]),
-      this.directory.memberCount(event.guildId),
-      this.settings.cached(event.guildId),
-      this.directory.openVoiceName(event.guildId, player.data.voiceChannelId),
+      this.directory.userVoices(guildId, [...new Set(listeners.map((l) => l.discordId))]),
+      this.directory.memberCount(guildId),
+      this.settings.cached(guildId),
+      this.directory.openVoiceName(guildId, player?.voiceChannelId ?? null),
     ]);
     // One pass: a Player change moves both the row summary and who may control it.
     for (const { socket, discordId, guild } of listeners) {
@@ -279,10 +286,10 @@ export class UserGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       const isBotOwner = settings?.ownerId === discordId;
       socket.emit(
         SocketEvents.guildSummary,
-        summarize(guild, { player: player.data, userVoice, memberCount }, { isBotOwner, avatar: settings?.avatar }),
+        summarize(guild, { player, userVoice, memberCount }, { isBotOwner, avatar: settings?.avatar }),
       );
-      const permission = permissionView(permissionOf(guild, player.data, userVoice, isBotOwner), voice);
-      socket.emit(SocketEvents.permissionUpdate, { guildId: event.guildId, ...permission });
+      const permission = permissionView(permissionOf(guild, player, userVoice, isBotOwner), voice);
+      socket.emit(SocketEvents.permissionUpdate, { guildId, ...permission });
     }
   }
 
