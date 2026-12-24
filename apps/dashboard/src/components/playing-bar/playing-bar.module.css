@@ -1,0 +1,143 @@
+/*
+ * Docked above whatever is at the bottom edge. The height of both is --bar-h (the wide one writes its own),
+ * which tokens.css adds to --dock-h while one is on screen, so the end of a page, toasts and the left menu
+ * all clear it.
+ */
+.now,
+.mini {
+  position: fixed;
+  inset: auto 0 var(--menu-h);
+  /* Like the bottom menu: under the top bar, whose voice sheet opens over the page. */
+  z-index: 5;
+  border-top: 1px solid var(--line);
+}
+
+/* It rises from the bottom edge, and goes back there with the music (DESIGN.md §7). */
+:is(.now, .mini)[data-enter] {
+  transition: transform var(--t2) var(--ease);
+}
+
+@starting-style {
+  :is(.now, .mini)[data-enter] {
+    transform: translateY(100%);
+  }
+}
+
+:is(.now, .mini)[data-leaving] {
+  transform: translateY(100%);
+  transition: transform var(--t1) var(--ease);
+}
+
+.now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.7fr);
+  align-items: center;
+  gap: 24px;
+  padding: 8px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
+  background: var(--bg);
+}
+
+/* The seek bar has the lowest 8px of the buttons: they are made up for above them. */
+.mid :is(button, div) {
+  position: relative;
+}
+
+.mid button::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0 0;
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.picture {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r1);
+}
+
+.strip .picture {
+  width: 48px;
+  height: 48px;
+}
+
+.mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.now .lock {
+  padding: 6px 12px;
+}
+
+.mini {
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(16px);
+  /* A swipe up on it unfolds the player (#188): not a scroll, nor a pull-to-refresh. */
+  touch-action: pan-x pinch-zoom;
+}
+
+.keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A blur under what moves is drawn again in every frame. */
+:global([data-sliding]) .mini {
+  backdrop-filter: none;
+}
+
+.song {
+  position: relative;
+}
+
+/* It ends in an ellipsis itself: a button does not take its parent's. */
+.open {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+
+/* The whole of the song's side opens it, not only the words. */
+.open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r1);
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Two lines are what the bars have room for. */
+.said {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--danger);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}

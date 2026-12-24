@@ -7,7 +7,7 @@ import {
   type PlayerState,
   RedisKeys,
 } from "@narze/shared";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
@@ -68,12 +68,19 @@ const FAKE_SPEECH = `
 `;
 const NO_SPEECH = "delete window.SpeechRecognition; delete window.webkitSpeechRecognition;";
 
+const contexts: BrowserContext[] = [];
+
+test.afterEach(async () => {
+  await Promise.all(contexts.splice(0).map((context) => context.close()));
+});
+
 async function pageFor(
   browser: Browser,
   user: typeof owner,
   script: string,
 ): Promise<{ page: Page; errors: string[] }> {
   const context = await browser.newContext();
+  contexts.push(context);
   await context.addInitScript(script);
   const page = await context.newPage();
   const errors: string[] = [];
@@ -81,6 +88,9 @@ async function pageFor(
   await setFakeDiscordUser(user, [{ id: GUILD, name: "Voice Room", icon: null, owner: user === owner }]);
   await signInThroughPopup(page, user.globalName);
   await page.goto(`/guilds/${GUILD}`);
+  await expect(page.getByTestId("toggle-pause").or(page.getByTestId("control-reason")).first()).toBeVisible();
+  // The microphone is at the end of a search field (#207); this page has one at every size.
+  await page.goto("/search");
   return { page, errors };
 }
 
@@ -125,20 +135,17 @@ test("a browser without speech recognition says so, with no errors (#113 AC2)", 
   expect(errors).toEqual([]);
 });
 
-test("a refused command says why; an allowed one reaches the Bot; the Aurora pauses while the sheet is open (#113)", async ({
-  browser,
-}) => {
+test("a refused command says why; an allowed one reaches the Bot (#113)", async ({ browser }) => {
   const mika = await pageFor(browser, member, FAKE_SPEECH);
-  await expect(mika.page.locator("[data-paused]")).toHaveAttribute("data-paused", "false");
   await say(mika.page, "ข้ามเพลงครับ");
   const sheet = mika.page.getByRole("dialog", { name: "สั่งด้วยเสียง" });
   await expect(sheet.getByTestId("voice-heard")).toHaveText("ข้ามเพลงครับ");
   // AC3: Mika is not in voice; Control Permission refuses, and the sheet says why.
   await expect(sheet.getByTestId("voice-outcome")).toHaveText("เข้าห้องเสียงก่อนถึงจะควบคุมบอทได้");
-  // AC4: one animating canvas — the Aurora is paused while the sheet is open.
-  await expect(mika.page.locator("[data-paused]")).toHaveAttribute("data-paused", "true");
   await sheet.getByRole("button", { name: "ปิด" }).click();
-  await expect(mika.page.locator("[data-paused]")).toHaveAttribute("data-paused", "false");
+  await expect(sheet).toBeHidden();
+
+  await mika.page.context().close();
 
   const vera = await pageFor(browser, owner, FAKE_SPEECH);
   await say(vera.page, "เสียงสี่สิบ");
@@ -148,6 +155,21 @@ test("a refused command says why; an allowed one reaches the Bot; the Aurora pau
   await expect(vera.page.getByTestId("voice-outcome")).toContainText('ไม่เข้าใจ "ทำกับข้าวให้หน่อย"');
   expect(mika.errors).toEqual([]);
   expect(vera.errors).toEqual([]);
+});
+
+test("on a phone held sideways the sheet stays above the bottom menu, and its close button is reachable (#185)", async ({
+  browser,
+}) => {
+  const vera = await pageFor(browser, owner, FAKE_SPEECH);
+  await vera.page.setViewportSize({ width: 740, height: 340 });
+  await say(vera.page, "เสียงสี่สิบ");
+  const sheet = vera.page.getByRole("dialog", { name: "สั่งด้วยเสียง" });
+  await expect(vera.page.getByTestId("voice-outcome")).toHaveText("ตั้งเสียงเป็น 40 แล้ว");
+  const menu = await vera.page.getByRole("navigation", { name: "เมนูหลัก" }).boundingBox();
+  const box = await sheet.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(menu?.y ?? 0);
+  await sheet.getByRole("button", { name: "ปิด" }).click();
+  await expect(sheet).toBeHidden();
 });
 
 test("closing the sheet mid-sentence sends nothing (#113 scrutinize B1)", async ({ browser }) => {

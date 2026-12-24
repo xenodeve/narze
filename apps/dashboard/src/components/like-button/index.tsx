@@ -1,11 +1,9 @@
 "use client";
 
+import { FavouriteIcon } from "@hugeicons/core-free-icons";
 import type { PlaylistTrack, Track } from "@narze/shared";
-import dynamic from "next/dynamic";
+import { IconButton } from "@/components/icon";
 import { toggleLike, useLikes } from "@/lib/library";
-
-// The supplied PulseHeart (DESIGN.md): like a track; liked tracks form the Liked playlist.
-const PulseHeart = dynamic(() => import("@/components/vendor/pulse-heart/PulseHeart"), { ssr: false });
 
 /** A playing or queued track, as the Library stores it. */
 export const libraryTrack = (t: Track): PlaylistTrack => ({
@@ -16,22 +14,19 @@ export const libraryTrack = (t: Track): PlaylistTrack => ({
   uri: t.uri,
 });
 
-/** A like toggle for one track, on Now Playing, the queue, search and the Library (#107). */
-export function LikeButton({ track, size = 32 }: { track: PlaylistTrack; size?: number }) {
+/** A like toggle for one track, on Now Playing, the playing bar, search and the Library (#107). */
+export function LikeButton({ track }: { track: PlaylistTrack }) {
   const likes = useLikes();
   const liked = likes?.some((l) => l.uri === track.uri) ?? false;
   return (
-    <PulseHeart
-      liked={liked}
-      onChange={(on: boolean) => void toggleLike(track, on)}
-      showCount={false}
-      size={size}
+    <IconButton
+      icon={FavouriteIcon}
       label={`ถูกใจ ${track.title}`}
+      title={liked ? "เลิกถูกใจ" : "ถูกใจ"}
+      fill={liked}
+      aria-pressed={liked}
       disabled={likes === null}
-      likedColor="var(--danger)"
-      idleColor="var(--ink-3)"
-      pillColor="transparent"
-      textColor="var(--ink)"
+      onClick={() => void toggleLike(track, !liked)}
     />
   );
 }

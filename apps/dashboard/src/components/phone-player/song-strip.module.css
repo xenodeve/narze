@@ -1,0 +1,59 @@
+.strip {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 var(--px) 10px;
+}
+
+.cover {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r1);
+}
+
+.title {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.beside {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.picture {
+  width: 88px;
+  height: 88px;
+  border-radius: var(--r2);
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* As .song in ui.css: the marks over a cut line. */
+  clip-path: inset(0 0 1.5px);
+  font-size: 1.0625rem;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+/* Two lines: in the place of the artist and who asked for the song. */
+.said {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--danger);
+  font-size: 0.8125rem;
+}

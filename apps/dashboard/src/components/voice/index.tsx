@@ -1,16 +1,18 @@
 "use client";
 
+import { MicOff01Icon } from "@hugeicons/core-free-icons";
 import { type PlayerAction, parseIntent } from "@narze/shared";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/icon";
 import { ERROR_TH, explain, sendCommand } from "@/lib/control";
 import { canAnimate } from "@/lib/motion";
-import { useTokenHex } from "@/lib/tokens";
+import { useFade } from "@/lib/use-fade";
 import { type SpeechProblem, setVoiceSheetOpen, speechSupported, useSpeech } from "@/lib/voice";
 import styles from "./voice.module.css";
 
-// Supplied components (DESIGN.md): the pill in the top bar, the strands inside the sheet.
+// Supplied components (DESIGN.md): the microphone at the end of a search field, the strands inside the sheet.
 const VoicePill = dynamic(() => import("@/components/vendor/voice-pill/VoicePill"), { ssr: false });
 const Strands = dynamic(() => import("@/components/vendor/strands/Strands"), { ssr: false });
 
@@ -52,20 +54,18 @@ type Outcome = { tone: "ok" | "refused" | "unknown" | "sending"; text: string };
 const KEEP = new Set(["tap", "release", "key"]);
 
 /**
- * Spec #113: the VoicePill starts listening; the sheet shows Strands while listening (the Aurora
- * pauses), the live words, and what happened. Voice is never the only path: every command has a
+ * Spec #113: the VoicePill starts listening; the sheet shows Strands while listening, the live
+ * words, and what happened. Voice is never the only path: every command has a
  * button, and a browser without speech recognition says so.
  */
 export function VoiceControl({ guildId }: { guildId: string }) {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const said = useFade<HTMLParagraphElement>(outcome?.text);
   const [animate, setAnimate] = useState(false);
   // A fresh pill after each utterance: the supplied pill keeps its own listening state.
   const [round, setRound] = useState(0);
-  // The pill is ink on paper, like a primary button (DESIGN.md: tokens, never fixed colours).
-  const ink = useTokenHex("--ink", "#131316");
-  const paper = useTokenHex("--bg", "#f5f5f7");
   useEffect(() => {
     setSupported(speechSupported());
     setAnimate(canAnimate());
@@ -118,7 +118,10 @@ export function VoiceControl({ guildId }: { guildId: string }) {
     if (!open) return;
     sheet.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape") return;
+      // It may be over a dialog, which stays.
+      event.preventDefault();
+      close();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -127,8 +130,9 @@ export function VoiceControl({ guildId }: { guildId: string }) {
   if (supported === null) return null;
   if (!supported) {
     return (
-      <span className={styles.unsupported} data-testid="voice-unsupported" title="ใช้ปุ่มควบคุมได้ตามปกติ">
-        สั่งด้วยเสียงไม่ได้ในเบราว์เซอร์นี้
+      <span className={styles.unsupported} data-testid="voice-unsupported" title="สั่งด้วยเสียงไม่ได้ในเบราว์เซอร์นี้">
+        <Icon icon={MicOff01Icon} />
+        <span className="sr-only">สั่งด้วยเสียงไม่ได้ในเบราว์เซอร์นี้</span>
       </span>
     );
   }
@@ -139,12 +143,15 @@ export function VoiceControl({ guildId }: { guildId: string }) {
         ariaLabel="สั่งด้วยเสียง"
         reactive="simulated"
         mode="auto"
-        accentColor={paper}
-        iconColor={paper}
-        background={ink}
+        className={styles.mic}
+        // As any other icon button: a 20px icon, and no clock over the field it is in.
+        accentColor="var(--accent)"
+        iconColor="var(--ink-2)"
+        background="transparent"
+        size={37}
+        showTime={false}
         // Strands is the sheet's one animating canvas (DESIGN.md); the pill draws no wave of its own.
         waveform={false}
-        size={32}
         onStart={() => {
           setOutcome(null);
           setOpen(true);
@@ -168,7 +175,6 @@ export function VoiceControl({ guildId }: { guildId: string }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              style={{ transformOrigin: "top right" }}
             >
               <div className={`deep ${styles.stage}`}>
                 {animate ? (
@@ -188,6 +194,7 @@ export function VoiceControl({ guildId }: { guildId: string }) {
               ) : null}
               {outcome ? (
                 <p
+                  ref={said}
                   role={outcome.tone === "ok" || outcome.tone === "sending" ? "status" : "alert"}
                   className={outcome.tone === "ok" || outcome.tone === "sending" ? styles.ok : styles.refused}
                   data-testid="voice-outcome"

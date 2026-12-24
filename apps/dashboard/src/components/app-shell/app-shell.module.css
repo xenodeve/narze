@@ -2,38 +2,21 @@
   min-height: 100dvh;
 }
 
-/* Sticky glass top bar, 60px (DESIGN.md §5). */
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: var(--nav-h);
-  padding: 0 var(--gutter);
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
-}
-
-.brand {
-  color: var(--ink-2);
-  text-decoration: none;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
 .body {
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
-  max-width: var(--max);
-  margin-inline: auto;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
-.body[data-sidebar="none"] {
-  grid-template-columns: minmax(0, 1fr);
+.body:has(> [data-queue-column]) {
+  grid-template-columns: var(--side-w) minmax(0, 1fr) var(--queue-w);
+}
+
+/* Split screen and all rooms need the width on a small desktop: the menu is its icons there (#199). */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .body[data-menu="icons"] {
+    --side-w: 72px;
+  }
 }
 
 /*
@@ -54,68 +37,73 @@
   }
 }
 
-.side {
-  position: sticky;
-  top: var(--nav-h);
-  align-self: start;
-  max-height: calc(100dvh - var(--nav-h));
-  overflow-y: auto;
-  padding: 24px 12px 24px var(--gutter);
+/*
+ * A phone does without the blur, the dearest thing to draw in every frame, and a page that comes while the
+ * player lies over it is just there.
+ */
+@media (max-width: 900px) {
+  .page {
+    animation: none;
+    transition:
+      opacity 260ms var(--ease),
+      transform 260ms var(--ease);
+  }
+
+  @starting-style {
+    .page {
+      opacity: 0;
+      transform: scale(0.985);
+    }
+  }
+
+  :root:has(:is([data-sliding], [data-player-over])) .page {
+    transition: none;
+  }
 }
 
-/* Wide screens: the sidebar is always open; the summary is only the narrow-screen toggle. */
-.sideToggle {
-  display: none;
-}
-
-.nav {
-  font-size: 0.9375rem;
-}
-
-/* The content always sits in the last column, whether or not the sidebar has rendered yet. */
+/* The content always sits after the menu's column, whether or not the menu has rendered yet. */
 .content {
-  grid-column: -2 / -1;
+  grid-column: 2;
   min-width: 0;
-  padding: clamp(24px, 4vw, 48px) var(--gutter);
+  /* The ground its letters need where the page is a layer of its own (main-nav). */
+  position: relative;
+  background: var(--bg);
+  /* The bottom menu and the playing bar never cover the end of a page. */
+  padding: 20px var(--gutter) calc(20px + var(--dock-h));
+}
+
+/* The columns reach both edges of any window; on a very wide one the rows of a page stay readable: in the middle
+   beside the Queue, next to the menu without it. A layout that fills the page itself has the menu as icons (#199). */
+.body:not([data-menu]) .content {
+  padding-right: max(var(--gutter), calc(100% - var(--max) - var(--gutter)));
+}
+
+.body:has(> [data-queue-column]) .content {
+  padding-inline: max(var(--gutter), calc((100% - var(--max)) / 2));
+}
+
+.visited:not(:empty) {
+  margin-bottom: 20px;
 }
 
 @media (max-width: 900px) {
-  .body {
+  .body,
+  .body:has(> [data-queue-column]) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .side {
-    position: sticky;
-    top: var(--nav-h);
-    z-index: 5;
-    max-height: none;
-    padding: 0 var(--gutter);
-    border-bottom: 1px solid var(--line);
-    background: var(--bg);
+  .content {
+    grid-column: 1;
+    padding: 16px var(--gutter) calc(24px + var(--dock-h));
   }
 
-  .sideToggle {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--ink-2);
-    font-size: 0.875rem;
-    cursor: pointer;
+  /* The Queue comes after the song here, and ends the page instead. */
+  .body:not([data-menu]) .content,
+  .body:has(> [data-queue-column]) .content {
+    padding-inline: var(--gutter);
   }
 
-  .side[open] .nav {
-    padding-bottom: 12px;
+  .body:has(> [data-queue-column]) .content {
+    padding-bottom: 0;
   }
-}
-
-.barEnd {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-/* The supplied menu fades inactive rows to 55% of its ink, under 4.5:1 on paper (axe, #114): they use
-   the hint ink every other secondary text uses. */
-.nav :global(.branched-menu) {
-  --bm-muted: var(--ink-2);
 }

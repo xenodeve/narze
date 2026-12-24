@@ -12,9 +12,9 @@ import {
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { signInThroughPopup, signOut } from "./support";
 
-const dev = { id: "490000000000000410", username: "devdash110", globalName: "Devi" };
+const dev = { id: "490000000000000414", username: "devdash110", globalName: "Devi" };
 const lumi = { id: "490000000000000420", name: "Lumi", avatarUrl: null };
 const G = "491000000000000001";
 const OTHER = "491000000000000002";
@@ -221,7 +221,6 @@ test.beforeAll(async () => {
     start_time: 1_700_000_000_000,
     end_time: 1_700_000_600_000,
     is_active: false,
-    tracks: [],
     participants: [{ ...lumi, joinedAt: 1_700_000_000_000 }],
     participant_ids: [lumi.id],
     track_count: 0,
@@ -307,4 +306,25 @@ test("an admin opens a guild, reads a channel, and views a user (#111, AC5)", as
   await expect(tab.getByRole("heading", { name: "Lumi", level: 1 })).toBeVisible();
   await expect(tab.getByTestId("user-history")).toContainText("Idol");
   await expect(tab.getByTestId("user-history")).toContainText("Yoru");
+});
+
+test("the page of a server an Admin is not in names it in the top bar; anyone else gets no name (#186)", async ({
+  page: tab,
+}) => {
+  await tab.setViewportSize({ width: 320, height: 568 });
+  await setFakeDiscordUser(dev, []);
+  await signInThroughPopup(tab, "Devi");
+  await tab.goto(`/guilds/${G}`);
+  await expect(tab.getByRole("banner").getByTestId("visited-guild")).toHaveText(/Admin Club/);
+  await expect(tab.getByTestId("current-guild")).toHaveCount(0);
+  expect(await tab.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await signOut(tab);
+  await setFakeDiscordUser({ id: "490000000000000431", username: "guest", globalName: "Guest" }, []);
+  await signInThroughPopup(tab, "Guest");
+  const role = tab.waitForResponse("**/api/admin/me");
+  await tab.goto(`/guilds/${G}`);
+  expect((await role).status()).toBe(403);
+  await expect(tab.getByText("คุณไม่ได้อยู่ในเซิร์ฟเวอร์นี้", { exact: false })).toBeVisible();
+  await expect(tab.getByTestId("visited-guild")).toHaveCount(0);
 });

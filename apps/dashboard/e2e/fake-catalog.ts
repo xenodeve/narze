@@ -40,6 +40,22 @@ await startFakeLavalink({
   port: FAKE_LAVALINK_PORT,
   catalog: [
     { title: "Lemon", author: "Kenshi Yonezu", uri: "https://music.youtube.com/watch?v=lemon", lengthMs: 255_000 },
+    // A second hit for "lemon", by its artist: Lemon is the best match, this one the rest (#190).
+    { title: "Flower", author: "Lemon Soda", uri: "https://music.youtube.com/watch?v=flower", lengthMs: 201_000 },
+    // More songs, for a Queue the Bot itself plays (full-chain.spec.ts, #209).
+    {
+      title: "Blue Bird",
+      author: "Ikimonogakari",
+      uri: "https://music.youtube.com/watch?v=bluebird",
+      lengthMs: 216_000,
+    },
+    {
+      title: "Silhouette",
+      author: "KANA-BOON",
+      uri: "https://music.youtube.com/watch?v=silhouette",
+      lengthMs: 240_000,
+    },
+    { title: "Sparkle", author: "RADWIMPS", uri: "https://music.youtube.com/watch?v=sparkle", lengthMs: 534_000 },
   ],
   // The Library import (#107).
   playlists: [

@@ -12,7 +12,6 @@ import {
   type SearchResponse,
   SearchResponseSchema,
   type SearchSource,
-  type SearchTrack,
   type Sources,
   SourcesSchema,
 } from "@narze/shared";
@@ -85,14 +84,6 @@ export async function playPermissions(): Promise<PlayPermission[] | null> {
   if (!res?.ok) return null;
   const parsed = PlayPermissionListSchema.safeParse(await res.json().catch(() => null));
   return parsed.success ? parsed.data : null;
-}
-
-/** Spec #85: which service a track comes from, for its badge. */
-export function sourceBadge(track: SearchTrack): "Spotify" | "YT Music" | "YouTube" | "Audio" {
-  if (track.uri.includes("spotify.com")) return "Spotify";
-  if (track.uri.includes("music.youtube.com")) return "YT Music";
-  if (/youtu\.?be/.test(track.uri)) return "YouTube";
-  return "Audio";
 }
 
 export type { AlbumPage, ArtistPage, ChannelPage };

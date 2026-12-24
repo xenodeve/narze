@@ -2,7 +2,8 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { Channels, DEFAULT_REDIS_URL, PlayerCommandSchema, RedisKeys } from "@narze/shared";
 import { expect, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { RECORD, started } from "./recorder";
+import { currentGuild, moving, signInHere, signInThroughPopup, signOut } from "./support";
 
 const G_LIB = "939000000000000001";
 const wen = { id: "490000000000000107", username: "wen107", globalName: "Wen" };
@@ -19,6 +20,8 @@ test.beforeAll(async () => {
   await bot.subscribe(Channels.botCommands);
   bot.on("message", (_c, raw) => {
     const command = PlayerCommandSchema.parse(JSON.parse(raw));
+    // bot:commands is shared by every spec's pages: count only this spec's server.
+    if (command.guildId !== G_LIB) return;
     received.push(command);
     void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ok: true }));
   });
@@ -75,7 +78,6 @@ test("import a playlist, rename it (another tab follows), play it all, then dele
     .click();
   await expect.poll(() => received.length).toBeGreaterThan(0);
   expect(received.at(-1)).toMatchObject({ guildId: G_LIB, command: { action: "play", query: PLAYLIST_URL } });
-  await page.keyboard.press("Escape");
 
   // This playlist, by its id: an earlier run that failed may have left one with the same name.
   const href = new URL(page.url()).pathname;
@@ -85,20 +87,145 @@ test("import a playlist, rename it (another tab follows), play it all, then dele
   await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
 });
 
-test("liking a track in search puts it in Liked; unliking takes it out (#107, AC4)", async ({ page }) => {
+test("liking a track puts it in Liked; unliking takes it out (#107, AC4)", async ({ page }) => {
   await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Wen");
-  await page.goto("/search");
-  await page.getByRole("tab", { name: "YouTube Music" }).click();
-  await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
-  const heart = page.getByRole("button", { name: "ถูกใจ Lemon" });
+  await page.goto(`/guilds/${G_LIB}`);
+  await expect(currentGuild(page)).toContainText("Library Club");
+  await page.goto("/artist/a1");
+  const heart = page.getByRole("button", { name: "ถูกใจ Idol" });
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "true");
 
+  // The Liked page's old address leads to it (#185).
+  const old = await page.request.get("/library/liked", { maxRedirects: 0 });
+  expect([old.status(), old.headers().location]).toEqual([307, "/library"]);
   await page.goto("/library/liked");
-  await expect(page.getByTestId("library-track")).toHaveText([/Lemon/]);
-  await page.getByRole("button", { name: "ถูกใจ Lemon" }).click();
+  await expect(page).toHaveURL("/library");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("เพลงที่ถูกใจ");
+  await expect(page.getByTestId("library-track")).toHaveText([/Idol/]);
+  // Liked songs first, then the playlists, which have a link to them above a long list.
+  const songs = await page.getByTestId("library-track").boundingBox();
+  const playlists = page.getByRole("region", { name: "Playlist" });
+  expect((await playlists.boundingBox())?.y ?? 0).toBeGreaterThan(songs?.y ?? 0);
+  await expect(playlists.getByRole("button", { name: "สร้าง Playlist" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "ไปที่ Playlist" })).toHaveAttribute("href", "#playlists");
+
+  // A liked song plays from here, in the Current Guild, with nothing to choose (#186).
+  const before = received.length;
+  await page.getByRole("button", { name: "เล่น Idol" }).click();
+  await expect(page.getByText("กำลังเล่น Idol")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(received.slice(before)).toEqual([expect.objectContaining({ guildId: G_LIB })]);
+  // The row goes at once; the test may not end before the server has it, or the like is still there for the next one.
+  const stored = page.waitForResponse((res) => res.request().method() === "DELETE" && res.url().includes("/likes?"));
+  await page.getByRole("button", { name: "ถูกใจ Idol" }).click();
   await expect(page.getByTestId("library-track")).toHaveCount(0);
+  expect((await stored).ok()).toBe(true);
+});
+
+test("liked songs that cannot load say so, and a retry brings them (#185)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  let fail = true;
+  await page.route("**/api/library/likes", (route) => (fail ? route.fulfill({ status: 503 }) : route.continue()));
+  await page.goto("/library");
+  const main = page.getByRole("main");
+  await expect(main.getByText("โหลดเพลงที่ถูกใจไม่ได้")).toBeVisible();
+  // Past the socket handshake's own refetch (still failing), so only the button can recover it.
+  await page.waitForTimeout(1500);
+  fail = false;
+  await main.getByRole("button", { name: "ลองอีกครั้ง" }).click();
+  await expect(main.getByText("โหลดเพลงที่ถูกใจไม่ได้")).toHaveCount(0);
+  await expect(main.getByRole("status", { name: "กำลังโหลดเพลงที่ถูกใจ" })).toHaveCount(0);
+});
+
+const songs = ["Lemon", "Idol", "Flower", "Yoru"].map((title, i) => ({
+  title,
+  artist: "Narze Test",
+  duration: 200_000,
+  thumbnail: null,
+  uri: `https://music.example.test/${title}`,
+  likedAt: new Date(Date.now() - i * 60_000).toISOString(),
+}));
+
+test("an unliked song leaves the list and the ones under it glide up, the playlists with them (#208)", async ({
+  page,
+}) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  await page.route("**/api/library/likes", (route) => route.fulfill({ json: songs }));
+  await page.route("**/api/library/likes?**", (route) => route.fulfill({ json: {} }));
+  await page.addInitScript(RECORD);
+  await page.goto("/library");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByRole("status", { name: "กำลังโหลด Playlist" })).toHaveCount(0);
+  const glides = async () => (await started(page)).filter(([what]) => what === "script").map(([, where]) => where);
+  await page.waitForTimeout(500);
+  expect(
+    (await glides()).filter((where) => where === "library-track"),
+    "on load",
+  ).toEqual([]);
+
+  const heart = (title: string) => rows.filter({ hasText: title }).getByRole("button", { name: `ถูกใจ ${title}` });
+  const third = await rows.nth(2).boundingBox();
+  await heart("Lemon").click();
+  await expect(rows).toHaveText([/Idol/, /Flower/, /Yoru/]);
+  expect((await glides()).filter((where) => where === "library-track")).toHaveLength(3);
+  // Another one before they have arrived.
+  await heart("Idol").click();
+  await expect(rows).toHaveText([/Flower/, /Yoru/]);
+  await expect.poll(async () => (await moving(page)).filter(([, where]) => where === "library-track")).toEqual([]);
+  expect((await rows.nth(1).boundingBox())?.y).toBeCloseTo((third?.y ?? 0) - 64, 0);
+  await glides();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await heart("Flower").click();
+  await expect(rows).toHaveText([/Yoru/]);
+  expect(await glides()).toEqual([]);
+});
+
+test("a playlist's song glides one step, and the keyboard stays on its button (#208)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  // One song twice: each keeps its own row.
+  const list = {
+    id: "p1",
+    name: "Four Songs",
+    description: null,
+    thumbnail: null,
+    sourcePlatform: null,
+    sourceUrl: null,
+    updatedAt: new Date().toISOString(),
+    tracks: [...songs.slice(0, 3), songs[0]],
+  };
+  await page.route("**/api/library/playlists/p1", async (route) => {
+    if (route.request().method() === "PUT") Object.assign(list, route.request().postDataJSON());
+    await route.fulfill({ json: list });
+  });
+  await page.addInitScript(RECORD);
+  await page.goto("/library/p1");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveText([/Lemon/, /Idol/, /Flower/, /Lemon/]);
+  const glides = async () =>
+    (await started(page)).filter(([what, where]) => what === "script" && where === "library-track").length;
+  expect(await glides(), "on load").toBe(0);
+
+  const down = page.getByRole("button", { name: "เลื่อน Idol ลง" });
+  await down.focus();
+  await down.press("Enter");
+  await expect(rows).toHaveText([/Lemon/, /Flower/, /Idol/, /Lemon/]);
+  expect(await glides()).toBe(2);
+  await expect(down).toBeFocused();
+  // At the end its arrow down is off: the one up has the keyboard.
+  await down.press("Enter");
+  await expect(rows).toHaveText([/Lemon/, /Flower/, /Lemon/, /Idol/]);
+  await expect(page.getByRole("button", { name: "เลื่อน Idol ขึ้น" })).toBeFocused();
+  await started(page);
+  await page.getByRole("button", { name: "ลบ Flower ออกจาก Playlist" }).click();
+  await expect(rows).toHaveText([/Lemon/, /Lemon/, /Idol/]);
+  expect(await glides()).toBe(2);
 });
 
 test("a playlist made in the app starts empty; with no source playlist, play-all is off (#107)", async ({ page }) => {
@@ -118,26 +245,28 @@ test("a playlist made in the app starts empty; with no source playlist, play-all
 });
 
 test("another user signing in on the same tab never sees the last user's likes (#107)", async ({ page }) => {
-  const search = async () => {
-    await page.getByRole("tab", { name: "YouTube Music" }).click();
-    await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("lemon");
-    return page.getByRole("button", { name: "ถูกใจ Lemon" });
-  };
+  const heart = page.getByRole("button", { name: "ถูกใจ Idol" });
   await setFakeDiscordUser(kai, []);
   await signInThroughPopup(page, "Kai");
   await page.goto("/search");
-  const heart = await search();
-  if ((await heart.getAttribute("aria-pressed")) !== "true") await heart.click();
-  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  const find = async () => {
+    await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill("yoasobi");
+    await page.getByTestId("top-result").getByRole("link", { name: "YOASOBI" }).click();
+  };
+  await find();
+  // Kai may have liked it in an earlier run, which shows a moment after the page.
+  await expect(async () => {
+    if ((await heart.getAttribute("aria-pressed")) !== "true") await heart.click();
+    await expect(heart).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass();
 
-  // Same tab, no reload: sign out, then Wen (who has not liked Lemon) signs in.
-  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  // Same tab, no reload: sign out, then Wen (who has not liked Idol) signs in.
+  await signOut(page);
   await setFakeDiscordUser(wen, []);
-  const popup = page.waitForEvent("popup");
-  await page.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }).click();
-  await (await popup).waitForEvent("close");
-  await expect(page.getByTestId("account-name")).toHaveText("Wen");
-  await expect(await search()).toHaveAttribute("aria-pressed", "false");
+  await signInHere(page, "Wen");
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ค้นหา" }).click();
+  await find();
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
 });
 
 test("without Spotify the import says Spotify is coming soon and refuses a Spotify link (#157)", async ({ page }) => {

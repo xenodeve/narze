@@ -1,21 +1,95 @@
-/* Toast (#174): floats at the bottom centre, above the page, never pushing content. */
+/* Toast (#174): floats above the page, never pushing content. Near the bottom of a wide screen, over the playing bar. */
 .region {
+  /* A message comes from the edge it is near, and goes back that way. */
+  --from: 8px;
+  --to: 4px;
   position: fixed;
-  inset: auto 0 max(24px, env(safe-area-inset-bottom));
+  inset: auto 0 0;
+  translate: 0 calc(-1 * max(20px, var(--dock-h) + 5px));
   z-index: 50;
   display: grid;
   justify-items: center;
+  align-items: end;
   padding-inline: 16px;
   pointer-events: none;
+  transition: translate var(--t2) var(--ease);
 }
 
+/* A phone has its controls there: under the top bar, or where the player's Queue or its field leaves room. */
+@media (max-width: 900px) {
+  .region {
+    --from: -8px;
+    --to: -4px;
+    inset: 0 0 auto;
+    translate: 0 64px;
+    align-items: start;
+  }
+
+  :root:has([data-testid="phone-queue"][data-up="true"]) .region {
+    translate: 0 200px;
+  }
+
+  :root:has([data-face="search"]:not([inert])) .region {
+    --rise: 132px;
+  }
+
+  :root:has([data-testid="phone-queue"][data-up="true"] [data-testid="empty-queue"]) .region {
+    --rise: 96px;
+  }
+
+  :root:has(
+      :is([data-face="search"]:not([inert]), [data-testid="phone-queue"][data-up="true"] [data-testid="empty-queue"])
+    )
+    .region {
+    --from: 8px;
+    --to: 4px;
+    inset: auto 0 0;
+    align-items: end;
+    translate: 0 calc(-1 * var(--rise) - env(safe-area-inset-bottom));
+  }
+}
+
+/* One that enters while another leaves has the same place. */
 .toast {
-  margin: 0;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
+  position: relative;
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
   border-radius: var(--r-pill);
-  background: var(--surface);
-  box-shadow: var(--shadow-menu);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.875rem;
   pointer-events: auto;
+}
+
+/* A box with a shadow of its own has its letters smoothed in grey, unlike the page's. */
+.toast::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--shadow-menu);
+  content: "";
+}
+
+/* What went wrong may take two lines. */
+.toast span {
+  min-width: 0;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+
+.action {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -8px;
+  padding: 0 10px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

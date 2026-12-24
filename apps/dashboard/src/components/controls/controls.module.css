@@ -1,155 +1,43 @@
+/* As far apart as what is above them. */
 .controls {
   display: grid;
-  gap: 14px;
-  margin-top: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
 }
 
-.row {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+.transport,
+.volume {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+  margin-inline: auto;
 }
 
-.icon,
-.primary,
-.pill,
-.primaryPill,
-.channel {
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--r-pill);
-  transition:
-    background-color var(--t1) var(--ease),
-    border-color var(--t1) var(--ease),
-    opacity var(--t1) var(--ease);
-}
-
-.icon:active,
-.primary:active,
-.pill:active,
-.primaryPill:active {
-  transform: translateY(1px);
-}
-
-:is(.icon, .primary, .pill, .primaryPill):disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Icon buttons: 36px circles with a 44px hit area (DESIGN.md §8). */
-.icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-}
-
-.icon::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-}
-
-/* Primary = ink fill, not blue (DESIGN.md §2 rule 2). */
-.primary {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.pill,
-.primaryPill {
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font-size: 0.875rem;
-  white-space: nowrap;
-}
-
-.pill[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
-}
-
-.primaryPill {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-@media (hover: hover) {
-  :is(.icon, .pill):hover:not(:disabled) {
-    border-color: var(--ink-3);
-  }
+.transport {
+  justify-content: space-between;
 }
 
 .volume {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  min-width: 140px;
-}
-
-.volume input {
-  flex: 1;
-  accent-color: var(--accent);
-}
-
-.volumeValue {
-  min-width: 3ch;
+  gap: 12px;
   color: var(--ink-2);
-  font-size: 0.8125rem;
-  text-align: right;
 }
 
-.add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.volume > :last-child {
+  min-width: 3ch;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-align: end;
 }
 
-.field {
-  flex: 1 1 220px;
-  height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-
-@media (hover: hover) {
-  .field:hover:not(:disabled) {
-    border-color: var(--ink-3);
-  }
-}
-
-/* A refusal says why, next to an amber lock (v5's cue), in Thai. */
+/* Why there are no buttons to press. */
 .lock {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
-  font-size: 0.875rem;
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  font-size: 0.9375rem;
 }
 
 .message {

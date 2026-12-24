@@ -1,281 +1,123 @@
 "use client";
 
-import type { AvatarOutfit, PlayerState, Track } from "@narze/shared";
+import { MusicNote01Icon } from "@hugeicons/core-free-icons";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { type CSSProperties, useEffect, useState } from "react";
-import { ChartPanel } from "@/components/charts";
-import { Controls } from "@/components/controls";
-import { GuildAvatar } from "@/components/guild-avatar";
-import { LikeButton, libraryTrack } from "@/components/like-button";
+import type { CSSProperties, MouseEvent } from "react";
+import { Icon } from "@/components/icon";
 import { LoadError } from "@/components/load-error";
-import { MoodAurora } from "@/components/mood-aurora";
-import { QueuePanel } from "@/components/queue-panel";
-import { Skeleton, SkeletonRows } from "@/components/skeleton";
-import { TopPlayedPanel } from "@/components/top-played";
-import { explain, sendCommand } from "@/lib/control";
-import { moodFromArtwork, moodFromText } from "@/lib/mood";
-import { useTrackNotifications } from "@/lib/notifications";
+import { Skeleton } from "@/components/skeleton";
+import { setQueueHidden, useQueueHidden } from "@/lib/queue-hidden";
 import { useGuildSettings } from "@/lib/settings";
-import { type Permission, usePlayer, type VoiceStatus } from "@/lib/use-player";
-import { useVoiceSheetOpen } from "@/lib/voice";
+import { EASE_SOFT, lift, play } from "@/lib/slide";
+import { useFade } from "@/lib/use-fade";
+import { usePlayer } from "@/lib/use-player";
 import styles from "./now-playing.module.css";
-import { Progress } from "./progress";
-import { SidePanel } from "./side-panel";
+import { Stage, type StageLayout } from "./stage";
+import { VoiceChoice } from "./voice-choice";
 
-// The supplied BellToggle (DESIGN.md): "Notify me" for now-playing notifications, per Guild.
-const BellToggle = dynamic(() => import("@/components/vendor/bell-toggle/BellToggle"), { ssr: false });
+// Only while nothing plays (#140).
+const Often = dynamic(() => import("@/components/often").then((m) => m.Often), { ssr: false });
 
-/** The mood for a track: sampled from its artwork when the host allows, else derived from its title. */
-function useMood(track: Track | null): string {
-  const fallback = track ? moodFromText(`${track.title}${track.author}`) : "#8a8a96";
-  const [mood, setMood] = useState(fallback);
-  useEffect(() => {
-    setMood(fallback);
-    if (!track?.artworkUrl) return;
-    let live = true;
-    void moodFromArtwork(track.artworkUrl).then((sampled) => {
-      if (live && sampled) setMood(sampled);
-    });
-    return () => {
-      live = false;
-    };
-  }, [track?.artworkUrl, fallback]);
-  return mood;
-}
-
-/** Artwork with a 420 ms crossfade: the previous cover stays underneath until the new one has loaded. */
-function Artwork({ track }: { track: Track }) {
-  const [layers, setLayers] = useState<string[]>(track.artworkUrl ? [track.artworkUrl] : []);
-  useEffect(() => {
-    if (!track.artworkUrl) return setLayers([]);
-    setLayers((current) =>
-      current.at(-1) === track.artworkUrl ? current : [...current.slice(-1), track.artworkUrl as string],
-    );
-  }, [track.artworkUrl]);
-
+/** The song page while its Player loads (#172): the real stage's place, so nothing moves when it lands. */
+function PlayerSkeleton({ layout = "sheet" }: { layout?: StageLayout }) {
   return (
-    <div className={`${styles.art} ${styles.phase}`}>
-      {layers.length === 0 ? <span className={styles.artEmpty} aria-hidden="true" /> : null}
-      {layers.map((src, i) => (
-        // biome-ignore lint/performance/noImgElement: cover art from YouTube/Spotify CDNs, crossfaded by hand
-        <img
-          key={src}
-          src={src}
-          alt=""
-          width={280}
-          height={280}
-          className={styles.cover}
-          data-top={i === layers.length - 1}
-          onLoad={(e) => e.currentTarget.setAttribute("data-loaded", "true")}
-        />
-      ))}
+    <div className={layout === "sheet" ? styles.page : undefined}>
+      <div
+        className={styles.stage}
+        data-layout={layout}
+        data-playing
+        style={{ "--mood": "transparent" } as CSSProperties}
+        role="status"
+        aria-busy="true"
+        aria-label="กำลังโหลดสถานะเพลง"
+        data-testid="player-skeleton"
+      >
+        <div className={styles.art} data-testid="skeleton-stage">
+          <Skeleton className={styles.artEmpty} />
+        </div>
+        <div className={styles.lines}>
+          <Skeleton />
+          <Skeleton />
+        </div>
+      </div>
     </div>
   );
 }
 
-const VOICE_TEXT = { reconnecting: "เสียงหลุด กำลังต่อใหม่…", failed: "ต่อเสียงใหม่ไม่สำเร็จ ลองใช้ /join" } as const;
-
-/** A voice drop (spec #28), playing or idle. */
-function VoiceLine({ voice }: { voice: VoiceStatus }) {
-  if (!voice) return null;
-  return (
-    <p className={styles.label} data-testid="voice-status" role="status">
-      {VOICE_TEXT[voice]}
-    </p>
-  );
-}
-
-function Stage({
-  guildId,
-  state,
-  permission,
-  voice,
-  outfit,
-}: {
-  guildId: string;
-  state: PlayerState;
-  permission: Permission;
-  voice: VoiceStatus;
-  outfit?: AvatarOutfit;
-}) {
-  const notify = useTrackNotifications(guildId, state.current);
-  const [seekError, setSeekError] = useState<string | null>(null);
-  /** A refused seek says why; the bar itself never moved, since it follows the server's state. */
-  const seek = async (positionMs: number) => {
-    setSeekError(null);
-    setSeekError(explain(await sendCommand(guildId, { action: "seek", positionMs })));
+/** Hides and shows the Queue beside the song page (#189); the song glides to its new middle. */
+function QueueToggle() {
+  const hidden = useQueueHidden();
+  const toggle = (e: MouseEvent<HTMLButtonElement>) => {
+    const land = [...(e.currentTarget.closest(`.${styles.page}`)?.children ?? [])].map(lift);
+    setQueueHidden(!hidden);
+    requestAnimationFrame(() => {
+      for (const to of land) to(420, EASE_SOFT);
+      const column = document.querySelector("[data-queue-column]");
+      if (hidden && column) play(column, { opacity: 0, transform: "translateX(24px)" });
+    });
   };
-  const track = state.current;
-  const mood = useMood(track);
-  const voiceOpen = useVoiceSheetOpen();
-  const avatarState = !track ? "default" : state.paused ? "default" : "working";
-
   return (
-    <section className={styles.stage} style={{ "--mood": mood } as CSSProperties} aria-labelledby="now-title">
-      {/* The voice sheet's Strands is the one animating canvas while it is open (#113). */}
-      <MoodAurora mood={mood} paused={!track || state.paused || voiceOpen} />
-      <div className={styles.content}>
-        {track ? (
-          <>
-            <Artwork track={track} />
-            <div className={`${styles.meta} ${styles.phase}`}>
-              <p className={styles.label}>{state.paused ? "พักไว้" : "กำลังเล่น"}</p>
-              <VoiceLine voice={voice} />
-              {/* Sibling keys must differ: the title and the progress bar both re-mount per track. */}
-              <h1 id="now-title" key={`title:${track.uri}`} className={styles.title} data-testid="now-title">
-                {track.title}
-              </h1>
-              <p className={styles.author}>{track.author || "ไม่ทราบชื่อศิลปิน"}</p>
-              <LikeButton track={libraryTrack(track)} />
-              <p className={styles.requester}>
-                {track.requester.avatarUrl ? (
-                  // biome-ignore lint/performance/noImgElement: a 24px Discord avatar
-                  <img src={track.requester.avatarUrl} alt="" width={24} height={24} />
-                ) : null}
-                <span>ขอโดย {track.requester.name}</span>
-              </p>
-              <Progress
-                key={`progress:${track.uri}`}
-                state={state}
-                onSeek={permission.canControl ? (ms) => void seek(ms) : undefined}
-              />
-              {seekError ? (
-                <p role="alert" className={styles.seekError}>
-                  {seekError}
-                </p>
-              ) : null}
-              <Controls guildId={guildId} state={state} permission={permission} />
-            </div>
-          </>
-        ) : (
-          <div className={`${styles.idle} ${styles.phase}`}>
-            {state.recovering ? (
-              <p className={styles.label} data-testid="recovering" role="status">
-                กำลังกู้คิวหลังบอทรีสตาร์ท…
-              </p>
-            ) : null}
-            <VoiceLine voice={voice} />
-            {/* An Idle Player (spec #27): the queue ended and 24/7 keeps the Bot in voice. */}
-            {!state.recovering && state.twentyFourSeven && state.voiceChannelId ? (
-              <p className={styles.label} data-testid="idle-247">
-                24/7 · บอทรออยู่ในห้องเสียง
-              </p>
-            ) : null}
-            <h1 id="now-title" className={styles.title}>
-              ยังไม่มีเพลงเล่นอยู่
-            </h1>
-            <p className={styles.author}>ใช้ /play ใน Discord หรือเพิ่มเพลงจากตรงนี้ แล้วเพลงจะขึ้นทันที</p>
-            <Controls guildId={guildId} state={null} permission={permission} />
-            <TopPlayedPanel guildId={guildId} />
-            <ChartPanel guildId={guildId} />
-          </div>
-        )}
-        <div className={styles.avatar} aria-hidden="true">
-          <GuildAvatar outfit={outfit} size={56} state={avatarState} color={mood} testId="now-avatar" />
-        </div>
-        <div className={styles.bell}>
-          <BellToggle
-            size="sm"
-            offLabel="แจ้งเตือนฉัน"
-            onLabel="จะแจ้งเตือนเมื่อเปลี่ยนเพลง"
-            badge={false}
-            pressed={notify.optedIn}
-            disabled={notify.blocked}
-            onChange={(on: boolean) => void notify.toggle(on)}
-            color="var(--ink)"
-            background="var(--fill)"
-            onColor="var(--bg)"
-            onBackground="var(--ink)"
-          />
-        </div>
-      </div>
-    </section>
+    <button type="button" className="btn" aria-expanded={!hidden} onClick={toggle}>
+      <Icon icon={MusicNote01Icon} />
+      {hidden ? "เปิดคิว" : "ซ่อนคิว"}
+    </button>
   );
 }
 
 /**
- * The guild page while its Player loads (#172): the real page grid, a stage and a side column, so
- * nothing moves when the content lands.
+ * Now Playing for one Guild on a wide screen (#100, #101): the stage with its controls, or the Bot at rest and what to
+ * start with. Alone in the middle of the page as `sheet`, with its Queue in the app shell (#187); the two
+ * other layouts have the Queue and adding songs beside it (#199).
  */
-function PlayerSkeleton() {
-  return (
-    <div
-      className={styles.page}
-      role="status"
-      aria-busy="true"
-      aria-label="กำลังโหลดสถานะเพลง"
-      data-testid="player-skeleton"
-    >
-      <span className={styles.settingsLink} aria-hidden="true">
-        &nbsp;
-      </span>
-      <div className={`${styles.stage} ${styles.loading}`} data-testid="skeleton-stage">
-        <Skeleton className={styles.stageFill} />
-      </div>
-      <div className={styles.sideSkeleton} data-testid="skeleton-side">
-        <Skeleton className={styles.tabsSkeleton} />
-        <SkeletonRows rows={3} />
-      </div>
-    </div>
-  );
-}
-
-/** Now Playing for one Guild: the stage with controls (#100, #101) and the queue (#102). */
-export function NowPlaying({ guildId, userId }: { guildId: string; userId: string }) {
+export function NowPlaying({
+  guildId,
+  userId,
+  layout = "sheet",
+}: {
+  guildId: string;
+  userId: string;
+  layout?: StageLayout;
+}) {
   const view = usePlayer(guildId, userId);
   const [settings] = useGuildSettings(guildId);
-  const outfit = settings.status === "ready" ? settings.view.settings.avatar : undefined;
-  if (view.status === "loading") return <PlayerSkeleton />;
-  if (view.status === "forbidden") {
+  const box = useFade<HTMLDivElement>(view.status);
+  if (view.status === "loading") return <PlayerSkeleton layout={layout} />;
+  if (view.status !== "ready") {
     return (
-      <p role="alert" className={styles.notice}>
-        คุณไม่ได้อยู่ในเซิร์ฟเวอร์นี้ หรือบอทยังไม่ได้เข้าเซิร์ฟเวอร์
-      </p>
+      <div className={layout === "sheet" ? styles.page : undefined}>
+        {view.status === "failed" ? (
+          <LoadError>โหลดสถานะเพลงไม่ได้</LoadError>
+        ) : (
+          <p role="alert" className="empty">
+            คุณไม่ได้อยู่ในเซิร์ฟเวอร์นี้ หรือบอทยังไม่ได้เข้าเซิร์ฟเวอร์
+          </p>
+        )}
+      </div>
     );
   }
-  if (view.status === "failed") return <LoadError>โหลดสถานะเพลงไม่ได้</LoadError>;
-  const state = view.state ?? null;
+  const { state, permission, voice } = view;
+  const owner = permission.reason === "server-owner" || permission.reason === "bot-owner";
+  const voiceChoice = owner && !state?.current ? <VoiceChoice key={guildId} guildId={guildId} /> : null;
+  const stage = (
+    <Stage
+      guildId={guildId}
+      state={state}
+      permission={permission}
+      voice={voice}
+      layout={layout}
+      box={box}
+      outfit={settings.status === "ready" ? settings.view.settings.avatar : undefined}
+      idle={layout === "sheet" ? <Often key={guildId} guildId={guildId} /> : voiceChoice}
+    />
+  );
+  if (layout !== "sheet") return stage;
   return (
     <div className={styles.page}>
-      <Link className={styles.settingsLink} href={`/guilds/${guildId}/settings`}>
-        ตั้งค่าเซิร์ฟเวอร์
-      </Link>
-      <Stage
-        guildId={guildId}
-        permission={view.permission}
-        voice={view.voice}
-        outfit={outfit}
-        state={
-          state ?? {
-            guildId,
-            current: null,
-            positionMs: 0,
-            syncedAt: 0,
-            paused: false,
-            volume: 15,
-            loop: "off",
-            twentyFourSeven: false,
-            queue: [],
-            revision: 0,
-            epoch: "idle",
-            lastSeekAt: null,
-            voiceChannelId: null,
-          }
-        }
-      />
-      <SidePanel
-        guildId={guildId}
-        queue={
-          <QueuePanel
-            guildId={guildId}
-            queue={state?.queue ?? []}
-            revision={state?.revision ?? 0}
-            permission={view.permission}
-            jumping={view.jumping}
-          />
-        }
-      />
+      {stage}
+      <div className={styles.foot}>
+        <QueueToggle />
+        {voiceChoice}
+      </div>
     </div>
   );
 }

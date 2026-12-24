@@ -13,13 +13,13 @@
   --ink-3: color-mix(in srgb, var(--ink) 42%, var(--bg));
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
   --fill: color-mix(in srgb, var(--ink) 6%, transparent);
+  /* A whole row under a finger. */
+  --press: color-mix(in srgb, var(--ink) 10%, transparent);
 
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-digit: cubic-bezier(0.34, 1.45, 0.64, 1);
   --t1: 160ms;
   --t2: 320ms;
-  --t3: 600ms;
   --t-glide: 420ms;
   --stagger: 38ms;
 
@@ -30,10 +30,17 @@
   --r-stage: 28px;
   --r-pill: 999px;
 
-  --gutter: clamp(16px, 3vw, 32px);
-  --nav-h: 60px;
-  --side-w: 240px;
-  --max: 1320px;
+  --gutter: 24px;
+  /* The top bar of a phone (#207): a wide screen and the sign-in page have none. */
+  --nav-h: 0px;
+  --side-w: 224px;
+  --queue-w: minmax(300px, 360px);
+  --max: 1360px;
+  /* What is docked to the bottom edge: the bottom menu on a phone (#185), and the playing bar above
+     it while there is one (#187). Whatever must clear them uses --dock-h. */
+  --menu-h: 0px;
+  --bar-h: 111px;
+  --dock-h: var(--menu-h);
 
   --shadow-menu: 0 18px 40px -16px rgb(0 0 0 / 0.3);
   --shadow-window: 0 50px 90px -50px rgb(0 0 0 / 0.45);
@@ -42,6 +49,28 @@
   --font-mono: var(--font-jetbrains), ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   color-scheme: light dark;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --gutter: max(16px, calc((100vw - 560px) / 2));
+    --menu-h: calc(61px + env(safe-area-inset-bottom));
+    --bar-h: 64px;
+  }
+
+  :root:has([data-top-bar]) {
+    --nav-h: 56px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1000px) {
+  :root {
+    --queue-w: 290px;
+  }
+}
+
+:root:has([data-playing-bar]) {
+  --dock-h: calc(var(--menu-h) + var(--bar-h));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -85,6 +114,7 @@
   --ink-3: #6f6f7a;
   --line: rgb(255 255 255 / 0.14);
   --fill: rgb(255 255 255 / 0.07);
+  --press: rgb(255 255 255 / 0.12);
   background: var(--bg);
   color: var(--ink);
 }
@@ -93,4 +123,11 @@
   syntax: "<color>";
   inherits: true;
   initial-value: #8a8a96;
+}
+
+/* What a glow draws --mood with, and the one that fades: not inherited, so only the glow is styled again. */
+@property --glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  type GuildSongPage,
+  GuildSongPageSchema,
   type ListeningSession,
   ListeningSessionSchema,
   type SessionEvent,
@@ -8,11 +10,15 @@ import {
   type SessionSummary,
   SessionSummarySchema,
   SocketEvents,
-  type TopPlayed,
-  TopPlayedSchema,
+  type SongSharing,
+  SongSharingSchema,
+  type TopSong,
+  TopSongSchema,
+  type VoiceMostPlayed,
+  VoiceMostPlayedSchema,
 } from "@narze/shared";
 import { useEffect } from "react";
-import { answer, apiGet, parsed } from "./api";
+import { answer, apiGet, apiSend, parsed } from "./api";
 import { onSocketEvents } from "./socket";
 
 /** The sessions I took part in (#108, spec #88), newest first; `q` searches server, people and tracks. */
@@ -30,8 +36,8 @@ export async function getSession(id: string): Promise<ListeningSession | "missin
 }
 
 /** Spec #84: my top-played across every server, or a server's. */
-export const topPlayed = async (of: { me: true } | { guildId: string }, limit = 5): Promise<TopPlayed[] | null> =>
-  parsed<TopPlayed[]>(
+export const topPlayed = async (of: { me: true } | { guildId: string }, limit = 5): Promise<TopSong[] | null> =>
+  parsed<TopSong[]>(
     await answer(
       apiGet(
         "me" in of
@@ -39,8 +45,46 @@ export const topPlayed = async (of: { me: true } | { guildId: string }, limit = 
           : `/api/history/top?guildId=${encodeURIComponent(of.guildId)}&limit=${limit}`,
       ),
     ),
-    TopPlayedSchema.array(),
+    TopSongSchema.array(),
   );
+
+/**
+ * One page of the songs played in a server (#195, #197), newest first. `before` is the last page's
+ * `next`. Every play is its own song here: one played twice comes twice. null when it failed.
+ */
+export const guildSongs = async (guildId: string, before: string | null = null, limit = 20) =>
+  parsed<GuildSongPage>(
+    await answer(
+      apiGet(
+        `/api/guilds/${encodeURIComponent(guildId)}/songs?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ""}`,
+      ),
+    ),
+    GuildSongPageSchema,
+  );
+
+/** What each person in my voice channel (else the Bot's) plays most in a server (#196); null when it failed. */
+export const voiceMostPlayed = async (guildId: string) =>
+  parsed<VoiceMostPlayed[]>(
+    await answer(apiGet(`/api/guilds/${encodeURIComponent(guildId)}/voice-most-played`)),
+    VoiceMostPlayedSchema.array(),
+  );
+
+/** Whether others see which songs I played (#195); null when it could not be read. */
+export const songSharing = async () =>
+  parsed<SongSharing>(await answer(apiGet("/api/me/song-sharing")), SongSharingSchema);
+
+/** On `window` once my choice is saved: the Queue beside Settings may show my name. */
+export const SONG_SHARING_SAVED = "narze:song-sharing";
+
+/** Saves my choice; null when it was not saved. */
+export async function saveSongSharing(change: SongSharing): Promise<SongSharing | null> {
+  const saved = await parsed<SongSharing>(
+    await answer(apiSend("PUT", "/api/me/song-sharing", change)),
+    SongSharingSchema,
+  );
+  if (saved) window.dispatchEvent(new Event(SONG_SHARING_SAVED));
+  return saved;
+}
 
 /** A session I am in started a track or ended (#108); the Backend sends these to participants only. */
 export function useSessionEvents(onSession: (event: SessionEvent) => void): void {

@@ -129,13 +129,47 @@ describe("signing in and listing servers (#99)", () => {
   });
 
   test("a member in the Bot's voice channel is badged In Voice", async () => {
-    const summary: PlayerSummary = { playing: true, queueLength: 2, voiceChannelId: "77" };
+    const summary: PlayerSummary = { playing: true, queueLength: 2, voiceChannelId: "77", title: "Lemon" };
     await redis.set(RedisKeys.playerSummary(G_MEMBER), JSON.stringify(summary));
     await redis.hset(RedisKeys.voiceStates(G_MEMBER), alice.id, "77");
     const res = await api("/api/me/guilds", { token: aliceSession.access_token });
     const member = ((await res.json()) as GuildSummary[]).find((g) => g.id === G_MEMBER);
-    expect(member).toMatchObject({ playing: true, queueLength: 2, badge: "in-voice" });
+    expect(member).toMatchObject({ playing: true, queueLength: 2, badge: "in-voice", title: "Lemon" });
     await redis.del(RedisKeys.playerSummary(G_MEMBER), RedisKeys.voiceStates(G_MEMBER));
+  });
+
+  test("a Bot that sends no song title gives a row without one (#207)", async () => {
+    await redis.set(
+      RedisKeys.playerSummary(G_MEMBER),
+      JSON.stringify({ playing: true, queueLength: 0, voiceChannelId: "77" } satisfies PlayerSummary),
+    );
+    const res = await api("/api/me/guilds", { token: aliceSession.access_token });
+    const member = ((await res.json()) as GuildSummary[]).find((g) => g.id === G_MEMBER);
+    expect(member).toMatchObject({ playing: true });
+    expect(member).not.toHaveProperty("title");
+    await redis.del(RedisKeys.playerSummary(G_MEMBER));
+  });
+
+  test("a summary says whether the signed-in user is in voice there, and nothing about anyone else (#193)", async () => {
+    const inVoice = async (path = "/api/me/guilds") => {
+      const res = await api(path, { token: aliceSession.access_token });
+      return ((await res.json()) as GuildSummary[]).map((g) => [g.id, g.inVoice]);
+    };
+    // Bob alone in voice changes nothing for Alice, not even when she names him.
+    await redis.hset(RedisKeys.voiceStates(G_MEMBER), bob.id, "77");
+    const nowhere = [
+      [G_OWNED, false],
+      [G_MEMBER, false],
+    ];
+    expect(await inVoice()).toEqual(nowhere);
+    expect(await inVoice(`/api/me/guilds?discordId=${bob.id}`)).toEqual(nowhere);
+    // In any channel, whether or not the Bot plays there.
+    await redis.hset(RedisKeys.voiceStates(G_MEMBER), alice.id, "78");
+    expect(await inVoice()).toEqual([
+      [G_OWNED, false],
+      [G_MEMBER, true],
+    ]);
+    await redis.del(RedisKeys.voiceStates(G_MEMBER));
   });
 });
 
@@ -173,7 +207,7 @@ describe("live server list and Presence over the socket (#99)", () => {
   test("a Player change in a Mutual Guild reaches the user's socket as a guild summary", async () => {
     const socket = await connect(aliceSession.access_token);
     const update = new Promise<GuildSummary>((resolve) => socket.on(SocketEvents.guildSummary, resolve));
-    const summary: PlayerSummary = { playing: true, queueLength: 3, voiceChannelId: "88" };
+    const summary: PlayerSummary = { playing: true, queueLength: 3, voiceChannelId: "88", title: "Idol" };
     await redis.set(RedisKeys.playerSummary(G_OWNED), JSON.stringify(summary));
     const event: GuildEvent = {
       type: GuildEventTypes.playerSummary,
@@ -184,7 +218,33 @@ describe("live server list and Presence over the socket (#99)", () => {
       data: summary,
     };
     await redis.publish(Channels.guildEvents, JSON.stringify(event));
-    expect(await update).toMatchObject({ id: G_OWNED, playing: true, queueLength: 3, badge: "owner" });
+    expect(await update).toMatchObject({
+      id: G_OWNED,
+      playing: true,
+      queueLength: 3,
+      badge: "owner",
+      inVoice: false,
+      title: "Idol",
+    });
+    socket.close();
+  });
+
+  test("a Player that is gone takes its song off the user's server list (#209)", async () => {
+    const socket = await connect(aliceSession.access_token);
+    const update = new Promise<GuildSummary>((resolve) => socket.on(SocketEvents.guildSummary, resolve));
+    await redis.del(RedisKeys.playerSummary(G_OWNED));
+    const event: GuildEvent = {
+      type: GuildEventTypes.playerGone,
+      guildId: G_OWNED,
+      revision: 0,
+      sequence: 2,
+      ts: Date.now(),
+      data: null,
+    };
+    await redis.publish(Channels.guildEvents, JSON.stringify(event));
+    const summary = await update;
+    expect(summary).toMatchObject({ id: G_OWNED, playing: false, queueLength: 0, badge: "owner" });
+    expect(summary.title).toBeUndefined();
     socket.close();
   });
 

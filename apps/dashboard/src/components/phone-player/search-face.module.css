@@ -1,0 +1,94 @@
+/* 320x568 leaves it 511px: 67 for the song, 123 for the field and what is over it, and 321 for what it finds. */
+.face {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: var(--keyboard, 0px);
+}
+
+.now {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.now > :first-child {
+  padding-top: 8px;
+}
+
+.results {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px var(--px) 0;
+  overflow: hidden auto;
+}
+
+.tips {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tips > :first-child {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin: -5px 0;
+  padding: 5px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Without a ground of its own a box that scrolls draws its letters in grey only. */
+  background: var(--bg);
+}
+
+.tips > :last-child {
+  margin-block: -4px;
+}
+
+/* While typing on a phone the results have the room. */
+.face[data-typing] :is(.now, .tips) {
+  display: none;
+}
+
+/* Back from typing; not when the page opens. */
+.face[data-typed] :is(.now, .tips) {
+  transition: opacity var(--t1) var(--ease);
+}
+
+@starting-style {
+  .face[data-typed] :is(.now, .tips) {
+    opacity: 0;
+  }
+}
+
+/* Held sideways the search has all the height, and the song is beside it. */
+@media (min-width: 500px) and (max-height: 600px) {
+  .face {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 20px;
+  }
+
+  .now {
+    grid-column: 2;
+    border-bottom: 0;
+  }
+
+  .face .now > * {
+    padding-left: 0;
+  }
+
+  .results {
+    grid-area: 1 / 1 / 3 / 2;
+    padding-block-start: 4px;
+  }
+
+  .foot {
+    grid-column: 2;
+    align-self: end;
+  }
+}

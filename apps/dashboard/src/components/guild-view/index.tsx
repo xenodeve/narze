@@ -1,26 +1,49 @@
 "use client";
 
-import { useEffect } from "react";
-import { SignInPrompt } from "@/components/account";
-import { NowPlaying } from "@/components/now-playing";
-import { SELECTED_GUILD_KEY } from "@/lib/last-guild";
-import { useSession } from "@/lib/session";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Home } from "@/components/home/lazy";
+import { useUserId } from "@/lib/session";
+import { isWide, useWide } from "@/lib/use-wide";
 
-/** One Guild's page: Now Playing for a signed-in member; a sign-in prompt otherwise. */
-export function GuildView({ guildId }: { guildId: string }) {
-  const session = useSession();
+interface WideProps {
+  guildId: string;
+  userId: string;
+}
 
+let Wide: typeof import("./wide").WideGuild | undefined;
+const loadWide = () =>
+  import("./wide").then((m) => {
+    Wide = m.WideGuild;
+  });
+// Here by the time the session is known, as when it was part of this page's own code.
+if (typeof window !== "undefined" && isWide()) loadWide().catch(() => {});
+
+/**
+ * The page of a wide screen, which a phone does not load (#209). Not next/dynamic: React may hold what a
+ * Suspense boundary waited for back for 300 ms, and the Queue beside it can be used meanwhile.
+ */
+function WidePage(props: WideProps) {
+  const [ready, setReady] = useState(Wide !== undefined);
+  const [error, setError] = useState<unknown>();
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SELECTED_GUILD_KEY, guildId);
-    } catch {
-      // Storage may be unavailable (private mode); the selection is a convenience only.
-    }
-  }, [guildId]);
+    if (!ready) loadWide().then(() => setReady(true), setError);
+  }, [ready]);
+  if (error) throw error;
+  return ready && Wide ? <Wide {...props} /> : null;
+}
 
-  if (session.status === "loading") return null;
-  if (session.status === "signed-out") {
-    return <SignInPrompt>เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเห็นเพลงที่เล่นอยู่ในเซิร์ฟเวอร์นี้</SignInPrompt>;
-  }
-  return <NowPlaying guildId={guildId} userId={session.userId} />;
+/**
+ * One Guild's page: Now Playing for a signed-in member on a wide screen (./wide). A phone has Home here, for
+ * this server: a playing song has the app shell's player over the whole page (#188), and Home is what it folds
+ * away to show. Home also says when something is wrong with the Bot; a wide screen goes past it to this page
+ * (#186), so the page says it too.
+ */
+export function GuildView({ guildId }: { guildId: string }) {
+  const userId = useUserId();
+  const wide = useWide();
+  // Folding the player there changes only the address: it is Home itself then, for whatever server is picked.
+  const home = usePathname() === "/";
+  if (!userId) return null;
+  return wide ? <WidePage guildId={guildId} userId={userId} /> : <Home guildId={home ? undefined : guildId} />;
 }

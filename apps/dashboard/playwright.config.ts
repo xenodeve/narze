@@ -1,3 +1,4 @@
+import { fakeDiscordBrowser } from "@narze/fake-discord";
 import { FAKE_DISCORD_PORT, localSupabase } from "@narze/fake-discord/supabase-local";
 import { defineConfig, devices } from "@playwright/test";
 import { BUN } from "./e2e/bun-bin";
@@ -13,22 +14,44 @@ const supabase = localSupabase();
 const E2E_REDIS_URL = process.env.E2E_REDIS_URL ?? "redis://127.0.0.1:6379/1";
 process.env.REDIS_URL = E2E_REDIS_URL;
 
+const chrome = {
+  ...devices["Desktop Chrome"],
+  // Each worker signs in as its own user.
+  userAgent: `${devices["Desktop Chrome"].userAgent} ${fakeDiscordBrowser(process.env.TEST_PARALLEL_INDEX ?? "")}`,
+};
+// These start the Bot or answer for the only one there is, so they run after the others, one by one.
+const ONE_BOT = /(bot-status|admin|admin-ii|full-chain)\.spec\.ts$/;
+
 export default defineConfig({
   testDir: "./e2e",
+  // Files run side by side, the tests of one file in turn. The servers, Redis and the database are
+  // shared, so each file has its own guild and user ids.
   fullyParallel: false,
-  workers: 1,
+  workers: process.env.CI ? 2 : 4,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL: `http://localhost:${DASHBOARD_PORT}`,
-    trace: "retain-on-failure",
+    // No recording of every test only to throw it away when it passes: on a busy machine that alone made some run
+    // out of time (#209). To look into a failure: `bun run e2e e2e/<file> --trace=retain-on-failure`.
+    trace: process.env.CI ? "on-first-retry" : "off",
     launchOptions: {
       // Supabase Auth (in Docker) sends the browser to the fake Discord as host.docker.internal,
       // which this machine's firewall does not route back to itself; loopback reaches it.
-      args: ["--host-resolver-rules=MAP host.docker.internal 127.0.0.1"],
+      args: [
+        "--host-resolver-rules=MAP host.docker.internal 127.0.0.1",
+        // A page that a test answers itself (setArt) has no address, so Chrome would ask before letting it
+        // reach the Backend on localhost.
+        "--disable-features=LocalNetworkAccessChecks",
+        // Headless Chrome draws WebGL on the CPU, about five cores for one Aurora; Windows can lend it the GPU.
+        ...(process.platform === "win32" ? ["--enable-gpu", "--use-angle=d3d11", "--ignore-gpu-blocklist"] : []),
+      ],
     },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", testIgnore: ONE_BOT, use: chrome },
+    { name: "one-bot", testMatch: ONE_BOT, use: chrome, workers: 1, dependencies: ["chromium"] },
+  ],
   webServer: [
     {
       command: `${BUN} src/main.ts`,
@@ -63,8 +86,8 @@ export default defineConfig({
         SPOTIFY_CLIENT_SECRET: "e2e",
         SPOTIFY_API_URL: "http://127.0.0.1:4611/v1",
         SPOTIFY_ACCOUNTS_URL: "http://127.0.0.1:4611",
-        // The admin area (#110): this fake Discord user is the Developer from the environment.
-        NARZE_DEVELOPER_IDS: "490000000000000410",
+        // The admin area (#110): these fake Discord users are Developers from the environment.
+        NARZE_DEVELOPER_IDS: [10, 12, 13, 14, 15].map((n) => `4900000000000004${n}`).join(","),
         // Charts (#109) from the fake feed.
         CHARTS_URL: "http://127.0.0.1:4611/charts",
       },

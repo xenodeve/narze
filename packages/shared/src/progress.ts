@@ -1,3 +1,5 @@
+import type { PlayerState } from "./player";
+
 /** What the server last said about playback position (a subset of Player State). */
 export interface PlaybackClock {
   positionMs: number;
@@ -25,4 +27,19 @@ export function progressAt(clock: PlaybackClock, now: number, shownMs: number, l
   const target = Math.min(clock.positionMs + Math.max(0, now - clock.syncedAt), clock.durationMs);
   const smallStepBack = target < shownMs && shownMs - target < BACKWARD_TOLERANCE_MS;
   return smallStepBack && !recentSeek ? shownMs : target;
+}
+
+/**
+ * When each song in the Queue starts (#198), if nobody pauses, skips or seeks, and last when the Queue
+ * runs out. null where that cannot be said: the song is paused or repeats, or one before it has no
+ * known length. On the same clock as `syncedAt`.
+ */
+export function startTimes(
+  state: Pick<PlayerState, "current" | "positionMs" | "syncedAt" | "paused" | "loop" | "queue">,
+): (number | null)[] {
+  let at: number | null = state.paused || state.loop === "track" ? null : state.syncedAt - state.positionMs;
+  return [state.current, ...state.queue].map((track) => {
+    at = at !== null && track && track.durationMs > 0 ? at + track.durationMs : null;
+    return at;
+  });
 }

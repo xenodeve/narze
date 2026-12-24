@@ -38,7 +38,7 @@ describe("Runtime mode detection (ADR-0003)", () => {
 
   test("an unreachable Redis means Standalone Mode within the timeout", async () => {
     const started = Date.now();
-    const result = await detectRuntimeMode("redis://127.0.0.1:6390", 300);
+    const result = await detectRuntimeMode("redis://127.0.0.1:1", 300);
     expect(result.mode).toBe("standalone");
     expect(result.redis).toBeNull();
     expect(Date.now() - started).toBeLessThan(1500);

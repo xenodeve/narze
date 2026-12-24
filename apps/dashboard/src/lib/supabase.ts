@@ -24,6 +24,10 @@ export function getSupabase(): Promise<SupabaseClient> {
       },
     }),
   );
+  // A client that could not be downloaded is asked for again, so a failed sign-in can be retried (#192).
+  client.catch(() => {
+    client = undefined;
+  });
   return client;
 }
 

@@ -1,7 +1,7 @@
 import type { Like, NewPlaylist, Playlist, PlaylistChange, PlaylistSummary, PlaylistTrack } from "@narze/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { check } from "../supabase-check";
+import { allRows, check } from "../supabase-check";
 import { SUPABASE } from "../tokens";
 
 interface PlaylistRow {
@@ -43,20 +43,6 @@ const fromPlaylist = (row: PlaylistRow) => ({
   updatedAt: row.updated_at,
 });
 /** Playlist ids are uuids; anything else is no playlist (and would be a Postgres cast error). */
-/** PostgREST answers at most `max_rows` (1000) rows per request; a playlist holds up to 5000. */
-const PAGE = 1000;
-async function allRows<T>(
-  what: string,
-  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>,
-): Promise<T[]> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    check(what, error);
-    rows.push(...((data ?? []) as T[]));
-    if ((data?.length ?? 0) < PAGE) return rows;
-  }
-}
 const isId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
 /**

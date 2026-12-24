@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { progressAt } from "../src/progress";
+import type { PlayerState } from "../src/player";
+import { progressAt, startTimes } from "../src/progress";
 
 // Spec #103: client-interpolated progress never jumps backwards by < 5 s unless a seek just happened.
 const NO_SEEK = Number.NEGATIVE_INFINITY;
@@ -32,5 +33,38 @@ describe("progressAt (spec #103)", () => {
     expect(progressAt(paused, 9_000, 12_000, NO_SEEK)).toBe(12_000);
     expect(progressAt(paused, 9_000, 16_000, NO_SEEK)).toBe(10_000);
     expect(progressAt(paused, 9_000, 12_000, 8_000)).toBe(10_000);
+  });
+});
+
+describe("startTimes (#198)", () => {
+  const track = (durationMs: number) => ({ durationMs }) as NonNullable<PlayerState["current"]>;
+  const state = {
+    current: track(200_000),
+    positionMs: 50_000,
+    syncedAt: 1_000_000,
+    paused: false,
+    loop: "off" as const,
+    queue: [track(60_000), track(90_000)],
+  };
+
+  test("each song starts when the ones before it end; the last time is the end of the Queue", () => {
+    expect(startTimes(state)).toEqual([1_150_000, 1_210_000, 1_300_000]);
+    // A Queue that repeats is still played once in this order.
+    expect(startTimes({ ...state, loop: "queue" })).toEqual([1_150_000, 1_210_000, 1_300_000]);
+  });
+
+  test("an empty Queue has only its end", () => {
+    expect(startTimes({ ...state, queue: [] })).toEqual([1_150_000]);
+  });
+
+  test("paused, or repeating one song, nobody can say", () => {
+    expect(startTimes({ ...state, paused: true })).toEqual([null, null, null]);
+    expect(startTimes({ ...state, loop: "track" })).toEqual([null, null, null]);
+  });
+
+  test("nothing after a song of unknown length can be told", () => {
+    expect(startTimes({ ...state, queue: [track(0), track(90_000)] })).toEqual([1_150_000, null, null]);
+    expect(startTimes({ ...state, current: track(0) })).toEqual([null, null, null]);
+    expect(startTimes({ ...state, current: null })).toEqual([null, null, null]);
   });
 });

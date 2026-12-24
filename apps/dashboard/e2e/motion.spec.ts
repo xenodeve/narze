@@ -4,8 +4,8 @@ import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
-const G_PLAY = "948000000000000001";
-const G_IDLE = "948000000000000002";
+const G_PLAY = "948100000000000001";
+const G_IDLE = "948100000000000002";
 const rae = { id: "498000000000000001", username: "rae", globalName: "Rae" };
 const redis = new Redis(process.env.REDIS_URL ?? DEFAULT_REDIS_URL);
 const RUN = Date.now();
@@ -96,22 +96,19 @@ test.beforeEach(async ({ page }) => {
   await signInThroughPopup(page, "Rae");
 });
 
-test("tabs keep the search and do not replay the queue's entrance; a dialog fades out, not cut (#174)", async ({
+test("clearing the search does not replay the queue's entrance; a dialog fades out, not cut (#174)", async ({
   page,
 }) => {
   await page.goto(`/guilds/${G_PLAY}`);
   await expect(page.getByTestId("queue-row")).toHaveCount(2);
-  await page.getByRole("tab", { name: "ค้นหา" }).click();
-  const box = page.getByRole("tabpanel").getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
+  const box = page.getByTestId("queue-column").getByRole("searchbox");
   await box.fill("yoasobi");
-  await page.getByRole("tab", { name: "คิว" }).click();
-  await page.waitForTimeout(50);
+  await expect(page.getByTestId("queue-row").first()).toBeHidden();
+  await page.getByRole("button", { name: "ล้างคำค้น" }).click();
+  await expect(page.getByTestId("queue-row").first()).toBeVisible();
   // Coming back to the queue does not re-run every row's entrance.
   expect(await running(page, '[data-testid="queue-row"]')).toBe(0);
-  await page.getByRole("tab", { name: "ค้นหา" }).click();
-  await expect(box).toHaveValue("yoasobi");
 
-  await page.getByRole("tab", { name: "คิว" }).click();
   await page.getByRole("button", { name: "ล้างคิว" }).click();
   const confirm = page.getByRole("dialog", { name: "ล้างคิวทั้งหมด?" });
   await expect(confirm).toBeVisible();
@@ -123,12 +120,15 @@ test("tabs keep the search and do not replay the queue's entrance; a dialog fade
   await expect(confirm).toBeHidden();
 });
 
-test("an idle stage enters with the phase motion; a library toast floats and leaves on its own (#174)", async ({
+test("an idle stage is there with its page, no second entrance; a library toast floats and leaves on its own (#174)", async ({
   page,
 }) => {
   await page.goto(`/guilds/${G_IDLE}`);
-  const idle = page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" }).locator("..");
-  await expect(idle).toHaveCSS("animation-name", /phase/);
+  const idle = page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" }).locator("../../..");
+  // From nothing on top of the page's own motion left the stage empty when the Guild changed (#208); a song
+  // that starts or ends while you look is in desktop-motion.spec.ts.
+  await expect(idle).toBeVisible();
+  await expect(idle).toHaveCSS("animation-name", "none");
 
   // A dialog that unmounts when closed (the voice-channel picker) still fades out first.
   await page.getByRole("button", { name: "เลือกห้องเสียง" }).click();
@@ -165,6 +165,13 @@ test("an idle stage enters with the phase motion; a library toast floats and lea
   await page.getByRole("button", { name: "บันทึกชื่อ" }).click();
   await page.waitForTimeout(1500);
   await expect(toast).toBeVisible();
+  // On a phone it floats above the bottom menu, not over it (#185).
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [note, menu] = [
+    await toast.boundingBox(),
+    await page.getByRole("navigation", { name: "เมนูหลัก" }).boundingBox(),
+  ];
+  expect((note?.y ?? 0) + (note?.height ?? 0)).toBeLessThanOrEqual(menu?.y ?? 0);
   // And leaves by itself.
   await expect(toast).toBeHidden({ timeout: 5000 });
   await page.getByRole("button", { name: "ลบ Playlist" }).click();

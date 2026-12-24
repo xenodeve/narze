@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDown01Icon, ArrowUp01Icon, Cancel01Icon, PlayIcon } from "@hugeicons/core-free-icons";
 import {
   type ImportPreview,
   LIKED_PLAYLIST,
@@ -9,14 +10,17 @@ import {
 } from "@narze/shared";
 import { moveTrack } from "@narze/shared/queue";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CardLink } from "@/components/catalog";
 import { SignedIn } from "@/components/catalog/browse";
 import { Thinking } from "@/components/catalog/thinking";
+import { Icon, IconButton } from "@/components/icon";
 import { LikeButton } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
-import { formatTime } from "@/components/now-playing/progress";
+import { PickRow, type PickSong } from "@/components/pick-row";
+import type { PlayTarget } from "@/components/select-server";
+import { TextField } from "@/components/text-field";
 import { Toast, type ToastMessage, toastOf } from "@/components/toast";
 import { isSpotifyLink, useSources } from "@/lib/catalog";
 import {
@@ -26,23 +30,91 @@ import {
   getPlaylist,
   listPlaylists,
   previewImport,
+  retryLikes,
   useLibraryUpdates,
   useLikes,
+  useLikesFailed,
 } from "@/lib/library";
+import { keysOf } from "@/lib/queue-keys";
+import { useFade } from "@/lib/use-fade";
+import { usePageGlide } from "@/lib/use-page-glide";
 import styles from "./library.module.css";
 
 // The supplied LatticeLoader (DESIGN.md): a timed operation with an outcome — here, the import.
 const LatticeLoader = dynamic(() => import("@/components/vendor/lattice-loader/LatticeLoader"), { ssr: false });
 
-const SIGNED_OUT = "เข้าสู่ระบบด้วย Discord ก่อน แล้วจะเห็นคลังเพลงของคุณ";
-type Play = (target: { title: string; query: string }) => void;
+type Play = (target: PlayTarget) => void;
 
-/** The Library grid (#107, spec #89): the user's playlists, Liked, and import. */
+const pickOf = (t: PlaylistTrack): PickSong => ({
+  title: t.title,
+  uri: t.uri,
+  artist: t.artist,
+  artwork: t.thumbnail,
+  durationMs: t.duration,
+});
+
+/** The Liked page (#185): the songs the user liked, then their playlists (#107, spec #89). */
 export function LibraryPage() {
-  return <SignedIn signedOut={SIGNED_OUT}>{() => <LibraryGrid />}</SignedIn>;
+  return (
+    <SignedIn>
+      {(play, guild) => (
+        <>
+          <header className="titlerow">
+            <h1 className="ptitle">เพลงที่ถูกใจ</h1>
+            {/* The liked songs can be hundreds of rows; the playlists stay one press away. */}
+            <a className="text" href="#playlists">
+              ไปที่ Playlist
+            </a>
+          </header>
+          <LikedSongs play={play} guildId={guild?.id}>
+            <Playlists />
+          </LikedSongs>
+        </>
+      )}
+    </SignedIn>
+  );
 }
 
-function LibraryGrid() {
+/** The rows of `list` glide to a new place. A PickRow does not say which song it is, so that is put on it here. */
+function useRowGlide(box: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>, keys: string[]): void {
+  useLayoutEffect(() => {
+    for (const [i, key] of keys.entries()) list.current?.children[i]?.setAttribute("data-key", key);
+  });
+  usePageGlide(box, keys);
+}
+
+/** Every track the user liked, newest first (AC4). `children` are what comes under them, and moves with them. */
+function LikedSongs({ play, guildId, children }: { play: Play; guildId?: string; children: ReactNode }) {
+  const likes = useLikes();
+  const failed = useLikesFailed();
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const shown = failed ? null : likes;
+  useRowGlide(box, list, shown?.map((t) => t.uri) ?? []);
+  return (
+    <div ref={box} className={styles.glide}>
+      {failed ? (
+        <LoadError onRetry={retryLikes}>โหลดเพลงที่ถูกใจไม่ได้</LoadError>
+      ) : likes === null ? (
+        <Thinking label="กำลังโหลดเพลงที่ถูกใจ" />
+      ) : likes.length === 0 ? (
+        <p className="empty enter">กดหัวใจที่เพลง แล้วเพลงจะมาอยู่ตรงนี้</p>
+      ) : (
+        <ol ref={list} className="enter">
+          {likes.map((t) => (
+            <PickRow key={t.uri} guildId={guildId} song={pickOf(t)} onPlay={play} testId="library-track">
+              <LikeButton track={t} />
+            </PickRow>
+          ))}
+        </ol>
+      )}
+      {/* Not while they load: the first of them are not news. */}
+      <div data-key={shown ? "playlists" : undefined}>{children}</div>
+    </div>
+  );
+}
+
+function Playlists() {
   const [playlists, setPlaylists] = useState<PlaylistSummary[] | null | "failed">(null);
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -59,20 +131,22 @@ function LibraryGrid() {
     ),
   );
   return (
-    <div className={styles.page}>
+    <section id="playlists" className={styles.playlists} aria-labelledby="playlists-title">
       <header className={styles.head}>
-        <h1 className={styles.title}>คลังเพลง</h1>
-        <div className={styles.row}>
-          <button type="button" className={styles.ghost} onClick={() => setCreating(true)}>
+        <h2 id="playlists-title" className="lead">
+          Playlist
+        </h2>
+        <div className={styles.buttons}>
+          <button type="button" className="btn slim" onClick={() => setCreating(true)}>
             สร้าง Playlist
           </button>
-          <button type="button" className={styles.primary} onClick={() => setImporting(true)}>
+          <button type="button" className="btn slim ink" onClick={() => setImporting(true)}>
             นำเข้า Playlist
           </button>
         </div>
       </header>
       {playlists === null ? (
-        <Thinking label="กำลังโหลดคลังเพลง" />
+        <Thinking label="กำลังโหลด Playlist" />
       ) : playlists === "failed" ? (
         <LoadError
           onRetry={() => {
@@ -80,32 +154,20 @@ function LibraryGrid() {
             load();
           }}
         >
-          โหลดคลังเพลงไม่ได้
+          โหลด Playlist ไม่ได้
         </LoadError>
+      ) : playlists.length === 0 ? (
+        <p className="empty enter">ยังไม่มี Playlist สร้างเองหรือนำเข้าจากลิงก์ก็ได้</p>
       ) : (
-        <ul className={styles.grid}>
-          <li>
-            <Link href="/library/liked" className={styles.card}>
-              <span className={`${styles.cover} ${styles.liked}`} aria-hidden="true">
-                ♥
-              </span>
-              <span className={styles.name}>เพลงที่ถูกใจ</span>
-            </Link>
-          </li>
+        <ul className={`${styles.grid} enter`}>
           {playlists.map((p) => (
             <li key={p.id}>
-              <Link href={`/library/${p.id}`} className={styles.card}>
-                {p.thumbnail ? (
-                  // biome-ignore lint/performance/noImgElement: playlist cover from Spotify/YouTube CDNs
-                  <img className={styles.cover} src={p.thumbnail} alt="" width={160} height={160} loading="lazy" />
-                ) : (
-                  <span className={styles.cover} aria-hidden="true">
-                    {Array.from(p.name)[0] ?? "♪"}
-                  </span>
-                )}
-                <span className={styles.name}>{p.name}</span>
-                <span className={`num ${styles.meta}`}>{p.trackCount} เพลง</span>
-              </Link>
+              <CardLink
+                href={`/library/${p.id}`}
+                image={p.thumbnail}
+                name={p.name}
+                sub={<span className="num">{p.trackCount} เพลง</span>}
+              />
             </li>
           ))}
         </ul>
@@ -126,7 +188,7 @@ function LibraryGrid() {
           load();
         }}
       />
-    </div>
+    </section>
   );
 }
 
@@ -139,6 +201,7 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const answer = useFade<HTMLDivElement>(preview);
   const spotifyOff = useSources()?.spotify === false;
   useEffect(() => {
     if (open) {
@@ -191,23 +254,21 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
       </h2>
       {/* A form, so Enter in the link previews it (#176). */}
       <form
-        className={styles.previewForm}
         onSubmit={(e) => {
           e.preventDefault();
           if (link.trim() && status !== "working") void load();
         }}
       >
-        <label className={styles.field}>
-          {spotifyOff ? "ลิงก์ Playlist ของ YouTube (Spotify รองรับเร็ว ๆ นี้)" : "ลิงก์ Playlist ของ Spotify หรือ YouTube"}
-          <input
-            className={styles.input}
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            placeholder={spotifyOff ? "https://www.youtube.com/playlist?list=…" : "https://open.spotify.com/playlist/…"}
-          />
-        </label>
-        <div className={styles.row}>
-          <button type="submit" className={styles.ghost} disabled={!link.trim() || status === "working"}>
+        <TextField
+          label={
+            spotifyOff ? "ลิงก์ Playlist ของ YouTube (Spotify รองรับเร็ว ๆ นี้)" : "ลิงก์ Playlist ของ Spotify หรือ YouTube"
+          }
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder={spotifyOff ? "https://www.youtube.com/playlist?list=…" : "https://open.spotify.com/playlist/…"}
+        />
+        <div className={styles.buttons}>
+          <button type="submit" className="btn" disabled={!link.trim() || status === "working"}>
             ดูตัวอย่าง
           </button>
           {status === "idle" ? null : (
@@ -222,13 +283,13 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
         </div>
       </form>
       {error ? (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={`${styles.error} enter`}>
           {error}
         </p>
       ) : null}
       {preview ? (
-        <div className={styles.preview}>
-          <p className={styles.previewHead}>
+        <div ref={answer} className={styles.preview}>
+          <p>
             <strong>{preview.playlist.name}</strong> · {preview.playlist.owner} ·{" "}
             <span className="num">{preview.playlist.trackCount} เพลง</span>
           </p>
@@ -239,33 +300,27 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
               </li>
             ))}
           </ol>
-          <label className={styles.field}>
-            ชื่อ
-            <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
-          </label>
-          <label className={styles.field}>
-            คำอธิบาย
-            <input
-              className={styles.input}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={300}
-            />
-          </label>
+          <TextField label="ชื่อ" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+          <TextField
+            label="คำอธิบาย"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={300}
+          />
         </div>
       ) : null}
       {preview ? null : (
-        <p id="import-wait" className={styles.hint}>
+        <p id="import-wait" className="by">
           ดูตัวอย่างก่อน แล้วจึงบันทึกได้
         </p>
       )}
       <div className={styles.actions}>
-        <button type="button" className={styles.ghost} onClick={onClose}>
+        <button type="button" className="btn" onClick={onClose}>
           ยกเลิก
         </button>
         <button
           type="button"
-          className={styles.primary}
+          className="btn ink"
           onClick={() => void save()}
           disabled={!preview}
           aria-describedby={preview ? undefined : "import-wait"}
@@ -277,69 +332,79 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
   );
 }
 
+const ARROW = 'button[title^="เลื่อน"]';
+
+/** A playlist's songs, each with what changes the list. */
 function TrackRows({
   tracks,
+  guildId,
   onPlay,
   onRemove,
   onMove,
 }: {
   tracks: PlaylistTrack[];
-  onPlay: (t: PlaylistTrack) => void;
-  onRemove?: (index: number) => void;
+  guildId?: string;
+  onPlay: Play;
+  onRemove: (index: number) => void;
   /** Moves a row one place: `to` is the index it ends up at. */
-  onMove?: (from: number, to: number) => void;
+  onMove: (from: number, to: number) => void;
 }) {
+  const keys = keysOf(tracks);
+  const list = useRef<HTMLOListElement>(null);
+  useRowGlide(list, list, keys);
+  /** The button pressed last: a row that is moved in the page loses its focus. */
+  const pressed = useRef<HTMLButtonElement | null>(null);
+  const order = keys.join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once the rows have moved
+  useLayoutEffect(() => {
+    const button = pressed.current;
+    if (!button?.isConnected || document.activeElement !== document.body) return;
+    // At either end one of the arrows is off: the other one takes it.
+    const next = button.disabled ? button.parentElement?.querySelector<HTMLElement>(`${ARROW}:enabled`) : button;
+    next?.focus({ preventScroll: true });
+  }, [order]);
   return (
-    <ol className={styles.tracks}>
+    <ol
+      ref={list}
+      className={styles.tracks}
+      onClickCapture={(e) => {
+        pressed.current = (e.target as Element).closest(ARROW);
+      }}
+    >
       {tracks.map((t, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a playlist may hold the same track twice; rows are positions
-        <li key={`${t.uri}-${i}`} className={styles.track} data-testid="library-track">
-          <span className={`num ${styles.index}`}>{i + 1}</span>
-          <span className={styles.text}>
-            <span className={styles.trackTitle}>{t.title}</span>
-            <span className={styles.meta}>
-              {t.artist}
-              {t.album ? ` · ${t.album}` : ""}
-            </span>
-          </span>
-          <span className={`num ${styles.meta}`}>{formatTime(t.duration)}</span>
-          <LikeButton track={t} />
-          <button type="button" className={styles.icon} onClick={() => onPlay(t)} aria-label={`เล่น ${t.title}`}>
-            ▶
-          </button>
-          {onMove ? (
-            <span className={styles.move}>
-              <button
-                type="button"
-                className={styles.icon}
-                onClick={() => onMove(i, i - 1)}
-                disabled={i === 0}
-                aria-label={`เลื่อน ${t.title} ขึ้น`}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className={styles.icon}
-                onClick={() => onMove(i, i + 1)}
-                disabled={i === tracks.length - 1}
-                aria-label={`เลื่อน ${t.title} ลง`}
-              >
-                ↓
-              </button>
-            </span>
-          ) : null}
-          {onRemove ? (
-            <button
-              type="button"
-              className={styles.icon}
+        <PickRow
+          key={keys[i]}
+          guildId={guildId}
+          song={pickOf(t)}
+          note={t.album ? `${t.artist}, ${t.album}` : t.artist}
+          onPlay={onPlay}
+          testId="library-track"
+        >
+          <span className={styles.edit}>
+            <LikeButton track={t} />
+            <IconButton
+              icon={ArrowUp01Icon}
+              label={`เลื่อน ${t.title} ขึ้น`}
+              title="เลื่อนขึ้น"
+              disabled={i === 0}
+              onClick={() => onMove(i, i - 1)}
+            />
+            <IconButton
+              icon={ArrowDown01Icon}
+              label={`เลื่อน ${t.title} ลง`}
+              title="เลื่อนลง"
+              disabled={i === tracks.length - 1}
+              onClick={() => onMove(i, i + 1)}
+            />
+            <IconButton
+              icon={Cancel01Icon}
+              size={18}
+              label={`ลบ ${t.title} ออกจาก Playlist`}
+              title="ลบออกจาก Playlist"
               onClick={() => onRemove(i)}
-              aria-label={`ลบ ${t.title} ออกจาก Playlist`}
-            >
-              ✕
-            </button>
-          ) : null}
-        </li>
+            />
+          </span>
+        </PickRow>
       ))}
     </ol>
   );
@@ -347,10 +412,10 @@ function TrackRows({
 
 /** A playlist (#107, spec #89): play all, play a track, rename, edit tracks, delete. */
 export function PlaylistPage({ id }: { id: string }) {
-  return <SignedIn signedOut={SIGNED_OUT}>{(play) => <PlaylistBody id={id} play={play} />}</SignedIn>;
+  return <SignedIn>{(play, guild) => <PlaylistBody id={id} play={play} guildId={guild?.id} />}</SignedIn>;
 }
 
-function PlaylistBody({ id, play }: { id: string; play: Play }) {
+function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?: string }) {
   const router = useRouter();
   const [playlist, setPlaylist] = useState<Playlist | "missing" | "failed" | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -372,7 +437,12 @@ function PlaylistBody({ id, play }: { id: string; play: Play }) {
     ),
   );
   if (playlist === null) return <Thinking label="กำลังโหลด Playlist" />;
-  if (playlist === "missing") return <p role="alert">ไม่พบ Playlist นี้</p>;
+  if (playlist === "missing")
+    return (
+      <p role="alert" className="empty">
+        ไม่พบ Playlist นี้
+      </p>
+    );
   if (playlist === "failed")
     return (
       <LoadError
@@ -398,41 +468,39 @@ function PlaylistBody({ id, play }: { id: string; play: Play }) {
   };
 
   return (
-    <div className={styles.page}>
+    <div className="enter">
       <header className={styles.detailHead}>
         {renaming ? (
           <form
-            className={styles.row}
+            className={styles.buttons}
             onSubmit={(e) => {
               e.preventDefault();
               setRenaming(false);
               void save({ name }, "เปลี่ยนชื่อแล้ว");
             }}
           >
-            <label className={styles.field}>
-              ชื่อ Playlist
-              <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
-            </label>
-            <button type="submit" className={styles.primary}>
+            <TextField label="ชื่อ Playlist" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+            <button type="submit" className="btn ink">
               บันทึกชื่อ
             </button>
           </form>
         ) : (
-          <h1 className={styles.title}>{playlist.name}</h1>
+          <h1 className={`ptitle ${styles.title}`}>{playlist.name}</h1>
         )}
-        {playlist.description ? <p className={styles.meta}>{playlist.description}</p> : null}
-        <p className={styles.meta}>
+        {playlist.description ? <p className={`sub ${styles.title}`}>{playlist.description}</p> : null}
+        <p className="by">
           {playlist.sourceUrl
             ? "เล่นทั้งหมดจะเล่นจาก Playlist ต้นทาง ส่วนเพลงที่แก้ไว้ในนี้ กดเล่นทีละเพลงได้"
             : "Playlist นี้สร้างในแอป กดเล่นทีละเพลงได้"}
         </p>
-        <div className={styles.row}>
-          <button type="button" className={styles.primary} onClick={playAll} disabled={!playlist.sourceUrl}>
+        <div className={styles.buttons}>
+          <button type="button" className="btn ink" onClick={playAll} disabled={!playlist.sourceUrl}>
+            <Icon icon={PlayIcon} fill />
             เล่นทั้งหมด
           </button>
           <button
             type="button"
-            className={styles.ghost}
+            className="btn"
             onClick={() => {
               setName(playlist.name);
               setRenaming(true);
@@ -440,7 +508,7 @@ function PlaylistBody({ id, play }: { id: string; play: Play }) {
           >
             เปลี่ยนชื่อ
           </button>
-          <button type="button" className={styles.danger} onClick={() => setConfirming(true)}>
+          <button type="button" className={`btn ${styles.danger}`} onClick={() => setConfirming(true)}>
             ลบ Playlist
           </button>
         </div>
@@ -448,7 +516,8 @@ function PlaylistBody({ id, play }: { id: string; play: Play }) {
       <Toast message={toast} onDone={clearToast} />
       <TrackRows
         tracks={playlist.tracks}
-        onPlay={(t) => play({ title: t.title, query: t.uri })}
+        guildId={guildId}
+        onPlay={play}
         onRemove={(index) =>
           void save({ tracks: playlist.tracks.filter((_, i) => i !== index) }, "ลบเพลงออกจาก Playlist แล้ว")
         }
@@ -495,20 +564,17 @@ function CreateDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
         <h2 id="create-title" className={styles.dialogTitle}>
           สร้าง Playlist
         </h2>
-        <label className={styles.field}>
-          ชื่อ
-          <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
-        </label>
+        <TextField label="ชื่อ" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
         {error ? (
           <p role="alert" className={styles.error}>
             {error}
           </p>
         ) : null}
         <div className={styles.actions}>
-          <button type="button" className={styles.ghost} onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             ยกเลิก
           </button>
-          <button type="submit" className={styles.primary} disabled={!name.trim()}>
+          <button type="submit" className="btn ink" disabled={!name.trim()}>
             สร้าง
           </button>
         </div>
@@ -528,36 +594,15 @@ function ConfirmDelete({ open, onClose, onConfirm }: { open: boolean; onClose: (
       <h2 id="delete-title" className={styles.dialogTitle}>
         ลบ Playlist นี้?
       </h2>
-      <p className={styles.meta}>ลบแล้วย้อนกลับไม่ได้</p>
+      <p className="sub">ลบแล้วย้อนกลับไม่ได้</p>
       <div className={styles.actions}>
-        <button type="button" className={styles.ghost} onClick={onClose}>
+        <button type="button" className="btn" onClick={onClose}>
           ยกเลิก
         </button>
-        <button type="button" className={styles.danger} onClick={onConfirm}>
+        <button type="button" className={`btn ${styles.danger}`} onClick={onConfirm}>
           ลบ
         </button>
       </div>
     </dialog>
-  );
-}
-
-/** The Liked playlist: every track the user liked, newest first (AC4). */
-export function LikedPage() {
-  return <SignedIn signedOut={SIGNED_OUT}>{(play) => <LikedBody play={play} />}</SignedIn>;
-}
-
-function LikedBody({ play }: { play: Play }) {
-  const likes = useLikes();
-  return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>เพลงที่ถูกใจ</h1>
-      {likes === null ? (
-        <Thinking label="กำลังโหลดเพลงที่ถูกใจ" />
-      ) : likes.length === 0 ? (
-        <p className={styles.meta}>ยังไม่มีเพลงที่ถูกใจ กดหัวใจที่เพลงไหนก็ได้เพื่อเก็บไว้ที่นี่</p>
-      ) : (
-        <TrackRows tracks={likes} onPlay={(t) => play({ title: t.title, query: t.uri })} />
-      )}
-    </div>
   );
 }

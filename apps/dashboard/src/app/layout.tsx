@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anuphan, Inter, JetBrains_Mono } from "next/font/google";
 import "../styles/tokens.css";
 import "../styles/base.css";
+import "../styles/ui.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const anuphan = Anuphan({ subsets: ["thai", "latin"], variable: "--font-anuphan", display: "swap" });
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Lets the safe-area insets be non-zero, so the bottom menu clears a phone's own navigation bar (#185).
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f5f5f7" },
     { media: "(prefers-color-scheme: dark)", color: "#0b0b0d" },
@@ -25,7 +28,13 @@ const prePaint = `document.documentElement.classList.add("js");try{var t=localSt
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={`${inter.variable} ${anuphan.variable} ${jetbrains.variable}`} suppressHydrationWarning>
+    <html
+      lang="th"
+      className={`${inter.variable} ${anuphan.variable} ${jetbrains.variable}`}
+      // Whether this build has the pictures (next.config.ts); read by lib/art.ts.
+      data-art={process.env.NARZE_ART ? "" : undefined}
+      suppressHydrationWarning
+    >
       <head>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static pre-paint script, no user input */}
         <script dangerouslySetInnerHTML={{ __html: prePaint }} />

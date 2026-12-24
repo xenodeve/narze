@@ -2,12 +2,11 @@ import {
   Channels,
   type GuildEvent,
   GuildEventTypes,
-  type ListeningSession,
   type PlayerState,
   PlayerStateSchema,
   type PlayerSummary,
   RedisKeys,
-  sessionEvent,
+  type SessionEvent,
   type VoiceEventType,
 } from "@narze/shared";
 import type Redis from "ioredis";
@@ -70,6 +69,7 @@ const summaryOf = (state: PlayerState): PlayerSummary => ({
   playing: state.current !== null && !state.paused,
   queueLength: state.queue.length,
   voiceChannelId: state.voiceChannelId,
+  title: state.current?.title ?? null,
 });
 
 /**
@@ -99,9 +99,9 @@ export function createPlayerPublisher(redis: Redis) {
     /** A Listening Session changed or ended (#108); the Backend relays it to its participants only. */
     async session(
       type: typeof GuildEventTypes.sessionUpdate | typeof GuildEventTypes.sessionEnd,
-      session: ListeningSession,
+      session: SessionEvent,
     ): Promise<void> {
-      await redis.publish(Channels.guildEvents, event(type, session.guildId, 0, sessionEvent(session)));
+      await redis.publish(Channels.guildEvents, event(type, session.guildId, 0, session));
     },
     /** Announces that a queued track is about to play now, before the queue update (spec #39). */
     async jump(guildId: string, revision: number, data: { fromIndex: number; title: string }): Promise<void> {
@@ -110,14 +110,15 @@ export function createPlayerPublisher(redis: Redis) {
     /**
      * On start: no Player survives a Bot restart until Queue Recovery (#103), so any state a
      * previous process left is removed and announced as gone, or the Backend would keep serving it.
+     * Later, when Redis returns (#209), the Players that are `alive` keep theirs.
      */
-    async sweep(): Promise<void> {
+    async sweep(alive: (guildId: string) => boolean = () => false): Promise<void> {
       const prefix = RedisKeys.playerState("");
       const stale = new Set<string>();
       for await (const keys of redis.scanStream({ match: `${prefix}*`, count: 100 })) {
         for (const key of keys as string[]) stale.add(key.slice(prefix.length));
       }
-      for (const guildId of stale) await this.gone(guildId);
+      for (const guildId of stale) if (!alive(guildId)) await this.gone(guildId);
     },
     async gone(guildId: string): Promise<void> {
       await redis

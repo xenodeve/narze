@@ -1,0 +1,30 @@
+.room {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 10px;
+  border-radius: var(--r2);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--t1) var(--ease);
+}
+
+.room[aria-current] {
+  background: var(--fill);
+}
+
+.room:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .room:hover {
+    background: var(--fill);
+  }
+}
+
+.room:active {
+  background: var(--press);
+}

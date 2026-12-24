@@ -1,30 +1,49 @@
 "use client";
 
+import { Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
 import type { PlayerAction, Track } from "@narze/shared";
+import { startTimes } from "@narze/shared/progress";
 import { moveTrack } from "@narze/shared/queue";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LikeButton, libraryTrack } from "@/components/like-button";
-import { formatTime } from "@/components/now-playing/progress";
+import { Cover } from "@/components/cover";
+import { Icon, IconButton } from "@/components/icon";
+import { SkeletonRows } from "@/components/skeleton";
 import { explain, sendCommand } from "@/lib/control";
+import { formatTime, thaiTime } from "@/lib/format";
+import { keysOf } from "@/lib/queue-keys";
 import { useTokenHex } from "@/lib/tokens";
-import type { Permission } from "@/lib/use-player";
+import type { PlayerView } from "@/lib/use-player";
 import styles from "./queue-panel.module.css";
 
 /** DESIGN.md §7: `row` 360 ms in from −6px, a reorder glides 320 ms, both on `--ease`. */
 const EASE = [0.23, 1, 0.32, 1] as const;
 const ROW = { duration: 0.36, ease: EASE, layout: { duration: 0.32, ease: EASE } };
-/** A removed row fades and folds its height, so the rows below close up instead of snapping. */
-const EXIT = { duration: 0.24, ease: EASE };
+/** A row that leaves fades where it was, out of the list at once (`popLayout`), and the rest glide to their places. */
+const GONE = { opacity: 0, transition: { duration: 0.16, ease: EASE } };
+/** One that is played now goes up as it does. Where it never lands, the row comes back the same way. */
+const JUMP = { opacity: 0, y: -12, scale: 0.98, transition: { duration: 0.32, ease: EASE } };
+const HOME = { opacity: 1, y: 0, scale: 1 };
 
 // Touch: swipe a row to remove it (the supplied SwipeRow); client-only, like every supplied canvas/gesture.
-const SwipeRow = dynamic(() => import("@/components/vendor/swipe-row/SwipeRow"), { ssr: false });
+const SwipeRow = dynamic(() => import("@/components/vendor/swipe-row/SwipeRow"), {
+  ssr: false,
+  // As high as the row it stands for: without it the songs lie on each other, then glide apart under the finger.
+  loading: () => <div className="row" />,
+});
 
-/**
- * SwipeRow captures the pointer on its surface at pointerdown, which retargets the click away from
- * buttons inside the row. Buttons and the drag handle keep their pointer to themselves.
- */
+// A Queue with songs never loads it (#187).
+const EmptyQueue = dynamic(() => import("./empty-queue").then((m) => m.EmptyQueue), {
+  ssr: false,
+  loading: () => (
+    <div role="status" aria-busy="true" aria-label="กำลังโหลดเพลงแนะนำ">
+      <SkeletonRows rows={3} />
+    </div>
+  ),
+});
+
+/** The handle and the remove button keep their pointer: a drag that begins there is not a swipe. */
 const keepFromSwipe = (e: React.PointerEvent) => e.stopPropagation();
 
 const removeAt = (queue: Track[], index: number) => queue.filter((_, i) => i !== index);
@@ -32,43 +51,38 @@ const removeAt = (queue: Track[], index: number) => queue.filter((_, i) => i !==
 /** An acknowledged edit whose state update never arrives (lost event) stops showing the guess. */
 const GUESS_TIMEOUT_MS = 5_000;
 
-/** Stable keys: v5 used positions, so every edit re-keyed every row. A repeated track gets #2, #3… */
-function keysOf(queue: Track[]): string[] {
-  const seen = new Map<string, number>();
-  return queue.map((t) => {
-    const n = (seen.get(t.uri) ?? 0) + 1;
-    seen.set(t.uri, n);
-    return `${t.uri}#${n}`;
-  });
-}
-
-interface QueuePanelProps {
-  guildId: string;
-  queue: Track[];
-  revision: number;
-  permission: Permission;
-  /** Index announced by `queue:jump`: that row animates out before the update (spec #39). */
-  jumping: number | null;
-}
-
 /**
- * The upcoming queue (#102): play-now, remove, clear with confirm, and reorder by pointer drag,
- * keyboard (handle + arrow keys, announced) or, on touch, swipe-to-remove. Edits are optimistic and
- * the server's next state (or a refusal) replaces them.
+ * The upcoming queue (#102): a press on a song plays it now; remove, clear with confirm, and reorder by
+ * pointer drag, keyboard (handle + arrow keys, announced) or, on touch, swipe-to-remove. Edits are
+ * optimistic and the server's next state (or a refusal) replaces them.
  */
-export function QueuePanel({ guildId, queue, revision, permission, jumping }: QueuePanelProps) {
+export function QueuePanel({
+  guildId,
+  player,
+  times,
+}: {
+  guildId: string;
+  player: Extract<PlayerView, { status: "ready" }>;
+  /** When each song starts, in place of how long it is. */
+  times?: boolean;
+}) {
+  const { state, permission, jumping } = player;
+  const revision = state?.revision ?? 0;
   const [optimistic, setOptimistic] = useState<Track[] | null>(null);
   // The supplied SwipeRow picks its drawer text from a hex colour; a CSS variable always gave white,
   // which is 2.79:1 on the dark theme's red (#114). The theme's own hex lets it choose.
   const danger = useTokenHex("--danger", "#c4302b");
   const [message, setMessage] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const [drag, setDrag] = useState<{ from: number; to: number; key?: string } | null>(null);
+  /** How often the server refused to remove a song: its swipe had folded the row away, so it gets a new one. */
+  const [refused, setRefused] = useState<Record<string, number>>({});
   const [confirming, setConfirming] = useState(false);
   const list = useRef<HTMLOListElement>(null);
-  const shown = optimistic ?? queue;
+  const shown = optimistic ?? state?.queue ?? [];
   const keys = useMemo(() => keysOf(shown), [shown]);
   const canEdit = permission.canControl;
+  const starts = times && state ? startTimes({ ...state, queue: shown }) : [];
 
   // A new server state is the truth: drop the optimistic copy.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new revision should clear it
@@ -84,18 +98,27 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
     } else if (guess) {
       setTimeout(() => setOptimistic((current) => (current === guess ? null : current)), GUESS_TIMEOUT_MS);
     }
+    return ack.ok;
   };
 
   /** Every edit names its track: an index alone may point at another one by the time it lands. */
-  const removeTrack = (index: number) =>
-    void edit({ action: "remove", index, uri: shown[index]?.uri ?? "" }, removeAt(shown, index));
+  const removeTrack = async (index: number) => {
+    const key = keys[index] ?? "";
+    if (await edit({ action: "remove", index, uri: shown[index]?.uri ?? "" }, removeAt(shown, index))) return;
+    setRefused((all) => ({ ...all, [key]: (all[key] ?? 0) + 1 }));
+  };
 
-  const move = (from: number, to: number) => {
+  /** The row whose handle takes focus once the list is drawn again: a track moved with the arrow keys. */
+  const landing = useRef<string | null>(null);
+
+  const move = (from: number, to: number, byKey = false) => {
     const next = moveTrack(shown, from, to);
     if (!next || to === from || to === from + 1) return;
     void edit({ action: "move", from, to, uri: shown[from]?.uri ?? "" }, next);
     const landed = to > from ? to : to + 1;
     setAnnounce(`ย้าย ${shown[from]?.title ?? ""} ไปลำดับที่ ${landed}`);
+    // By where it landed: a track that is in the Queue twice trades keys with the other one.
+    if (byKey) landing.current = keysOf(next)[landed - 1] ?? null;
   };
 
   /** Ends a drag in progress (also on unmount, so no listener outlives the panel). */
@@ -103,44 +126,48 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
   useEffect(() => () => endDrag.current?.(), []);
 
   /**
-   * Pointer drag on the handle: the drop index is where the pointer sits between row midpoints.
-   * The handle captures the pointer, so the drag follows it outside the list; a cancelled pointer
-   * (a scroll gesture, a system dialog) ends the drag without moving anything.
+   * Pointer drag on the handle: the row goes with the pointer, and the drop index is where that sits between the
+   * middles of the rows. The handle captures the pointer, so the drag follows it outside the list; a cancelled
+   * pointer (a scroll gesture, a system dialog) ends the drag without moving anything.
    */
   const startDrag = (from: number) => (e: React.PointerEvent<HTMLButtonElement>) => {
     keepFromSwipe(e);
     if (!canEdit || e.button !== 0) return;
     e.preventDefault();
     const handle = e.currentTarget;
-    // Only the rows in the queue now: a removed row is still in the DOM while it folds away (#174).
-    const live = new Set(keys);
-    const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])].filter((row) =>
-      live.has(row.dataset.key ?? ""),
-    );
-    const targetAt = (y: number) => {
-      const index = rows.findIndex((row) => {
-        const box = row.getBoundingClientRect();
-        return y < box.top + box.height / 2;
-      });
-      return index === -1 ? rows.length : index;
-    };
+    const key = keys[from];
+    const held = rowOf(key);
     let to = from;
+    let measured: string[] | undefined;
+    let middles: number[] = [];
     const onMove = (ev: PointerEvent) => {
-      const next = targetAt(ev.clientY);
+      // Places in the list, so neither a scroll nor a row that still glides changes them; new ones for a new Queue.
+      if (measured !== before.current) {
+        measured = before.current;
+        middles = measured.map((k) => {
+          const row = rowOf(k);
+          return row ? row.offsetTop + row.offsetHeight / 2 : 0;
+        });
+      }
+      const y = ev.clientY - (list.current?.getBoundingClientRect().top ?? 0);
+      held?.style.setProperty("--dy", `${ev.clientY - e.clientY}px`);
+      const next = middles.filter((middle) => middle <= y).length;
       if (next === to) return;
       to = next;
-      setDrag({ from, to });
+      setDrag({ from, to, key });
     };
     const stop = () => {
       handle.removeEventListener("pointermove", onMove);
       handle.removeEventListener("pointerup", onUp);
       handle.removeEventListener("pointercancel", stop);
       endDrag.current = null;
+      // Its `--dy` stays: motion/react still has to see where it was let go, to glide it home from there.
       setDrag(null);
     };
     const onUp = (ev: PointerEvent) => {
+      onMove(ev);
       stop();
-      move(from, targetAt(ev.clientY));
+      move(from, to);
     };
     endDrag.current?.();
     endDrag.current = stop;
@@ -148,35 +175,75 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onUp);
     handle.addEventListener("pointercancel", stop);
-    setDrag({ from, to });
+    held?.style.setProperty("--dy", "0px");
+    setDrag({ from, to, key });
   };
+
+  // Out of the voice channel in the middle of a drag: the handle goes, and never says that it was let go.
+  useEffect(() => {
+    if (!canEdit) endDrag.current?.();
+  }, [canEdit]);
 
   const onHandleKey = (index: number) => (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowUp" && index > 0) {
       e.preventDefault();
-      move(index, index - 1);
+      move(index, index - 1, true);
     } else if (e.key === "ArrowDown" && index < shown.length - 1) {
       e.preventDefault();
-      move(index, index + 2);
+      move(index, index + 2, true);
     }
   };
 
-  // Keep keyboard focus on the moved track's handle after the list re-renders.
-  const focusKey = useRef<string | null>(null);
+  const rowOf = (key: string | undefined) =>
+    key === undefined ? null : list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
   useEffect(() => {
-    if (!focusKey.current) return;
-    list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey.current)}"] [data-handle]`)?.focus();
-    focusKey.current = null;
+    if (!landing.current) return;
+    rowOf(landing.current)?.querySelector<HTMLElement>('[data-act="move"]')?.focus();
+    landing.current = null;
   });
+
+  // Focus stays in the Queue when its row leaves it (removed, played, or gone in another tab): the row
+  // that took the place gets it, on the same button. The old row is still in the DOM, folding away.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const before = useRef(keys);
+  const cleared = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of rows can take the focus away
+  useEffect(() => {
+    const was = before.current;
+    before.current = keys;
+    const held = document.activeElement as HTMLElement | null;
+    const left = held?.closest<HTMLElement>("[data-row]");
+    if (left && list.current?.contains(left) && !keys.includes(left.dataset.key ?? "")) {
+      const at = Math.max(0, Math.min(was.indexOf(left.dataset.key ?? ""), keys.length - 1));
+      const row = rowOf(keys[at]);
+      const same = held?.dataset.act ? row?.querySelector<HTMLElement>(`[data-act="${held.dataset.act}"]`) : null;
+      (same ?? row?.querySelector("button") ?? heading.current)?.focus();
+    }
+    // The button that asked to clear it left with the last row.
+    if (cleared.current && keys.length === 0) heading.current?.focus();
+    cleared.current = false;
+    // The row that is held is gone: nothing is left to drop.
+    if (drag?.key && !keys.includes(drag.key)) endDrag.current?.();
+  }, [keys]);
 
   return (
     <section className={styles.panel} aria-labelledby="queue-title">
-      <div className={styles.head}>
-        <h2 id="queue-title" className={styles.title}>
-          ถัดไป <span className="num">({shown.length})</span>
+      <div className={styles.head} data-empty={shown.length === 0 || undefined}>
+        <h2 ref={heading} id="queue-title" tabIndex={-1}>
+          {shown.length > 0 ? (
+            <>
+              ถัดไป<span className="num"> {shown.length} เพลง</span>
+            </>
+          ) : !canEdit ? (
+            "ยังไม่มีเพลงต่อไป"
+          ) : state?.current ? (
+            "เพลงต่อไปเอาอะไรดี"
+          ) : (
+            "เปิดเพลงแรกกัน"
+          )}
         </h2>
         {canEdit && shown.length > 0 ? (
-          <button type="button" className={styles.clear} onClick={() => setConfirming(true)}>
+          <button type="button" className="text" onClick={() => setConfirming(true)}>
             ล้างคิว
           </button>
         ) : null}
@@ -185,150 +252,127 @@ export function QueuePanel({ guildId, queue, revision, permission, jumping }: Qu
         {announce}
       </p>
       {message ? (
-        <p role="alert" className={styles.message}>
+        <p role="alert" className={`enter ${styles.message}`}>
           {message}
         </p>
       ) : null}
-      {shown.length === 0 ? (
-        <p className={styles.empty}>คิวว่าง</p>
-      ) : (
-        <ol ref={list} className={styles.list} data-testid="queue">
-          {/* DESIGN.md §7 (#174): a new track drops in (`row`), a removed one folds away, a reorder
+      {/* Always here, so the last row leaves like any other, with the invitation already in its place. */}
+      <ol ref={list} className={styles.list} data-testid="queue">
+        {/* DESIGN.md §7 (#174): a new track drops in (`row`), a removed one fades, a reorder
               glides (`layout`, 320 ms). initial={false}: rows already there do not replay on mount. */}
-          <MotionConfig reducedMotion="user">
-            <AnimatePresence initial={false}>
-              {shown.map((track, i) => {
-                const key = keys[i] ?? String(i);
-                const row = (
-                  <div className={styles.row}>
-                    {canEdit ? (
+        <MotionConfig reducedMotion="user">
+          <AnimatePresence initial={false} mode="popLayout">
+            {shown.map((track, i) => {
+              const key = keys[i] ?? String(i);
+              const start = starts[i];
+              const song = (
+                <>
+                  <Cover artwork={track.artworkUrl} uri={track.uri} />
+                  <span className="tx">
+                    <b>{track.title}</b>
+                    <small>
+                      {track.author ? `${track.author}, ` : ""}ขอโดย {track.requester.name}
+                    </small>
+                  </span>
+                </>
+              );
+              const row = (
+                <div className="row">
+                  {canEdit ? (
+                    <>
                       <button
                         type="button"
-                        className={styles.handle}
-                        data-handle
+                        className={styles.grip}
+                        data-act="move"
                         aria-label={`ย้าย ${track.title} (ลำดับที่ ${i + 1}) ใช้ลูกศรขึ้นลง`}
                         onPointerDown={startDrag(i)}
-                        onKeyDown={(e) => {
-                          focusKey.current = key;
-                          onHandleKey(i)(e);
-                        }}
+                        onKeyDown={onHandleKey(i)}
                       >
-                        <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                          <path d="M5 4h6M5 8h6M5 12h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                        </svg>
+                        <Icon icon={DragDropVerticalIcon} size={18} />
                       </button>
-                    ) : null}
-                    {/* biome-ignore lint/suspicious/noArrayIndexKey: re-mounting on a new position replays the digit pop */}
-                    <span key={`${key}-${i}`} className={`num ${styles.index}`}>
-                      {i + 1}
-                    </span>
-                    <span className={styles.art} aria-hidden="true">
-                      {track.artworkUrl ? (
-                        // biome-ignore lint/performance/noImgElement: 40px cover from YouTube/Spotify CDNs
-                        <img src={track.artworkUrl} alt="" width={40} height={40} loading="lazy" />
-                      ) : (
-                        <span className={styles.artEmpty}>{Array.from(track.title)[0] ?? "♪"}</span>
-                      )}
-                      {track.requester.avatarUrl ? (
-                        // biome-ignore lint/performance/noImgElement: 16px Discord avatar badge
-                        <img className={styles.badge} src={track.requester.avatarUrl} alt="" width={16} height={16} />
-                      ) : (
-                        <span className={styles.badge}>{Array.from(track.requester.name)[0] ?? "?"}</span>
-                      )}
-                    </span>
-                    <span className={styles.text}>
-                      <span className={styles.trackTitle}>{track.title}</span>
-                      <span className={styles.trackAuthor}>
-                        {track.author} · ขอโดย {track.requester.name}
-                      </span>
-                    </span>
-                    <span className={`num ${styles.time}`}>{formatTime(track.durationMs)}</span>
-                    <span onPointerDown={keepFromSwipe}>
-                      <LikeButton track={libraryTrack(track)} size={28} />
-                    </span>
-                    {canEdit ? (
-                      <span className={styles.actions}>
-                        <button
-                          type="button"
-                          className={styles.action}
-                          onPointerDown={keepFromSwipe}
-                          aria-label={`เล่น ${track.title} ตอนนี้`}
-                          title="เล่นตอนนี้"
-                          onClick={() => void edit({ action: "playNow", index: i, uri: track.uri }, null)}
-                        >
-                          <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                            <path d="M5 3l8 5-8 5z" fill="currentColor" />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.action}
-                          onPointerDown={keepFromSwipe}
-                          aria-label={`ลบ ${track.title} ออกจากคิว`}
-                          title="ลบออกจากคิว"
-                          onClick={() => removeTrack(i)}
-                        >
-                          <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
-                            <path
-                              d="M4 4l8 8M12 4l-8 8"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        </button>
-                      </span>
-                    ) : null}
-                  </div>
-                );
-                return (
-                  <motion.li
-                    key={key}
-                    layout="position"
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, height: 0, transition: EXIT }}
-                    transition={ROW}
-                    data-row
-                    data-key={key}
-                    data-testid="queue-row"
-                    data-jumping={jumping === i ? "" : undefined}
-                    data-dragging={drag?.from === i ? "" : undefined}
-                    data-drop-before={drag && drag.to === i && drag.to !== drag.from ? "" : undefined}
-                    className={styles.item}
-                  >
-                    {canEdit ? (
-                      <SwipeRow
-                        direction="left"
-                        height={60}
-                        radius={0}
-                        rowColor="var(--bg)"
-                        drawerColor={danger}
-                        actionColor={danger}
-                        textColor="var(--ink)"
-                        label={track.title}
-                        actions={[{ id: "remove", label: "ลบ" }]}
-                        onCommit={() => removeTrack(i)}
+                      <button
+                        type="button"
+                        className="hit"
+                        data-act="play"
+                        title="เล่นเพลงนี้ตอนนี้"
+                        onClick={() => void edit({ action: "playNow", index: i, uri: track.uri }, null)}
                       >
-                        {row}
-                      </SwipeRow>
-                    ) : (
-                      row
-                    )}
-                  </motion.li>
-                );
-              })}
-            </AnimatePresence>
-          </MotionConfig>
-          {drag && drag.to === shown.length ? <li className={styles.dropEnd} aria-hidden="true" /> : null}
-        </ol>
-      )}
+                        <span className="sr-only">เล่นตอนนี้ </span>
+                        {song}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className={`num ${styles.pos}`}>{i + 1}</span>
+                      <span className="hit">{song}</span>
+                    </>
+                  )}
+                  <span className="len num">
+                    {typeof start === "number" ? thaiTime(start) : formatTime(track.durationMs)}
+                  </span>
+                  {canEdit ? (
+                    <IconButton
+                      icon={Cancel01Icon}
+                      size={18}
+                      label={`ลบ ${track.title} ออกจากคิว`}
+                      title="ลบออกจากคิว"
+                      data-act="remove"
+                      onPointerDown={keepFromSwipe}
+                      onClick={() => void removeTrack(i)}
+                    />
+                  ) : null}
+                </div>
+              );
+              return (
+                <motion.li
+                  key={key}
+                  layout="position"
+                  initial={{ opacity: 0, y: -6 }}
+                  // Announced by `queue:jump`, before the update (spec #39).
+                  animate={jumping === i ? JUMP : HOME}
+                  exit={GONE}
+                  transition={ROW}
+                  data-row
+                  data-key={key}
+                  data-testid="queue-row"
+                  data-dragging={drag?.key === key ? "" : undefined}
+                  data-drop-before={drag && drag.to === i && drag.to !== drag.from ? "" : undefined}
+                  className={styles.item}
+                >
+                  {canEdit ? (
+                    <SwipeRow
+                      key={refused[key]}
+                      direction="left"
+                      height={i === shown.length - 1 ? 64 : 63}
+                      radius={0}
+                      rowColor="var(--row, var(--bg))"
+                      drawerColor={danger}
+                      actionColor={danger}
+                      textColor="var(--ink)"
+                      label={track.title}
+                      actions={[{ id: "remove", label: "ลบ" }]}
+                      onCommit={() => void removeTrack(i)}
+                    >
+                      {row}
+                    </SwipeRow>
+                  ) : (
+                    row
+                  )}
+                </motion.li>
+              );
+            })}
+          </AnimatePresence>
+        </MotionConfig>
+        {drag && drag.to === shown.length ? <li className={styles.dropEnd} aria-hidden="true" /> : null}
+      </ol>
+      {shown.length === 0 ? <EmptyQueue key={guildId} guildId={guildId} state={state} permission={permission} /> : null}
       <ClearConfirm
         open={confirming}
         count={shown.length}
         onClose={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
+          cleared.current = true;
           void edit({ action: "clear" }, []);
         }}
       />
@@ -361,10 +405,10 @@ function ClearConfirm({
         เพลง <span className="num">{count}</span> เพลงในคิวจะหายไป และย้อนกลับไม่ได้ เพลงที่เล่นอยู่ยังเล่นต่อ
       </p>
       <div className={styles.dialogActions}>
-        <button type="button" className={styles.cancel} onClick={onClose}>
+        <button type="button" className="btn slim" onClick={onClose}>
           ยกเลิก
         </button>
-        <button type="button" className={styles.danger} onClick={onConfirm}>
+        <button type="button" className={`btn slim ${styles.danger}`} onClick={onConfirm}>
           ล้างคิว
         </button>
       </div>

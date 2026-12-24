@@ -31,7 +31,10 @@
 }
 
 .link {
+  display: inline-flex;
+  align-items: center;
   justify-self: center;
+  min-height: 44px;
   color: var(--accent);
   text-underline-offset: 3px;
 }

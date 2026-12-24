@@ -79,6 +79,26 @@ describe("guild contracts", () => {
     expect(PlayerSummarySchema.safeParse({ playing: true, queueLength: 3, voiceChannelId: "9" }).success).toBe(true);
   });
 
+  test("the song title is optional in both summaries: a Bot from before it sends none (#207)", () => {
+    const player = { playing: true, queueLength: 3, voiceChannelId: "9" };
+    expect(PlayerSummarySchema.parse(player).title).toBeUndefined();
+    expect(PlayerSummarySchema.parse({ ...player, title: "Lemon" }).title).toBe("Lemon");
+    expect(PlayerSummarySchema.parse({ ...player, title: null }).title).toBeNull();
+    const row = {
+      id: "1",
+      name: "g",
+      iconUrl: null,
+      memberCount: null,
+      playing: true,
+      queueLength: 0,
+      badge: "owner",
+      inVoice: false,
+    };
+    expect(GuildSummarySchema.parse(row).title).toBeUndefined();
+    expect(GuildSummarySchema.parse({ ...row, title: "Lemon" }).title).toBe("Lemon");
+    expect(GuildSummarySchema.safeParse({ ...row, title: 1 }).success).toBe(false);
+  });
+
   test("a guild summary rejects an unknown badge", () => {
     const summary = {
       id: "1",
@@ -87,6 +107,7 @@ describe("guild contracts", () => {
       memberCount: 4,
       playing: false,
       queueLength: 0,
+      inVoice: false,
       badge: "admin",
     };
     expect(GuildSummarySchema.safeParse(summary).success).toBe(false);
@@ -94,9 +115,32 @@ describe("guild contracts", () => {
   });
 
   test("a guild summary carries the member count, or null when the Bot has not reported it", () => {
-    const summary = { id: "1", name: "g", iconUrl: null, playing: false, queueLength: 0, badge: "owner" };
+    const summary = {
+      id: "1",
+      name: "g",
+      iconUrl: null,
+      playing: false,
+      queueLength: 0,
+      badge: "owner",
+      inVoice: false,
+    };
     expect(GuildSummarySchema.safeParse({ ...summary, memberCount: null }).success).toBe(true);
     expect(GuildSummarySchema.safeParse({ ...summary, memberCount: -1 }).success).toBe(false);
+    expect(GuildSummarySchema.safeParse(summary).success).toBe(false);
+  });
+
+  test("a guild summary says whether its user is in voice there, not in which channel (#193)", () => {
+    const summary = {
+      id: "1",
+      name: "g",
+      iconUrl: null,
+      memberCount: 4,
+      playing: false,
+      queueLength: 0,
+      badge: "view-only",
+    };
+    expect(GuildSummarySchema.safeParse({ ...summary, inVoice: true }).success).toBe(true);
+    expect(GuildSummarySchema.safeParse({ ...summary, inVoice: "55" }).success).toBe(false);
     expect(GuildSummarySchema.safeParse(summary).success).toBe(false);
   });
 });

@@ -45,6 +45,11 @@ export class PlayerCache {
     this.remember(guildId, null);
   }
 
+  /** Events were missed, so any entry may be old: the next read of each Guild goes to Redis. */
+  forget(): void {
+    this.entries.clear();
+  }
+
   private remember(guildId: string, state: PlayerState | null): void {
     this.entries.delete(guildId);
     this.entries.set(guildId, state);

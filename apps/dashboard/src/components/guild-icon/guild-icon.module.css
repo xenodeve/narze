@@ -1,12 +1,11 @@
-/* A server's icon (#170): a rounded square, radius set inline at a quarter of the size. */
 .icon,
 .monogram {
-  display: block;
   flex: none;
-  background: var(--fill);
+  border-radius: 32%;
 }
 
 .icon {
+  display: block;
   object-fit: cover;
   /* A hairline keeps dark icons from melting into a dark surface (an inset shadow would sit behind the image). */
   outline: 1px solid var(--line);
@@ -14,9 +13,9 @@
 }
 
 .monogram {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  color: var(--ink-2);
+  color: #fff;
   font-weight: 600;
   line-height: 1;
 }

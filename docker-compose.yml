@@ -24,10 +24,12 @@ services:
       # YouTube's TV client needs its player-script signatures solved: yt-cipher below (measured 2026-11-09).
       PLUGINS_YOUTUBE_REMOTECIPHER_URL: http://yt-cipher:8001
       PLUGINS_YOUTUBE_REMOTECIPHER_PASSWORD: ${YT_CIPHER_TOKEN:-narze-local-cipher}
-      # Spotify search (LavaSrc) only when credentials are set in your shell (spec #55).
-      PLUGINS_LAVASRC_SOURCES_SPOTIFY: ${LAVASRC_SPOTIFY_ENABLED:-false}
-      PLUGINS_LAVASRC_SPOTIFY_CLIENTID: ${LAVASRC_SPOTIFY_CLIENT_ID:-}
-      PLUGINS_LAVASRC_SPOTIFY_CLIENTSECRET: ${LAVASRC_SPOTIFY_CLIENT_SECRET:-}
+      # Spotify (LavaSrc) turns on when SPOTIFY_CLIENT_ID is set, the same pair the Bot and Backend read
+      # (spec #55): it activates the `spotify` profile in application.yml. Not a true/false variable,
+      # because Lavalink does not start when one is empty.
+      SPRING_PROFILES_ACTIVE: ${SPOTIFY_CLIENT_ID:+spotify}
+      PLUGINS_LAVASRC_SPOTIFY_CLIENTID: ${SPOTIFY_CLIENT_ID:-}
+      PLUGINS_LAVASRC_SPOTIFY_CLIENTSECRET: ${SPOTIFY_CLIENT_SECRET:-}
     volumes:
       - ./infra/lavalink/application.yml:/opt/Lavalink/application.yml:ro
     depends_on: [yt-cipher]

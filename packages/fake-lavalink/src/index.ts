@@ -25,6 +25,12 @@ export interface FakeLavalinkOptions {
   sourceManagers?: string[];
   /** Playlist URLs: loading one answers `loadType: "playlist"` with these tracks (#104). */
   playlists?: Array<{ name: string; url: string; tracks: FakeCatalogTrack[] }>;
+  /** How long /v4/info takes: a node that has only just started. */
+  infoDelayMs?: number;
+  /** The first answers of /v4/info are errors: a node on a loaded machine. `json` as Lavalink words one. */
+  infoFailures?: Array<"empty" | "json">;
+  /** Per Guild: the first PATCHes that name a track are refused with these statuses, one each. */
+  refusals?: Record<string, number[]>;
 }
 
 interface LavalinkTrack {
@@ -66,6 +72,8 @@ export interface FakeLavalink {
   searches(): string[];
   /** Ends the current track as a real node would (reason "finished"). */
   finishTrack(guildId: string): void;
+  /** Ends the current track as one the node could not load (an exception, then reason "loadFailed"). */
+  failTrack(guildId: string): void;
   /** Discord closed the voice websocket (a voice drop): the client gets a WebSocketClosedEvent (#103). */
   closeVoice(guildId: string, code: number, byRemote: boolean): void;
   stop(): void;
@@ -96,6 +104,19 @@ function toLavalinkTrack(t: FakeCatalogTrack): LavalinkTrack {
   return { encoded: Buffer.from(JSON.stringify(info)).toString("base64"), info, pluginInfo: {}, userData: {} };
 }
 
+/** Refuses as a real node does, in JSON: lavalink-client hands any but a 404 back like an answer. */
+const refuse = (status: number, message: string) =>
+  Response.json({ timestamp: Date.now(), status, message }, { status });
+
+/** Null for a track this node did not encode; a real node refuses it with a 400. */
+function decode(encoded: string): LavalinkTrack["info"] | null {
+  try {
+    return JSON.parse(Buffer.from(encoded, "base64").toString());
+  } catch {
+    return null;
+  }
+}
+
 interface SocketData {
   sessionId: string;
 }
@@ -105,6 +126,8 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
   const sockets = new Map<string, ServerWebSocket<SocketData>>();
   const players = new Map<string, FakePlayer>();
   const searches: string[] = [];
+  const infoFailures = [...(options.infoFailures ?? [])];
+  const refusals = structuredClone(options.refusals ?? {});
   const catalog = (options.catalog ?? []).map(toLavalinkTrack);
   const info = {
     version: { semver: "4.0.0-fake", major: 4, minor: 0, patch: 0, preRelease: "fake", build: null },
@@ -153,16 +176,24 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
       position: 0,
       voice: {},
     };
+    const voice = body.voice as Record<string, unknown> | undefined;
+    if (voice && ![voice.token, voice.endpoint, voice.sessionId].every((v) => typeof v === "string"))
+      return refuse(400, "Could not read voice");
     if (typeof body.volume === "number") current.volume = body.volume;
     if (typeof body.paused === "boolean") current.paused = body.paused;
     if (typeof body.position === "number") current.position = body.position;
-    if (body.voice && typeof body.voice === "object") current.voice = body.voice as Record<string, unknown>;
+    if (voice) current.voice = voice;
     // `track.encoded: null` means stop; a missing `track` means "leave the track alone".
     const trackBody = body.track as { encoded?: string | null } | undefined;
     const requested = trackBody && "encoded" in trackBody ? trackBody.encoded : body.encodedTrack;
     const previous = current.track;
     if (typeof requested === "string") {
-      const decoded = JSON.parse(Buffer.from(requested, "base64").toString()) as LavalinkTrack["info"];
+      // As the real node: a new track plays, unless the same request pauses it. Also when it is refused.
+      current.paused = body.paused === true;
+      const refusal = refusals[guildId]?.shift();
+      if (refusal) return refuse(refusal, "Refused by the test");
+      const decoded = decode(requested);
+      if (!decoded) return refuse(400, "Bad track");
       current.track = { encoded: requested, info: decoded, pluginInfo: {}, userData: {} };
       current.position = typeof body.position === "number" ? body.position : 0;
       players.set(guildId, current);
@@ -191,6 +222,14 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     });
   }
 
+  function endTrack(guildId: string, reason: "finished" | "loadFailed"): void {
+    const current = players.get(guildId);
+    if (!current?.track) return;
+    const track = current.track;
+    current.track = null;
+    send({ op: "event", type: "TrackEndEvent", guildId, track, reason });
+  }
+
   const server = Bun.serve<SocketData, never>({
     port: options.port ?? 0,
     hostname: "127.0.0.1",
@@ -201,9 +240,18 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
         const sessionId = crypto.randomUUID().replaceAll("-", "").slice(0, 16);
         return srv.upgrade(req, { data: { sessionId } }) ? undefined : new Response("Upgrade failed", { status: 400 });
       }
-      if (pathname === "/v4/info") return Response.json(info);
+      if (pathname === "/v4/info") {
+        if (options.infoDelayMs) await Bun.sleep(options.infoDelayMs);
+        const failure = infoFailures.shift();
+        if (failure === "json") return refuse(500, "Not ready");
+        if (failure) return new Response(null, { status: 500 });
+        return Response.json(info);
+      }
       if (pathname === "/version") return new Response(info.version.semver);
       if (pathname === "/v4/loadtracks") return Response.json(loadTracks(searchParams.get("identifier") ?? ""));
+      // A real node knows only the sessions it issued, and forgets one whose socket closed.
+      const session = /^\/v4\/sessions\/([^/]+)/.exec(pathname)?.[1];
+      if (session && !sockets.has(session)) return refuse(404, "Session not found");
       const player = pathname.match(/^\/v4\/sessions\/[^/]+\/players\/(\d+)$/);
       if (player?.[1] && req.method === "PATCH") return updatePlayer(player[1], req);
       if (player?.[1] && req.method === "DELETE") {
@@ -234,12 +282,12 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     sessionIds: () => [...sessions],
     player: (guildId) => players.get(guildId),
     searches: () => [...searches],
-    finishTrack: (guildId) => {
-      const current = players.get(guildId);
-      if (!current?.track) return;
-      const track = current.track;
-      current.track = null;
-      send({ op: "event", type: "TrackEndEvent", guildId, track, reason: "finished" });
+    finishTrack: (guildId) => endTrack(guildId, "finished"),
+    failTrack: (guildId) => {
+      const track = players.get(guildId)?.track;
+      const exception = { message: "This video is not available", severity: "common", cause: "fake" };
+      if (track) send({ op: "event", type: "TrackExceptionEvent", guildId, track, exception });
+      endTrack(guildId, "loadFailed");
     },
     closeVoice: (guildId, code, byRemote) => {
       send({ op: "event", type: "WebSocketClosedEvent", guildId, code, reason: "fake voice drop", byRemote });

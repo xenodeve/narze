@@ -1,0 +1,38 @@
+.cover {
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r1);
+  object-fit: cover;
+}
+
+/* No picture at all: ink stripes, no hue and no letter (DESIGN.md §5 Cover). */
+span.plain {
+  background-image: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 8px);
+  background-color: var(--fill);
+}
+
+.art {
+  position: relative;
+  overflow: hidden;
+  background: var(--fill);
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+}
+
+.picture {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--t-glide) var(--ease-soft);
+}
+
+.picture[data-loaded="true"] {
+  opacity: 1;
+}

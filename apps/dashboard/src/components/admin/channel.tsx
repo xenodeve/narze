@@ -24,7 +24,7 @@ export function ChannelViewer({
   if (page === null) return <Thinking label="กำลังโหลดข้อความ" />;
   if (page === "failed")
     return (
-      <p role="alert" className={styles.empty}>
+      <p role="alert" className="empty">
         อ่านช่องนี้ไม่ได้ บอทอาจไม่มีสิทธิ์ดูข้อความ หรือบอทไม่ได้ออนไลน์
       </p>
     );
@@ -35,7 +35,7 @@ export function ChannelViewer({
         {page.channel.name}
       </h2>
       {page.messages.length === 0 ? (
-        <p className={styles.empty}>ยังไม่มีข้อความในช่องนี้</p>
+        <p className="empty">ยังไม่มีข้อความในช่องนี้</p>
       ) : (
         <ol className={styles.messages}>
           {page.messages.map((m) => (
@@ -43,7 +43,7 @@ export function ChannelViewer({
           ))}
         </ol>
       )}
-      <p className={`num ${styles.hint}`}>
+      <p className="num by">
         แสดง {page.messages.length} ข้อความล่าสุด (สูงสุด {MESSAGE_PAGE}) · อ่านอย่างเดียว
       </p>
     </section>
@@ -238,18 +238,18 @@ function Lightbox({ attachment: a, onClose }: { attachment: Attachment; onClose:
         <span className={styles.lightboxName}>{a.name}</span>
         <button
           type="button"
-          className={styles.ghost}
+          className="btn slim"
           onClick={() => void navigator.clipboard?.writeText(a.url).then(() => setCopied(true))}
         >
           {copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์"}
         </button>
-        <a href={a.url} target="_blank" rel="noopener noreferrer" className={styles.ghost}>
+        <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn slim">
           เปิดในแท็บใหม่
         </a>
-        <a href={a.url} download="" target="_blank" rel="noopener noreferrer" className={styles.ghost}>
+        <a href={a.url} download="" target="_blank" rel="noopener noreferrer" className="btn slim">
           ดาวน์โหลด
         </a>
-        <button type="button" className={styles.ghost} onClick={() => dialog.current?.close()}>
+        <button type="button" className="btn slim" onClick={() => dialog.current?.close()}>
           ปิด
         </button>
       </div>

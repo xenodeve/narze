@@ -3,7 +3,7 @@
 import type { BotStatusPayload } from "@narze/shared";
 import { SocketEvents } from "@narze/shared/channels";
 import { useEffect, useState } from "react";
-import { isRehandshake, onSocketEvents } from "./socket";
+import { isRehandshake, lastBotStatus, onSocketEvents } from "./socket";
 
 export type BotStatusView = BotStatusPayload | { status: "connecting"; heartbeat: null };
 
@@ -20,19 +20,19 @@ function isBotStatusPayload(value: unknown): value is BotStatusPayload {
 export function useBotStatus(): BotStatusView {
   const [view, setView] = useState<BotStatusView>({ status: "connecting", heartbeat: null });
 
-  useEffect(
-    () =>
-      onSocketEvents({
-        [SocketEvents.botStatus]: (payload: unknown) => {
-          if (isBotStatusPayload(payload)) setView(payload);
-        },
-        // The Backend sends the status again on every connect, so a re-handshake needs no offline flash.
-        disconnect: (reason: string) => {
-          if (!isRehandshake(reason)) setView({ status: "offline", heartbeat: null });
-        },
-      }),
-    [],
-  );
+  useEffect(() => {
+    const last = lastBotStatus();
+    if (isBotStatusPayload(last)) setView(last);
+    return onSocketEvents({
+      [SocketEvents.botStatus]: (payload: unknown) => {
+        if (isBotStatusPayload(payload)) setView(payload);
+      },
+      // The Backend sends the status again on every connect, so a re-handshake needs no offline flash.
+      disconnect: (reason: string) => {
+        if (!isRehandshake(reason)) setView({ status: "offline", heartbeat: null });
+      },
+    });
+  }, []);
 
   return view;
 }

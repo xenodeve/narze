@@ -4,6 +4,7 @@ import {
   ListeningSessionSchema,
   parseJson,
   type Requester,
+  sessionEvent,
   type Track,
   trackKey,
 } from "@narze/shared";
@@ -11,7 +12,13 @@ import { z } from "zod";
 import { writeJsonAtomic } from "../json-file";
 import { classify } from "../music/thumbnails";
 import type { PlayRecord } from "./history-store";
-import { createSessionRecorder, type SessionFileLike, type SessionStoreLike } from "./session-recorder";
+import {
+  createSessionRecorder,
+  type SessionFileLike,
+  type SessionRecord,
+  SessionRecordSchema,
+  type SessionStoreLike,
+} from "./session-recorder";
 
 type VideoFacts = { categoryId?: string | null; topics?: readonly string[]; description?: string } | null;
 
@@ -44,14 +51,24 @@ export async function playFlags(
   return { isMusic: isMusicContent, isVideo: !isMusicContent };
 }
 
+/**
+ * A session from a file written before #194, which held every track. Which of them Supabase has is
+ * not known, so all are saved again (a row that exists is left alone).
+ */
+const fromOldFile = (session: ListeningSession): SessionRecord => ({
+  ...sessionEvent(session),
+  pending: session.tracks.map((track, seq) => ({ ...track, seq, channelVisible: null })),
+});
+
 /** The local mirror of active and unsaved sessions (#108): written whole through a temp file and a rename. */
 export function createSessionFile(path: string): SessionFileLike {
   return {
     async read() {
       const raw = await readFile(path, "utf8").catch(() => "");
-      return parseJson(z.array(ListeningSessionSchema), raw) ?? [];
+      const sessions = parseJson(z.array(z.union([SessionRecordSchema, ListeningSessionSchema])), raw) ?? [];
+      return sessions.map((s) => ("tracks" in s ? fromOldFile(s) : s));
     },
-    write: (sessions: ListeningSession[]) => writeJsonAtomic(path, sessions),
+    write: (sessions: SessionRecord[]) => writeJsonAtomic(path, sessions),
   };
 }
 
@@ -65,6 +82,7 @@ export function createHistory({
   publish,
   guildName,
   members,
+  visible,
   facts,
   log = () => {},
 }: {
@@ -74,6 +92,8 @@ export function createHistory({
   guildName: (guildId: string) => string;
   /** Non-bot members in a voice channel right now. */
   members: (guildId: string, channelId: string) => Requester[];
+  /** Whether every member can see a voice channel right now; null when it cannot be looked up (#194). */
+  visible: (guildId: string, channelId: string) => boolean | null;
   facts?: (videoId: string) => Promise<VideoFacts>;
   log?: (what: string, error: unknown) => void;
 }) {
@@ -88,6 +108,7 @@ export function createHistory({
               guildName: guildName(guildId),
               channelId: voiceChannelId,
               members: voiceChannelId ? members(guildId, voiceChannelId) : [],
+              channelVisible: voiceChannelId ? visible(guildId, voiceChannelId) : null,
               track: {
                 title: track.title,
                 author: track.author,

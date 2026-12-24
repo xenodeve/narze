@@ -31,12 +31,14 @@ import { startHeartbeat } from "./heartbeat";
 import { createHistory, createSessionFile } from "./history/history";
 import { createSupabaseHistoryStore } from "./history/history-store";
 import { createLavalink } from "./lavalink";
+import { watchLavalink } from "./lavalink-watch";
 import { createArtwork, iconModesFrom } from "./music/artwork";
 import { createMusic } from "./music/music";
 import { createPlayerPublisher, type PlayerPublisher } from "./music/player-state";
 import { createSnapshotStore } from "./music/queue-snapshot";
 import { createSpotify } from "./music/spotify";
 import { createYouTube } from "./music/youtube";
+import { watchRedis } from "./redis-watch";
 import { detectRuntimeMode, subscriberOf } from "./runtime-mode";
 import { createGuildSettings, createSupabaseSettingsStore, inviterOf, WELCOME } from "./settings/guild-settings";
 import {
@@ -45,14 +47,12 @@ import {
   perGuildDebounce,
   publicVoiceChannels,
   sendableTextChannels,
+  visibleToEveryMember,
 } from "./voice-channels";
 
 const env = process.env;
 const logFailure = (what: string) => (error: Error) => console.warn(`[bot] ${what}: ${error.message}`);
 const VERSION = env.BOT_VERSION ?? "7.0.0-dev";
-/** Spec #21: Queue Recovery waits this long after the Lavalink node is up, as v5 did. */
-const RECOVERY_DELAY_MS = 5_000;
-let swept = false;
 /** A hard kill restores the position of the last write, at most this old (#103). */
 const SNAPSHOT_EVERY_MS = 10_000;
 /** Spec #109: the admin stats sample window. */
@@ -73,10 +73,6 @@ const lavalink = createLavalink({
   sendToShard: (guildId, payload) => client.guilds.cache.get(guildId)?.shard?.send(payload),
   client: { id: env.DISCORD_CLIENT_ID ?? "0", username: "Narze" },
 });
-lavalink.nodeManager.on("connect", (node) => console.log(`[bot] lavalink node ${node.id} connected`));
-lavalink.nodeManager.on("error", (node, error) => console.warn(`[bot] lavalink node ${node.id}: ${error.message}`));
-
-client.on("raw", (packet) => lavalink.sendRawData(packet));
 
 // Standalone Mode plays without publishing: there is no Redis to publish to (ADR-0003).
 const silent: Pick<PlayerPublisher, "publish" | "gone" | "jump" | "voice"> = {
@@ -95,6 +91,10 @@ const settings = db ? createGuildSettings(createSupabaseSettingsStore(db)) : nul
 const youtube = createYouTube({ apiKey: env.YOUTUBE_API_KEY });
 const spotify = createSpotify({ clientId: env.SPOTIFY_CLIENT_ID, clientSecret: env.SPOTIFY_CLIENT_SECRET });
 const publisher = redis ? createPlayerPublisher(redis) : null;
+const voiceChannel = (guildId: string, channelId: string) => {
+  const channel = client.guilds.cache.get(guildId)?.channels.cache.get(channelId);
+  return channel?.isVoiceBased() ? channel : null;
+};
 // Listening Sessions and Play History (#108). The local file keeps unsaved sessions across a crash.
 const history = db
   ? createHistory({
@@ -103,8 +103,12 @@ const history = db
       publish: (type, session) => void publisher?.session(type, session).catch(logFailure("publish session")),
       guildName: (guildId) => client.guilds.cache.get(guildId)?.name ?? "",
       members: (guildId, channelId) => {
-        const channel = client.guilds.cache.get(guildId)?.channels.cache.get(channelId);
-        return channel?.isVoiceBased() ? listenersOf(channel) : [];
+        const channel = voiceChannel(guildId, channelId);
+        return channel ? listenersOf(channel) : [];
+      },
+      visible: (guildId, channelId) => {
+        const channel = voiceChannel(guildId, channelId);
+        return channel && visibleToEveryMember(channel);
       },
       facts: (id) => youtube.videoFacts(id),
       log: (what, error) => console.warn(`[bot] ${what}: ${error instanceof Error ? error.message : error}`),
@@ -129,16 +133,12 @@ const music = createMusic({
   noticeChannel: (guildId) => settings?.musicChannel(guildId) ?? null,
   history: history?.hook,
 });
-function scheduleRecovery(): void {
-  setTimeout(() => {
-    const stillThere = (s: { guildId: string; voiceChannelId: string }) =>
-      Boolean(client.guilds.cache.get(s.guildId)?.channels.cache.has(s.voiceChannelId));
-    music
-      .recover(stillThere)
-      .then((count) => count > 0 && console.log(`[bot] Queue Recovery restored ${count} Player(s)`))
-      .catch((error: Error) => console.warn(`[bot] Queue Recovery: ${error.message}`));
-  }, RECOVERY_DELAY_MS);
-}
+const lavalinkWatch = watchLavalink({
+  lavalink,
+  discord: client,
+  music,
+  stillThere: (s) => Boolean(client.guilds.cache.get(s.guildId)?.channels.cache.has(s.voiceChannelId)),
+});
 const snapshotTimer = setInterval(() => void music.flush(), SNAPSHOT_EVERY_MS);
 // #110, spec #109: a stats sample every 5 s for the admin pages (Connected Mode only).
 const cpu = createCpuMeter({
@@ -180,7 +180,7 @@ const statsTimer = statsSink
       STATS_EVERY_MS,
     )
   : null;
-handleInteractions(client, music, () => lavalink.nodeManager.leastUsedNodes().length > 0, {
+handleInteractions(client, music, lavalinkWatch.ready, {
   settings: settings ?? undefined,
   log:
     env.LOG_GUILD_ID && env.LOG_CHANNEL_ID ? { guildId: env.LOG_GUILD_ID, channelId: env.LOG_CHANNEL_ID } : undefined,
@@ -241,9 +241,13 @@ if (redis && settings) {
  */
 let shutdown = async (code = 0): Promise<void> => process.exit(code);
 if (redis) {
-  await startCommandBus({ subscriber: subscriberOf(redis), redis, music, textChannelFor }).catch((error: Error) =>
-    console.warn(`[bot] command bus: ${error.message}`),
-  );
+  await startCommandBus({
+    subscriber: subscriberOf(redis),
+    redis,
+    music,
+    ready: lavalinkWatch.ready,
+    textChannelFor,
+  }).catch((error: Error) => console.warn(`[bot] command bus: ${error.message}`));
   // Admin reads of Discord and restart/shutdown from the Dashboard (#111).
   await startAdminQueries({
     subscriber: subscriberOf(redis),
@@ -269,6 +273,25 @@ const voiceSnapshotOf = (guild: Guild): GuildVoiceSnapshot => ({
     .map((v) => [v.id, v.channelId as string] as [string, string]),
 });
 
+if (redis && registry && publisher) {
+  watchRedis({
+    redis,
+    registry,
+    publisher,
+    music,
+    guilds: () => (client.isReady() ? client.guilds.cache.map(voiceSnapshotOf) : null),
+    channels: () =>
+      Promise.all(
+        client.guilds.cache.map((guild) =>
+          Promise.all([
+            registry.voiceChannels(guild.id, publicVoiceChannels(guild)),
+            registry.textChannels(guild.id, sendableTextChannels(guild)),
+          ]),
+        ),
+      ),
+  });
+}
+
 client.once("clientReady", async (ready) => {
   console.log(`[bot] logged in as ${ready.user.tag}`);
   // #147: Discord shows only the commands registered here (global; may take a moment to appear).
@@ -288,12 +311,7 @@ client.once("clientReady", async (ready) => {
       .catch(logFailure("guild settings"));
   }
   // Spec #21: after the sweep and once Lavalink is up, bring back the Players a restart dropped.
-  swept = true;
-  if (lavalink.nodeManager.leastUsedNodes().length > 0) scheduleRecovery();
-});
-// A Lavalink restart destroys every Player but keeps their snapshots: each reconnect recovers them.
-lavalink.nodeManager.on("connect", () => {
-  if (swept) scheduleRecovery();
+  lavalinkWatch.start();
 });
 client.on("guildCreate", (guild) => {
   void registry?.add(voiceSnapshotOf(guild)).catch(logFailure("guild registry"));
@@ -316,9 +334,16 @@ client.on("channelCreate", (channel) => {
 client.on("channelDelete", (channel) => {
   if ("guild" in channel) publishTextChannels(channel.guild);
 });
-// A permission change can open or close a channel to the Bot (#106 review).
+// A permission change can open or close a channel to the Bot (#106 review), and hide a voice channel
+// from members: its people leave the published list at once, not when somebody next moves (#196).
 client.on("channelUpdate", (_old, channel) => {
-  if ("guild" in channel) publishTextChannels(channel.guild);
+  if (!("guild" in channel)) return;
+  publishTextChannels(channel.guild);
+  publishVoiceChannels(channel.guild);
+});
+client.on("roleUpdate", (_old, role) => {
+  // The @everyone role: what every channel without its own rule shows.
+  if (role.id === role.guild.id) publishVoiceChannels(role.guild);
 });
 client.on("guildMemberUpdate", (_old, member) => {
   if (member.id === client.user?.id) publishTextChannels(member.guild);
@@ -380,7 +405,7 @@ const operator = createConsole({
   // Read when a command runs: before login there is no Bot user to request with.
   bot: () =>
     client.user ? { id: client.user.id, name: client.user.username, avatarUrl: client.user.displayAvatarURL() } : null,
-  ready: () => lavalink.nodeManager.leastUsedNodes().length > 0,
+  ready: lavalinkWatch.ready,
   // Straight to the terminal: the console's replies are not Bot log lines (#110 ring).
   print: (line) => process.stdout.write(`${line}\n`),
   clear: () => console.clear(),

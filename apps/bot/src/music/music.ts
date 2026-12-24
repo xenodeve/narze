@@ -7,7 +7,7 @@ import type { Artwork } from "./artwork";
 import { type Choice, createSuggester } from "./autocomplete";
 import type { Notice } from "./format";
 import { type PlayerPublisher, toPlayerState } from "./player-state";
-import { playlistDisplayName, resolveQuery } from "./query";
+import { playlistDisplayName, resolveQuery, SPOTIFY_COLLECTION } from "./query";
 import type { QueueSnapshot, SnapshotStore, StoredTrack } from "./queue-snapshot";
 import { toTrack } from "./track";
 
@@ -26,7 +26,7 @@ export interface PlayRequest {
   next?: boolean;
   /** /playat: 0-based index in the upcoming queue (#102). */
   position?: number;
-  /** /skipplay: play it now, dropping the current track and keeping the queue (#102). */
+  /** Play Now (/skipplay #102, the Dashboard #191): cuts the current track and keeps the queue. */
   skipplay?: boolean;
   /**
    * Operator console (#112, spec #119): this Player posts nothing to Discord for the rest of its
@@ -53,9 +53,10 @@ const within = <T>(ms: number, promise: Promise<T>): Promise<T> =>
   Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
 
 export type PlayResult =
-  | { kind: "started"; track: Track }
-  | { kind: "queued"; track: Track; position: number }
-  | { kind: "playlist"; playlist: AddedPlaylist; started: boolean; firstPosition: number }
+  /** `undo`: the id that undoes it, after a play that cut a song (#191) or went into the queue (#207). */
+  | { kind: "started"; track: Track; undo?: string }
+  | { kind: "queued"; track: Track; position: number; undo: string }
+  | { kind: "playlist"; playlist: AddedPlaylist; started: boolean; firstPosition: number; undo?: string }
   | { kind: "error"; reason: "empty" | "unsupported" | "coming-soon" | "not-found" | "failed" };
 
 export interface MusicOptions {
@@ -80,7 +81,7 @@ export interface MusicOptions {
   voiceRetryMs?: [number, number];
   /** #108: Listening Sessions and Play History hear every track start and the Player leaving. */
   history?: {
-    /** `recovered`: Queue Recovery restarted this track; it is not a new play. */
+    /** `recovered`: Queue Recovery or an undone play now restarted this track; it is not a new play. */
     trackStarted(guildId: string, track: Track, voiceChannelId: string | null, recovered: boolean): void;
     playerGone(guildId: string): void;
   };
@@ -95,6 +96,8 @@ const FLAGS = "narze.flags";
 const REVISION = "narze.revision";
 const TEXT_CHANNEL = "narze.textChannelId";
 const ADDED_AT = "addedAt";
+/** Track userData: the play that added it, which `undo` takes back (#207). */
+const ADDED_BY = "addedBy";
 /** Track userData: the playlist a track was added from (spec #66). */
 const PLAYLIST = "playlist";
 /** Track userData: the resolved picture (spec #62/#63), null when none checked out. */
@@ -106,6 +109,29 @@ const TWENTY_FOUR_SEVEN = "narze.twentyFourSeven";
 const SILENT = "narze.silent";
 /** Queue Recovery is restoring this Player; the track start that follows clears it. */
 const RECOVERING = "narze.recovering";
+/** Where the song was when the Lavalink node went away (#209); set until it plays again. */
+const LOST_AT = "narze.lostAt";
+/** The song whose start was reported and whose end was not: the only one that can go on after an outage. */
+const STARTED = "narze.started";
+/** The next track start is a paused song coming back: lavalink-client counts every start as playing. */
+const START_PAUSED = "narze.startPaused";
+/** The song the last play now cut (#191). It goes with the Player: never in the Queue Snapshot. */
+const CUT = "narze.cut";
+/** The cut song an undo is bringing back; its track start clears it. */
+const RESUMED = "narze.resumed";
+
+/** What one play now replaced, and what it left behind. */
+interface Cut {
+  id: string;
+  track: LavalinkTrack;
+  positionMs: number;
+  /** The song that cut it. */
+  by: LavalinkTrack;
+  /** The upcoming queue once `by` plays: an undo needs it unchanged. */
+  left: LavalinkTrack[];
+  /** `by` could not be loaded: the queue moved on by itself, nobody changed it. */
+  failed?: boolean;
+}
 
 /**
  * Publishing is best-effort: playback must go on when Redis is down (ADR-0003), and lavalink-client
@@ -114,10 +140,29 @@ const RECOVERING = "narze.recovering";
 const warn = (what: string) => (error: unknown) =>
   console.warn(`[bot] ${what}: ${error instanceof Error ? error.message : String(error)}`);
 
+/** A dying node refuses requests a moment before its socket closes: wait this long to tell why one failed. */
+const NODE_GONE_MS = 1000;
+
+/** Lavalink sends a playing song's position this often (infra/lavalink/application.yml). */
+const PLAYER_UPDATE_MS = 5000;
+
+/** The node read the request and will not play this song: asking again changes nothing. */
+class Refused extends Error {}
+
+const isLost = (player: Player) => player.get<number | undefined>(LOST_AT) !== undefined;
 const isSilent = (player: Player) => player.get<boolean | undefined>(SILENT) === true;
 const flagsOf = (player: Player): AnnounceFlags => player.get<AnnounceFlags | undefined>(FLAGS) ?? NO_FLAGS;
-const addedAtOf = (track: LavalinkTrack): number | undefined =>
-  (track.userData as Record<string, unknown> | undefined)?.[ADDED_AT] as number | undefined;
+/** lavalink-client's `position` keeps counting from its last update while the Player is paused. */
+const positionOf = (player: Player) => (player.paused ? player.lastPosition : player.position);
+const dataOf = (track: LavalinkTrack, key: string): unknown =>
+  (track.userData as Record<string, unknown> | undefined)?.[key];
+const addedAtOf = (track: LavalinkTrack) => dataOf(track, ADDED_AT) as number | undefined;
+/** Where the song was last heard: a node that dies without a word is noticed up to a minute later. */
+function lastHeardAt(player: Player): number {
+  if (player.paused || player.lastPositionChange === null) return player.lastPosition;
+  const since = Math.min(Date.now() - player.lastPositionChange, PLAYER_UPDATE_MS);
+  return Math.min(player.lastPosition + since, player.queue.current?.info.duration || Number.POSITIVE_INFINITY);
+}
 
 /**
  * The Bot's music engine over lavalink-client: commands call it, and every change it makes is
@@ -135,6 +180,8 @@ async function spotifyOembedTitle(url: string): Promise<string | null> {
 
 /** The outcome of a queue edit that names its track (#102). */
 export type QueueEdit = "ok" | "invalid-index" | "stale";
+/** The outcome of an undo (#191, #207): used, replaced or never there, or the queue moved on. */
+export type UndoResult = "ok" | "undo-gone" | "undo-changed";
 
 export function createMusic({
   lavalink,
@@ -234,7 +281,8 @@ export function createMusic({
         current: player.queue.current,
         queue: player.queue.tracks as LavalinkTrack[],
         position: player.position,
-        paused: player.paused,
+        // Without its node the song stands still, so no client may count on.
+        paused: player.paused || isLost(player),
         volume: player.volume,
         repeatMode: player.repeatMode,
         voiceChannelId: player.voiceChannelId,
@@ -245,7 +293,7 @@ export function createMusic({
         now: now(),
         epoch,
         lastSeekAt: player.get<number | undefined>(LAST_SEEK) ?? null,
-        recovering: player.get<boolean | undefined>(RECOVERING) === true,
+        recovering: player.get<boolean | undefined>(RECOVERING) === true || isLost(player),
       },
     );
     // Every published change is also what a restart would need (Queue Snapshot, #103). The write
@@ -273,8 +321,8 @@ export function createMusic({
 
   /** Writes this Player's Queue Snapshot; best-effort, like publishing. */
   async function save(player: Player): Promise<void> {
-    // While restoring, the Player has no current track yet: writing now would lose it.
-    if (!snapshots || !player.voiceChannelId || player.get<boolean | undefined>(RECOVERING)) return;
+    // Until a restored song has started, and without its node, the snapshot of the moment it went away stands.
+    if (!snapshots || !player.voiceChannelId || player.get<boolean | undefined>(RECOVERING) || isLost(player)) return;
     const current = player.queue.current ? toStoredTrack(player.queue.current) : null;
     const snapshot: QueueSnapshot = {
       guildId: player.guildId,
@@ -293,36 +341,138 @@ export function createMusic({
     await snapshots.save(snapshot).catch(warn("save Queue Snapshot"));
   }
 
-  /** Brings one Player back from its snapshot: voice, volume, loop, 24/7, queue, then the track. */
-  async function restore(snapshot: QueueSnapshot): Promise<void> {
+  /**
+   * Queue Recovery of one Guild: a Player with everything its snapshot has, which then comes back like one whose
+   * node went away. So a node that fails or leaves meanwhile costs nothing (#211). Whether it is back.
+   */
+  async function restore(snapshot: QueueSnapshot): Promise<boolean> {
     // A snapshot without a current track but with a queue plays the queue's head from the start.
     const [head, ...rest] = snapshot.current ? [snapshot.current, ...snapshot.queue] : snapshot.queue;
     const current = head ? fromStoredTrack(head) : null;
+    // Read before there is a Player: one that cannot be read leaves nothing half built.
+    const upcoming = rest.map(fromStoredTrack);
     const positionMs = snapshot.current ? snapshot.positionMs : 0;
-    const player = playerFor({
-      guildId: snapshot.guildId,
-      voiceChannelId: snapshot.voiceChannelId,
-      textChannelId: snapshot.textChannelId,
-    });
+    const player = playerFor(snapshot, snapshot.volume);
+    player.set(LOST_AT, positionMs);
     player.set(TWENTY_FOUR_SEVEN, snapshot.twentyFourSeven);
-    if (current) player.set(RECOVERING, true);
-    await player.connect();
-    await player.setVolume(snapshot.volume);
-    await player.setRepeatMode(snapshot.repeatMode);
-    if (rest.length > 0) await player.queue.add(rest.map(fromStoredTrack));
     if (snapshot.silent) player.set(SILENT, true);
-    else {
+    if (current) {
+      player.queue.current = current;
+      player.lastPosition = positionMs;
+      player.paused = snapshot.paused;
+      // The Dashboard shows "recovering" until the track starts; the notice below replaces Now Playing.
+      player.set(RECOVERING, true);
+      player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
+    }
+    await player.setRepeatMode(snapshot.repeatMode);
+    if (upcoming.length > 0) await player.queue.add(upcoming);
+    if (!snapshot.silent) {
       const notice = recoveryNotice(current ? toTrack(current) : null, positionMs, rest.length);
-      await notify(snapshot.guildId, snapshot.textChannelId, notice).catch(warn("recovery notice"));
+      void notify(snapshot.guildId, snapshot.textChannelId, notice).catch(warn("recovery notice"));
     }
-    if (!current) {
-      await commit(player);
-      return;
-    }
-    // The Dashboard shows "recovering" until the track starts; the notice above replaces Now Playing.
-    player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
     await commit(player);
-    await player.play({ clientTrack: current, position: positionMs, paused: snapshot.paused });
+    await bringBack(player);
+    return lavalink.getPlayer(snapshot.guildId) === player && !isLost(player);
+  }
+
+  /** lavalink-client hands a node's refusal back like an answer, and only a Player's answer names its Guild. */
+  function accepted(player: Player, answer: unknown): void {
+    const { guildId, message, status } = (answer ?? {}) as { guildId?: string; message?: string; status?: number };
+    if (guildId === player.guildId) return;
+    throw new (status === 400 ? Refused : Error)(message ?? "refused by Lavalink");
+  }
+
+  /** Plays a song that goes on where it was, paused if it was. */
+  async function playFrom(
+    player: Player,
+    options: { clientTrack: LavalinkTrack; position: number; paused: boolean; voice?: Player["voice"] },
+  ): Promise<void> {
+    player.set(START_PAUSED, options.paused);
+    accepted(player, await player.play(options as Parameters<Player["play"]>[0]));
+  }
+
+  /** The session of the connected node; undefined while it is away. A node that returns has a new one. */
+  const nodeSession = () => lavalink.nodeManager.leastUsedNodes()[0]?.sessionId ?? undefined;
+
+  /** After a failed request: whether the node of that session is gone, not just unwilling. */
+  async function nodeLeft(session: string | undefined): Promise<boolean> {
+    await Bun.sleep(NODE_GONE_MS);
+    return session === undefined || nodeSession() !== session;
+  }
+
+  /**
+   * Plays the current song from where it was lost. One that the node refuses is dropped, and the next one
+   * plays from its start, as in normal play. False when no song is left, or the Player itself is gone.
+   */
+  async function playOn(player: Player, voice: Player["voice"] | undefined): Promise<boolean> {
+    while (player.queue.current) {
+      const song = player.queue.current;
+      const position = player.get<number | undefined>(LOST_AT) ?? 0;
+      try {
+        await playFrom(player, { clientTrack: song, position, paused: player.paused, ...(voice ? { voice } : {}) });
+        return true;
+      } catch (error) {
+        if (!(error instanceof Refused)) throw error;
+        if (lavalink.getPlayer(player.guildId) !== player) return false;
+        warn(`"${song.info.title}" in ${player.guildId}`)(error);
+        player.queue.current = (player.queue.tracks.shift() as LavalinkTrack | undefined) ?? null;
+        player.set(LOST_AT, 0);
+        player.set(RECOVERING, false);
+        player.set(FLAGS, NO_FLAGS);
+      }
+    }
+    // The pause was the refused song's, not the next one's.
+    player.set(START_PAUSED, undefined);
+    player.paused = false;
+    return false;
+  }
+
+  /** Puts a Player the node lost on the node that is back: voice, volume, song, place and pause (#209). */
+  async function bringBack(player: Player, again = true): Promise<void> {
+    const positionMs = player.get<number | undefined>(LOST_AT);
+    if (positionMs === undefined || lavalink.getPlayer(player.guildId) !== player) return;
+    const session = nodeSession();
+    // The voice connection Discord gave is still good. Without one yet, ask: it follows by itself.
+    const { token, endpoint, sessionId } = player.voice;
+    const voice = token && endpoint && sessionId ? player.voice : undefined;
+    const song = player.queue.current;
+    const resumed = song !== null && player.get<LavalinkTrack | undefined>(STARTED) === song;
+    if (resumed) {
+      // The same song going on: no notice, and not a new play.
+      player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
+      player.set(RECOVERING, true);
+    }
+    try {
+      if (!voice) await player.connect();
+      const playing = await playOn(player, voice);
+      // Told to leave, or moved, meanwhile: nothing more is said or sent for it.
+      if (lavalink.getPlayer(player.guildId) !== player) return;
+      if (!playing) {
+        if (song && !is247(player)) {
+          await player.destroy();
+          return;
+        }
+        if (voice) {
+          const playerOptions = { voice, volume: player.lavalinkVolume };
+          accepted(player, await player.node.updatePlayer({ guildId: player.guildId, playerOptions }));
+        }
+      }
+      // The answer of a node that has gone away again since must not clear the new mark.
+      if (nodeSession() !== session) return;
+      player.set(LOST_AT, undefined);
+      // Also an Idle Player: what was published of it meanwhile says that it is coming back.
+      if (!player.queue.current) await commit(player);
+      // Also the end of a voice drop the outage overtook (onVoiceClosed).
+      const title = player.queue.current?.info.title ?? null;
+      const data = { resumed: resumed && player.queue.current === song, positionMs, title };
+      await voiceEvent(player.guildId, GuildEventTypes.voiceReconnected, data);
+    } catch (error) {
+      if (await nodeLeft(session)) return;
+      if (again) return bringBack(player, false);
+      warn(`bring back ${player.guildId}`)(error);
+      // The node is at fault, not the songs: this reason keeps the Queue Snapshot for its next return.
+      await player.destroy("NodeDestroy");
+    }
   }
 
   async function search(player: Player, query: string, requester: Requester) {
@@ -339,8 +489,9 @@ export function createMusic({
         if (isSpotifyLink) return { tracks: [] as unknown[] };
         throw error;
       });
-    // Spec #70: a Spotify link the node cannot resolve is searched again by its oEmbed title.
-    if (result.tracks.length === 0 && isSpotifyLink) {
+    // Spec #70: a Spotify track link the node cannot resolve is searched again by its oEmbed title.
+    // A playlist's, album's or artist's title would find some song that shares the name.
+    if (result.tracks.length === 0 && isSpotifyLink && !SPOTIFY_COLLECTION.test(resolved.query)) {
       const title = await oembedTitle(resolved.query);
       const text = title ? resolveQuery(title.replace(" - ", " "), sourceManagers()) : null;
       if (text?.ok) {
@@ -356,18 +507,23 @@ export function createMusic({
     const listName = (result as { playlist?: { name?: string } | null }).playlist?.name;
     const name = listName === undefined ? undefined : playlistDisplayName(listName);
     const playlist = listed ? { name: name ?? resolved.query, url: resolved.query } : null;
+    const undo = crypto.randomUUID();
     tracks.forEach((track, i) => {
       track.userData = {
         ...track.userData,
         [ADDED_AT]: now(),
+        [ADDED_BY]: undo,
         // Spec #66: every playlist track knows where it came from, 1-based.
         ...(playlist ? { [PLAYLIST]: { ...playlist, index: i + 1, total: tracks.length } } : {}),
       };
     });
-    return { tracks, playlist } as const;
+    return { tracks, playlist, undo } as const;
   }
 
-  function playerFor(request: { guildId: string; voiceChannelId: string; textChannelId: string | null }): Player {
+  function playerFor(
+    request: { guildId: string; voiceChannelId: string; textChannelId: string | null },
+    volume = DEFAULT_VOLUME,
+  ): Player {
     const existing = lavalink.getPlayer(request.guildId);
     if (existing) return existing;
     const player = lavalink.createPlayer({
@@ -376,7 +532,7 @@ export function createMusic({
       textChannelId: request.textChannelId ?? undefined,
       selfDeaf: true,
       selfMute: false,
-      volume: DEFAULT_VOLUME,
+      volume,
     });
     if (request.textChannelId) player.set(TEXT_CHANNEL, request.textChannelId);
     return player;
@@ -384,21 +540,32 @@ export function createMusic({
 
   async function onTrackStart(player: Player, track: LavalinkTrack | null): Promise<void> {
     if (!track) return;
+    player.set(STARTED, track);
+    // The cut song goes on where it was (#191): no fresh copy from the start, and not a new play.
+    const resumed = player.get<LavalinkTrack | undefined>(RESUMED) === track;
+    player.set(RESUMED, undefined);
+    const recovered = player.get<boolean | undefined>(RECOVERING) === true;
+    player.set(RECOVERING, false);
+    player.set(LOST_AT, undefined);
+    if (player.get<boolean | undefined>(START_PAUSED)) {
+      player.paused = true;
+      player.playing = false;
+      player.lastPositionChange = null;
+    }
+    player.set(START_PAUSED, undefined);
     const addedAt = addedAtOf(track);
     // Spec #26 — swap a stale track as soon as it starts (v5 only fixed the metadata and kept
     // playing the stale one). The first moment of the old stream can still be heard.
-    if (addedAt !== undefined && now() - addedAt > STALE_AFTER_MS && track.info.uri) {
+    if (!resumed && !recovered && addedAt !== undefined && now() - addedAt > STALE_AFTER_MS && track.info.uri) {
       const fresh = await player.search({ query: track.info.uri }, track.requester);
       const replacement = fresh.tracks[0] as LavalinkTrack | undefined;
       if (replacement) {
         replacement.userData = { ...track.userData, [ADDED_AT]: now() };
-        await player.play({ clientTrack: replacement });
+        await playFrom(player, { clientTrack: replacement, position: 0, paused: player.paused });
         return;
       }
     }
     bump(player);
-    const recovered = player.get<boolean | undefined>(RECOVERING) === true;
-    player.set(RECOVERING, false);
     const flags = { ...flagsOf(player), trackLoop: player.repeatMode === "track" };
     // Spec #25: the per-track flags last one track.
     player.set(FLAGS, NO_FLAGS);
@@ -411,7 +578,7 @@ export function createMusic({
     const announceIt = shown !== null && announceAllowed && !isSilent(player);
     // The Dashboard first; the Discord notice is a slower round trip.
     await publish(player);
-    if (shown) history?.trackStarted(player.guildId, shown, player.voiceChannelId ?? null, recovered);
+    if (shown) history?.trackStarted(player.guildId, shown, player.voiceChannelId ?? null, recovered || resumed);
     if (shown && announceIt) {
       const channel = player.get<string | undefined>(TEXT_CHANNEL) ?? player.textChannelId ?? null;
       {
@@ -442,7 +609,7 @@ export function createMusic({
   /**
    * Spec #28: a dropped voice connection comes back where it was, unless the code says not to.
    * Whatever happens, a drop announced as recovering ends with reconnected or failed, so the
-   * Dashboard never stays on "reconnecting".
+   * Dashboard never stays on "reconnecting". When Lavalink goes away meanwhile, bringBack ends it.
    */
   async function onVoiceClosed(player: Player, code: number, reason: string, byRemote: boolean): Promise<void> {
     const { guildId } = player;
@@ -454,6 +621,7 @@ export function createMusic({
     const positionMs = player.position;
     const track = player.queue.current?.encoded ?? null;
     const wasPlaying = track !== null && !player.paused;
+    const session = nodeSession();
     await voiceEvent(guildId, GuildEventTypes.voiceDisconnect, { code, reason, byRemote, recovering });
     if (!recovering) return;
     const alive = () => lavalink.getPlayer(guildId) === player;
@@ -475,11 +643,21 @@ export function createMusic({
     } catch (error) {
       // A fixed code: lavalink-client errors can carry the node's address.
       const gone = error instanceof Error && error.message === "player-gone";
+      if (!gone && (isLost(player) || (await nodeLeft(session)))) return;
       await voiceEvent(guildId, GuildEventTypes.voiceReconnectFailed, { error: gone ? "player-gone" : "reconnect" });
       if (!gone) warn("voice reconnect")(error);
     } finally {
       reconnecting.delete(guildId);
     }
+  }
+
+  /** The song a play now cut goes on where it was (#191); once per play now. */
+  async function resumeCut(player: Player, cut: Cut): Promise<void> {
+    player.set(CUT, undefined);
+    // The track start that follows is the one revision for this edit; no notice for it.
+    player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
+    player.set(RESUMED, cut.track);
+    await player.play({ clientTrack: cut.track, position: cut.positionMs, paused: false });
   }
 
   lavalink.on("playerSocketClosed", (player, payload) => {
@@ -490,9 +668,26 @@ export function createMusic({
     onTrackStart(player, track as LavalinkTrack | null).catch(warn("track start"));
   });
   // Spec #27: the queue ended. Without 24/7 the Bot leaves; with it the Player stays as an Idle Player.
-  lavalink.on("queueEnd", (player) => {
-    const ended = is247(player) ? commit(player) : player.destroy().then(() => {});
+  lavalink.on("queueEnd", (player, track, payload) => {
+    // The song that was coming back could not be loaded: nothing is coming back any more.
+    player.set(RECOVERING, false);
+    const end = () => (is247(player) ? commit(player) : player.destroy().then(() => {}));
+    const cut = player.get<Cut | undefined>(CUT);
+    // #191: the song that cut another could not be loaded, and nothing is queued: the cut song goes on.
+    const ended =
+      cut && cut.by === track && (payload as { reason?: string }).reason === "loadFailed"
+        ? resumeCut(player, cut).catch(end)
+        : end();
     ended.catch(warn("queue end"));
+  });
+  // With songs queued the next one starts right after this event, so the cut song waits for an undo.
+  lavalink.on("trackEnd", (player, track, payload) => {
+    player.set(STARTED, undefined);
+    const cut = player.get<Cut | undefined>(CUT);
+    if (!cut || cut.by !== track) return;
+    if (payload.reason === "loadFailed") player.set(CUT, { ...cut, failed: true });
+    // It has played: when it repeats and fails later, the cut song is long gone.
+    if (payload.reason === "finished") player.set(CUT, undefined);
   });
   lavalink.on("playerDestroy", (player, reason) => {
     publisher.gone(player.guildId).catch(warn("publish player gone"));
@@ -534,6 +729,7 @@ export function createMusic({
     request: PlayRequest,
     tracks: LavalinkTrack[],
     from: { name: string; url: string },
+    undo: string,
   ): Promise<PlayResult> {
     const playlist: AddedPlaylist = {
       ...from,
@@ -565,7 +761,7 @@ export function createMusic({
         return { kind: "playlist", playlist, started: true, firstPosition: 1 };
       }
       await commit(player);
-      return { kind: "playlist", playlist, started: false, firstPosition: index + 1 };
+      return { kind: "playlist", playlist, started: false, firstPosition: index + 1, undo };
     }
     const placed = at !== undefined || request.skipplay;
     player.set(FLAGS, { ...NO_FLAGS, firstFromCommand: !placed, dontShow: Boolean(placed) });
@@ -596,7 +792,7 @@ export function createMusic({
     // track it actually adds (a console typo must not silence someone's Discord session).
     if (request.silent) player.set(SILENT, true);
     if (!player.connected) await player.connect();
-    if (found.playlist) return addPlaylist(player, request, found.tracks, found.playlist);
+    if (found.playlist) return addPlaylist(player, request, found.tracks, found.playlist, found.undo);
     // Where in the upcoming queue: /playnext and play-next at the head, /playat at its 0-based index
     // (clamped to the end, as v5 did), otherwise the end.
     const at = request.next ? 0 : request.position;
@@ -604,16 +800,28 @@ export function createMusic({
       if (request.skipplay) {
         // /skipplay: the new track plays now, the current one is dropped, the queue stays (spec #7).
         // No bump here: the track start that follows is the one revision for this edit.
+        const track = player.queue.current;
+        const rest = player.queue.tracks as LavalinkTrack[];
+        const cut: Cut = {
+          id: crypto.randomUUID(),
+          track,
+          positionMs: Math.max(0, Math.round(positionOf(player))),
+          by: first,
+          // With the queue looping, the skip puts the cut song at its end.
+          left: player.repeatMode === "queue" ? [...rest, track] : [...rest],
+        };
+        player.set(CUT, cut);
         await player.queue.add(first, 0);
         player.set(FLAGS, { ...flagsOf(player), skipplay: true });
         await player.skip();
-        return { kind: "started", track: shown };
+        return { kind: "started", track: shown, undo: cut.id };
       }
       const index = at === undefined ? undefined : Math.min(at, player.queue.tracks.length);
       await player.queue.add(first, index);
       await commit(player);
       artLater(player, first);
-      return { kind: "queued", track: shown, position: (index ?? player.queue.tracks.length - 1) + 1 };
+      const position = (index ?? player.queue.tracks.length - 1) + 1;
+      return { kind: "queued", track: shown, position, undo: found.undo };
     }
     // From idle, /play announces in its own reply; /playnext, /playat and /skipplay never post a notice (spec #24).
     const placed = at !== undefined || request.skipplay;
@@ -632,6 +840,8 @@ export function createMusic({
       if (!snapshots) return 0;
       let restored = 0;
       for (const snapshot of await snapshots.all()) {
+        // Away again: its return starts the next recovery.
+        if (nodeSession() === undefined) break;
         if (lavalink.getPlayer(snapshot.guildId)) continue;
         if (!keep(snapshot)) {
           await snapshots.clear(snapshot.guildId).catch(warn("clear Queue Snapshot"));
@@ -639,25 +849,46 @@ export function createMusic({
           history?.playerGone(snapshot.guildId);
           continue;
         }
-        try {
-          // In the Guild's queue of work, so a /play arriving meanwhile waits for the restore. A
-          // /play that got there first started a Player of its own: that one wins.
-          const done = await serial(snapshot.guildId, async () => {
-            if (lavalink.getPlayer(snapshot.guildId)) return false;
-            await restore(snapshot);
-            return true;
-          });
-          if (done) restored += 1;
-        } catch (error) {
+        // In the Guild's queue of work, so a /play arriving meanwhile waits for the restore. A
+        // /play that got there first started a Player of its own: that one wins.
+        const done = await serial(snapshot.guildId, async () => {
+          if (lavalink.getPlayer(snapshot.guildId)) return false;
+          return restore(snapshot);
+        }).catch((error: unknown) => {
+          // One Guild's trouble is not the others'.
           warn(`recover ${snapshot.guildId}`)(error);
-          await lavalink
-            .getPlayer(snapshot.guildId)
-            ?.destroy()
-            .catch(() => {});
-          await snapshots.clear(snapshot.guildId).catch(warn("clear Queue Snapshot"));
-        }
+          return false;
+        });
+        if (done) restored += 1;
       }
       return restored;
+    },
+
+    /**
+     * The Lavalink node went away (#209): lavalink-client keeps the Players, silent, their clocks
+     * running. Each one stops where it is, and the Dashboard is told. Called again at every failed try.
+     */
+    nodeLost(): void {
+      for (const player of lavalink.players.values()) {
+        if (isLost(player)) continue;
+        player.lastPosition = lastHeardAt(player);
+        player.lastPositionChange = null;
+        void save(player);
+        player.set(LOST_AT, Math.max(0, Math.round(player.lastPosition)));
+        if (player.queue.current) void commit(player);
+      }
+    },
+
+    /** The node is back, with nothing on it: every Player it lost goes on where it was. */
+    async nodeBack(): Promise<void> {
+      await Promise.all([...lavalink.players.values()].map((p) => serial(p.guildId, () => bringBack(p))));
+    },
+
+    guildIds: () => [...lavalink.players.keys()],
+
+    /** Publishes every Player as it is now: Redis was away, and what was published meanwhile is lost (#209). */
+    async republish(): Promise<void> {
+      await Promise.all([...lavalink.players.values()].map(publish));
     },
 
     /** Writes every Player's snapshot with its current position (shutdown, and every few seconds). */
@@ -755,12 +986,47 @@ export function createMusic({
       return "ok";
     },
 
+    /**
+     * Undoes one play. What it added to the queue goes, wherever it is by then, unless it plays already (#207).
+     * After a play now (#191) the song it cut goes on where it was and the song that cut it is dropped: once,
+     * and only while that song still plays over the queue it left, or could not be loaded and the next one plays.
+     */
+    undo(guildId: string, id: string): Promise<UndoResult> {
+      return serial(guildId, async () => {
+        const player = existing(guildId);
+        if (!player) return "undo-gone";
+        const tracks = player.queue.tracks as LavalinkTrack[];
+        const cut = player.get<Cut | undefined>(CUT);
+        if (cut?.id !== id) {
+          const others = tracks.filter((t) => dataOf(t, ADDED_BY) !== id);
+          if (others.length === tracks.length) return "undo-gone";
+          await player.queue.splice(0, tracks.length, others);
+          await commit(player);
+          return "ok";
+        }
+        const holds = (list: LavalinkTrack[]) => tracks.length === list.length && tracks.every((t, i) => t === list[i]);
+        const [next, ...after] = cut.left;
+        // A looping queue also put the failed song at its end.
+        const movedOn = cut.failed && player.queue.current === next && (holds(after) || holds([...after, cut.by]));
+        if (!movedOn && !(player.queue.current === cut.by && holds(cut.left))) return "undo-changed";
+        // Without the looping queue's copy at the end: it is about to be the current song again.
+        const queue = cut.left.at(-1) === cut.track ? cut.left.slice(0, -1) : cut.left;
+        if (!holds(queue)) await player.queue.splice(0, tracks.length, queue);
+        await resumeCut(player, cut);
+        return "ok";
+      });
+    },
+
     /** Toggles pause; null when nothing is playing. */
     async togglePause(guildId: string): Promise<{ paused: boolean; track: Track | null } | null> {
       const player = existing(guildId);
       if (!player?.queue.current) return null;
+      // lavalink-client drops the time since its last update here, and counts a pause as played.
+      const positionMs = positionOf(player);
       if (player.paused) await player.resume();
       else await player.pause();
+      player.lastPosition = positionMs;
+      player.lastPositionChange = player.paused ? null : Date.now();
       await publish(player);
       return { paused: player.paused, track: toTrack(player.queue.current) };
     },
@@ -831,7 +1097,7 @@ export function createMusic({
       return {
         voiceChannelId: player.voiceChannelId,
         current: player.queue.current ? toTrack(player.queue.current) : null,
-        playing: Boolean(player.queue.current) && !player.paused,
+        playing: Boolean(player.queue.current) && !player.paused && !isLost(player),
         paused: player.paused,
         volume: player.volume,
         positionMs: player.position,

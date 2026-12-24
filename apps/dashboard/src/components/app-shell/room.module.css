@@ -1,0 +1,7 @@
+/* The phone's player while its code loads: the same place, so the page under it never shows (#188). */
+.waiting {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  background: var(--bg);
+}

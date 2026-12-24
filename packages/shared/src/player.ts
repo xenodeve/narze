@@ -54,7 +54,10 @@ export const PlayerStateSchema = z.object({
   /** When the last seek happened (same clock as `syncedAt`); lets clients show a small rewind (spec #103). */
   lastSeekAt: z.number().int().nonnegative().nullable(),
   voiceChannelId: snowflake.nullable(),
-  /** Queue Recovery (#103) is restoring this Player after a Bot restart; cleared once it plays. */
+  /**
+   * The Player is on its way back: Queue Recovery restores it after a Bot restart (#103; no song yet), or
+   * Lavalink is away (#209; the song stands still, so `paused` is true). Cleared once it plays.
+   */
   recovering: z.boolean().optional(),
 });
 export type PlayerState = z.infer<typeof PlayerStateSchema>;

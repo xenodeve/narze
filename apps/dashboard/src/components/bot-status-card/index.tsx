@@ -1,41 +1,46 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 import { useBotStatus } from "@/lib/use-bot-status";
 import styles from "./bot-status-card.module.css";
 
 // The avatar draws on a canvas; it loads after first paint and never blocks it.
 const BotAvatar = dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false });
 
-const LABEL = { online: "ออนไลน์", offline: "ออฟไลน์", connecting: "กำลังเชื่อมต่อ" } as const;
-const MODE = { connected: "เชื่อมต่อแดชบอร์ด", standalone: "ทำงานเดี่ยว" } as const;
+/** How long a page may take to connect before that is a problem worth showing. */
+const CONNECT_MS = 5000;
 
+/**
+ * Says when something is wrong with the Bot, and nothing while it is healthy (#185). The live region
+ * itself stays, empty, so that assistive technology announces the change.
+ */
 export function BotStatusCard() {
-  const view = useBotStatus();
-  const online = view.status === "online";
+  const { status } = useBotStatus();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (status !== "connecting") return;
+    const timer = setTimeout(() => setLate(true), CONNECT_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
+  const problem = status === "offline" ? "บอทออฟไลน์อยู่" : status === "connecting" && late ? "ยังเชื่อมต่อ Narze ไม่ได้" : null;
 
   return (
-    <section className={styles.card} aria-labelledby="bot-status-title">
-      <div className={styles.avatar} aria-hidden="true">
-        <BotAvatar type="clover" size={72} state={online ? "default" : "sleeping"} headphones />
-      </div>
-      <div className={styles.body}>
-        <h2 id="bot-status-title" className={styles.label}>
-          บอท
-        </h2>
-        <p role="status" aria-label="สถานะบอท" aria-live="polite" className={styles.status} data-status={view.status}>
-          <span className={styles.dot} aria-hidden="true" />
-          {LABEL[view.status]}
-        </p>
-        {view.heartbeat ? (
-          <p className={styles.meta}>
-            <span className="num">{view.heartbeat.guilds} เซิร์ฟเวอร์</span>
-            <span>{MODE[view.heartbeat.mode]}</span>
-          </p>
-        ) : (
-          <p className={styles.meta}>ยังไม่ได้รับสัญญาณจากบอท</p>
-        )}
-      </div>
-    </section>
+    <div role="status" aria-label="สถานะบอท">
+      {problem ? (
+        <div className={`${styles.card} enter`}>
+          <div className={styles.avatar} aria-hidden="true">
+            <BotAvatar type="clover" size={56} state="sleeping" headphones />
+          </div>
+          <div className={styles.body}>
+            <p className={styles.status}>
+              <span className={styles.dot} aria-hidden="true" />
+              {problem}
+            </p>
+            <p className={styles.meta}>ตอนนี้สั่งเพลงจากเว็บไม่ได้ ข้อความนี้จะหายไปเองเมื่อกลับมาใช้ได้</p>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }

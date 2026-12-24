@@ -1,0 +1,31 @@
+/* The Queue column of a wide screen (#187): in view beside the page, scrolling on its own. */
+.column {
+  position: sticky;
+  top: var(--nav-h);
+  align-self: start;
+  height: calc(100dvh - var(--nav-h) - var(--dock-h));
+  min-width: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 20px var(--gutter);
+  border-left: 1px solid var(--line);
+}
+
+/* The ground its letters need, as the left menu's (main-nav): in what scrolls, not behind it. */
+.column::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+}
+
+.field {
+  margin-bottom: 8px;
+}
+
+.waiting {
+  height: 48px;
+  margin-bottom: 8px;
+  border-radius: var(--r-pill);
+}

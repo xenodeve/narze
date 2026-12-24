@@ -1,7 +1,7 @@
 # Lavalink 4 for local development (docker compose --profile audio up -d lavalink).
 # Plugin versions match the ones v5.0.2 ran in production. Spotify via LavaSrc is off unless
-# credentials come from the environment (never this file): PLUGINS_LAVASRC_SOURCES_SPOTIFY=true,
-# PLUGINS_LAVASRC_SPOTIFY_CLIENTID, PLUGINS_LAVASRC_SPOTIFY_CLIENTSECRET. The Bot searches Spotify
+# docker-compose.yml finds SPOTIFY_CLIENT_ID in the environment (never in this file): it then activates
+# the `spotify` profile at the end of this file and passes the credentials. The Bot searches Spotify
 # first only when the node reports a `spotify` source manager (#100, spec #55).
 server:
   port: 2333
@@ -29,7 +29,10 @@ lavalink:
       vimeo: false
       http: true
       local: false
-    bufferDurationMs: 400
+    # Audio queued ahead of sending. It still plays after a pause or skip, so it adds this much delay
+    # before the old audio stops (#201; it was 400). It also covers pauses of the Java process: raise it
+    # to 200 if playback stutters.
+    bufferDurationMs: 100
     frameBufferDurationMs: 5000
     trackStuckThresholdMs: 10000
     playerUpdateInterval: 5
@@ -66,3 +69,13 @@ logging:
   level:
     root: INFO
     lavalink: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: spotify
+plugins:
+  lavasrc:
+    sources:
+      spotify: true

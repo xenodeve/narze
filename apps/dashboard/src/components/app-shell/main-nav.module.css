@@ -1,0 +1,160 @@
+/* The two main menus (#185, DESIGN.md §4): a left one on wide screens, a bottom one on phones. */
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-self: start;
+  height: 100dvh;
+  padding: 16px 10px;
+  border-right: 1px solid var(--line);
+  /* A sticky box is a layer of its own: without a ground its letters lose their subpixel edges. */
+  background: var(--bg);
+}
+
+.link {
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--ink-2);
+  text-decoration: none;
+  transition:
+    background-color var(--t1) var(--ease),
+    color var(--t1) var(--ease);
+}
+
+.link[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.side .link {
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r2);
+  font-size: 0.9375rem;
+}
+
+.side .link[aria-current] {
+  background: var(--fill);
+}
+
+@media (hover: hover) {
+  .side .link:hover {
+    background: var(--fill);
+  }
+}
+
+.side .link:active {
+  background: var(--press);
+}
+
+/* Only the servers scroll, so the four pages, the account and Settings are always in view. */
+.servers {
+  flex: 1;
+  min-height: 0;
+  margin: 14px 0 var(--dock-h);
+  padding-bottom: 12px;
+  overflow: hidden auto;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.servers :global(.lead) {
+  padding-left: 10px;
+}
+
+/* The account and Settings stand on the playing bar, and glide when it comes or goes; one that is there from the
+   start of a page has no `data-enter`. */
+.servers ~ * {
+  translate: 0 calc(-1 * var(--dock-h));
+  transition:
+    background-color var(--t1) var(--ease),
+    color var(--t1) var(--ease),
+    translate var(--t2) var(--ease);
+}
+
+:global(:root:has([data-playing-bar]:not([data-enter]))) .servers ~ * {
+  transition-property: background-color, color;
+}
+
+/* Too short for that (a large phone held sideways): the whole menu scrolls instead. */
+@media (max-height: 520px) {
+  .side {
+    height: calc(100dvh - var(--dock-h));
+    overflow-y: auto;
+  }
+
+  .servers {
+    flex: none;
+    margin-bottom: 0;
+    overflow: visible;
+  }
+
+  .servers ~ * {
+    translate: none;
+  }
+}
+
+/* Icons only (#199, app-shell): the words stay their names. */
+@media (min-width: 901px) and (max-width: 1180px) {
+  :global([data-menu="icons"]) .side a {
+    justify-content: center;
+    padding: 0;
+  }
+
+  :global([data-menu="icons"]) .servers :global(.lead) {
+    display: none;
+  }
+
+  :global([data-menu="icons"]) .side :is(a > span:last-child:not(:first-child), :global(:is(.tx, .bars))) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.bottom {
+  position: fixed;
+  inset: auto 0 0;
+  /* Under the top bar, whose voice sheet opens over the page. */
+  z-index: 5;
+  display: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: var(--menu-h);
+  --edge: calc(var(--gutter) - 8px);
+  padding: 0 max(var(--edge), env(safe-area-inset-right)) env(safe-area-inset-bottom)
+    max(var(--edge), env(safe-area-inset-left));
+  border-top: 1px solid var(--line);
+  /* Solid: its small labels must stay readable whatever artwork scrolls under them. */
+  background: var(--bg);
+}
+
+.bottom .link {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.75rem;
+}
+
+.bottom :global(.ico) {
+  transition: scale var(--t1) var(--ease);
+}
+
+.bottom .link:active :global(.ico) {
+  scale: 0.88;
+}
+
+@media (max-width: 900px) {
+  .side {
+    display: none;
+  }
+
+  .bottom {
+    display: grid;
+  }
+}

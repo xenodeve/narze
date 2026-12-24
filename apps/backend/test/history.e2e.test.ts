@@ -75,11 +75,33 @@ const row = (s: ListeningSession) => ({
   start_time: s.startTime,
   end_time: s.endTime,
   is_active: s.isActive,
-  tracks: s.tracks,
   participants: s.participants,
   participant_ids: s.participants.map((p) => p.id),
   track_count: s.tracks.length,
 });
+/** One row per track, as the Bot writes them (#194). */
+const trackRows = (s: ListeningSession) =>
+  s.tracks.map((t, seq) => ({
+    session_id: s.id,
+    seq,
+    guild_id: s.guildId,
+    title: t.title,
+    author: t.author,
+    uri: t.uri,
+    thumbnail: t.thumbnail,
+    duration_ms: t.durationMs,
+    played_at: t.playedAt,
+    requester_id: t.requester.id,
+    requester_name: t.requester.name,
+    requester_avatar_url: t.requester.avatarUrl,
+    channel_visible: false,
+  }));
+async function insertSessions(sessions: ListeningSession[]): Promise<void> {
+  const { error } = await admin.from("listening_sessions").insert(sessions.map(row));
+  if (error) throw new Error(error.message);
+  const { error: tracksError } = await admin.from("listening_session_tracks").insert(sessions.flatMap(trackRows));
+  if (tracksError) throw new Error(tracksError.message);
+}
 
 async function signIn(user: typeof uma, guilds: Array<{ id: string; name: string }>): Promise<FakeSession> {
   const list = guilds.map((g) => ({ ...g, icon: null, owner: false }));
@@ -115,15 +137,11 @@ beforeAll(async () => {
   // Val is in the same Guild but was not in Uma's session.
   valSession = await signIn(val, [{ id: G, name: "History Club" }]);
   await admin.from("listening_sessions").delete().in("guild_id", [G, OTHER_G]);
-  await admin
-    .from("listening_sessions")
-    .insert([
-      row(session(`${G}-1`, { startTime: 1_700_000_000_000, isActive: false, endTime: 1_700_000_100_000 })),
-      row(session(`${G}-2`, { startTime: 1_700_000_200_000 })),
-      row(
-        session(`${OTHER_G}-1`, { guildId: OTHER_G, participants: [{ ...umaAsRequester, id: val.id, joinedAt: 1 }] }),
-      ),
-    ]);
+  await insertSessions([
+    session(`${G}-1`, { startTime: 1_700_000_000_000, isActive: false, endTime: 1_700_000_100_000 }),
+    session(`${G}-2`, { startTime: 1_700_000_200_000 }),
+    session(`${OTHER_G}-1`, { guildId: OTHER_G, participants: [{ ...umaAsRequester, id: val.id, joinedAt: 1 }] }),
+  ]);
   await admin.from("play_history").delete().in("discord_id", [uma.id]);
   await admin.from("play_history").delete().eq("guild_id", G);
   const play = (title: string) => ({
@@ -186,17 +204,58 @@ describe("sessions belong to their participants (#108, spec #42)", () => {
   });
 });
 
+describe("tracks in rows of their own (#194)", () => {
+  test("the detail is the session exactly as before: no position, no word on whether the channel was hidden", async () => {
+    const res = await call(umaSession, `/api/sessions/${G}-1`);
+    expect(await res.json()).toEqual(
+      session(`${G}-1`, { startTime: 1_700_000_000_000, isActive: false, endTime: 1_700_000_100_000 }),
+    );
+  });
+
+  test("a song is searched by its artist too, and never leads to a session I was not in", async () => {
+    const ids = async (who: FakeSession, q: string) =>
+      ((await (await call(who, `/api/sessions?q=${encodeURIComponent(q)}`)).json()) as Array<{ id: string }>).map(
+        (s) => s.id,
+      );
+    expect(await ids(umaSession, " yoasobi ")).toEqual([`${G}-2`, `${G}-1`]);
+    expect(await ids(umaSession, "uma")).toEqual([`${G}-2`, `${G}-1`]);
+    expect(await ids(valSession, "idol")).toEqual([`${OTHER_G}-1`]);
+  });
+
+  test("a session longer than one database page keeps every song, in order", async () => {
+    const [idol] = session("").tracks;
+    if (!idol) throw new Error("no track");
+    const long = session(`${G}-long`, {
+      startTime: 1_600_000_000_000,
+      tracks: Array.from({ length: 1_001 }, (_, i) => ({ ...idol, title: `t${i}`, playedAt: 1_600_000_000_000 + i })),
+    });
+    await insertSessions([long]);
+    const read = (await (await call(umaSession, `/api/sessions/${G}-long`)).json()) as ListeningSession;
+    await admin.from("listening_sessions").delete().eq("id", long.id);
+    expect(read.tracks.map((t) => t.title)).toEqual(long.tracks.map((t) => t.title));
+  });
+
+  test("neither a visitor nor a signed-in user can read it, or run its functions", async () => {
+    const client = (headers: Record<string, string> = {}) =>
+      createClient(supabase.url, supabase.publishableKey, { auth: { persistSession: false }, global: { headers } });
+    for (const db of [client(), client({ authorization: `Bearer ${umaSession.access_token}` })]) {
+      const refused = { code: "42501" };
+      expect((await db.from("listening_session_tracks").select("title")).error).toMatchObject(refused);
+      expect((await db.rpc("search_sessions", { p_user: uma.id, p_words: "idol" })).error).toMatchObject(refused);
+      expect((await db.rpc("backfill_session_tracks")).error).toMatchObject(refused);
+    }
+  });
+});
+
 describe("top-played (#108, spec #84)", () => {
-  test("mine across every Guild, and the Guild's for its members; most played first", async () => {
+  test("mine across every Guild, most played first; a Guild's counts only its Guild Songs (#195)", async () => {
     const mine = z.array(TopPlayedSchema).parse(await (await call(umaSession, "/api/history/top?scope=me")).json());
     expect(mine.map((t) => [t.title, t.playCount])).toEqual([
       ["Idol", 3],
       ["Yoru", 1],
     ]);
-    const guild = z
-      .array(TopPlayedSchema)
-      .parse(await (await call(valSession, `/api/history/top?guildId=${G}`)).json());
-    expect(guild[0]).toMatchObject({ title: "Idol", playCount: 3 });
+    // The same plays, but no song row from a channel every member can see.
+    expect(await (await call(valSession, `/api/history/top?guildId=${G}`)).json()).toEqual([]);
     // Not a member of that Guild: refused.
     expect((await call(umaSession, `/api/history/top?guildId=${OTHER_G}`)).status).toBe(403);
   });

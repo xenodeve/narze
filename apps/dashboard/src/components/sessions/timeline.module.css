@@ -1,0 +1,112 @@
+/* The timeline (#197): the time each song started, and a line that runs through the covers. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+}
+
+.row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 77px;
+  width: 2px;
+  background: var(--line);
+}
+
+.row time {
+  flex: none;
+  width: 44px;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* Played already: quieter than what plays now. The line stays behind the cover. */
+.row > time + * {
+  position: relative;
+  filter: saturate(0.35);
+}
+
+.row b {
+  color: var(--ink-2);
+}
+
+.row :global(.ib) {
+  margin-inline: -8px -4px;
+}
+
+/* Its rows are measured from here (use-glide.ts). */
+.line {
+  position: relative;
+}
+
+.now {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+  /* The Bot at rest is a canvas, a layer of its own: without this the letters after it lose their subpixel edges. */
+  isolation: isolate;
+}
+
+.nowLabel {
+  flex: none;
+  width: 44px;
+  padding-top: 2px;
+  font-size: 0.8125rem;
+  line-height: inherit;
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-width: 460px;
+}
+
+.card .art {
+  width: 100%;
+  height: auto;
+  max-height: 24vh;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--r3);
+}
+
+.card :global(.marks) {
+  margin-inline: -8px -4px;
+}
+
+.none,
+.older {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.older {
+  justify-content: center;
+  padding-top: 12px;
+}
+
+/* A phone's list starts right under the page's title: only assistive technology is told that it is today's. */
+@media (max-width: 900px) {
+  .day[data-ago="today"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

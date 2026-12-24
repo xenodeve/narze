@@ -8,12 +8,13 @@ import {
   PlayerCommandSchema,
   RedisKeys,
   sessionEvent,
+  sessionSummary,
   trackKey,
 } from "@narze/shared";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { guildIconUrl, signInThroughPopup, stubDiscordCdn } from "./support";
+import { currentGuild, guildIconUrl, signInThroughPopup, stubDiscordCdn } from "./support";
 
 const G = "940000000000000001";
 const nok = { id: "490000000000000208", username: "nok108", globalName: "Nok" };
@@ -58,6 +59,8 @@ test.beforeAll(async () => {
   await bot.subscribe(Channels.botCommands);
   bot.on("message", (_c, raw) => {
     const command = PlayerCommandSchema.parse(JSON.parse(raw));
+    // bot:commands is shared by every spec's pages: count only this spec's server.
+    if (command.guildId !== G) return;
     received.push(command);
     void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ok: true }));
   });
@@ -86,7 +89,13 @@ test("a session shows up live, and its detail replays a track into a server (#10
   let guildFetches = 0;
   page.on("request", (r) => r.url().includes("/api/me/guilds") && r.method() === "GET" && guildFetches++);
   await page.goto("/sessions");
-  await expect(page.getByRole("heading", { name: "ประวัติการฟัง", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "เล่นไปแล้ว", level: 1 })).toBeVisible();
+  // My sessions are the other side of the switch, which is in the URL (#197).
+  await page.getByRole("tab", { name: "ที่ฉันฟัง" }).click();
+  await expect(page).toHaveURL("/sessions?view=mine");
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "ที่ฉันฟัง" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText(/^ยังไม่มีเซสชัน/)).toBeVisible();
   await expect(page.getByTestId("session-card")).toHaveCount(0);
 
   // Settled: the sidebar has its list. A row that appears later reads it, and fetches nothing (#170).
@@ -104,11 +113,26 @@ test("a session shows up live, and its detail replays a track into a server (#10
     channel_id: "940000000000000093",
     start_time: session().startTime,
     is_active: true,
-    tracks: session().tracks,
     participants: session().participants,
     participant_ids: [nok.id],
     track_count: 1,
   });
+  await admin.from("listening_session_tracks").insert(
+    session().tracks.map((t, seq) => ({
+      session_id: SESSION_ID,
+      seq,
+      guild_id: G,
+      title: t.title,
+      author: t.author,
+      uri: t.uri,
+      thumbnail: t.thumbnail,
+      duration_ms: t.durationMs,
+      played_at: t.playedAt,
+      requester_id: t.requester.id,
+      requester_name: t.requester.name,
+      requester_avatar_url: t.requester.avatarUrl,
+    })),
+  );
   await publish(GuildEventTypes.sessionUpdate, session());
   const card = page.getByTestId("session-card");
   await expect(card).toHaveCount(1, { timeout: 2000 });
@@ -131,7 +155,7 @@ test("a session shows up live, and its detail replays a track into a server (#10
   await expect(page.getByRole("heading", { name: "Session Club", level: 1 })).toBeVisible();
   await expect(page.locator("header").getByTestId("guild-icon")).toHaveAttribute("src", sessionIcon);
   await expect(page.getByTestId("session-track")).toHaveText([/Idol.*Nok/]);
-  await page.getByRole("button", { name: "เล่น Idol" }).click();
+  await page.getByRole("button", { name: "เพิ่ม Idol ต่อคิว" }).click();
   await page
     .getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })
     .getByRole("button", { name: /Session Club/ })
@@ -141,10 +165,17 @@ test("a session shows up live, and its detail replays a track into a server (#10
     guildId: G,
     command: { action: "play", query: "https://www.youtube.com/watch?v=idol" },
   });
-  await page.keyboard.press("Escape");
+  // Asked once: the next song from History goes to the same server by itself (#186).
+  await expect(page.getByText("กำลังเล่น Idol")).toBeVisible();
+  const before = received.length;
+  await page.getByRole("button", { name: "เล่น Idol" }).click();
+  await expect.poll(() => received.length).toBe(before + 1);
+  expect(received.at(-1)).toMatchObject({ guildId: G, command: { action: "play" } });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // The Bot leaves voice: the session ends live on the open list.
-  await page.goto("/sessions");
+  // The Bot leaves voice: the session ends live on the open list, which Back leads to (#197).
+  await page.goBack();
+  await expect(page).toHaveURL("/sessions?view=mine");
   await expect(page.getByTestId("session-card").getByText("Live")).toHaveCount(1);
   // As the Bot does: the row first, then the announcement (a tab that reloads reads the row).
   const ended = Date.now();
@@ -153,7 +184,7 @@ test("a session shows up live, and its detail replays a track into a server (#10
   await expect(page.getByTestId("session-card").getByText("Live")).toHaveCount(0, { timeout: 2000 });
 });
 
-test("with nothing playing, the guild page offers my top-played and the server's; a click plays it (#108, AC4)", async ({
+test("before typing, Search offers my top-played and the current server's; a click plays it (#108, AC4, #185)", async ({
   page,
 }) => {
   const play = (title: string) => ({
@@ -167,16 +198,56 @@ test("with nothing playing, the guild page offers my top-played and the server's
     isMusic: true,
     isVideo: false,
   });
-  for (const title of ["Yoru", "Yoru", "Gunjou"]) {
+  // The last one was played in a hidden voice channel: mine to see, not the server's (#195).
+  const plays = ["Yoru", "Yoru", "Gunjou", "Secret"];
+  for (const title of plays) {
     await admin.rpc("record_play", { p_guild: G, p_user: nok.id, p_track: play(title) });
   }
+  const heard = { ...session(), id: `${SESSION_ID}-top` };
+  await admin.from("listening_sessions").insert({
+    id: heard.id,
+    guild_id: G,
+    guild_name: heard.guildName,
+    start_time: heard.startTime,
+    is_active: false,
+    end_time: Date.now(),
+    track_count: plays.length,
+  });
+  const { error } = await admin.from("listening_session_tracks").insert(
+    plays.map((title, seq) => ({
+      session_id: heard.id,
+      seq,
+      guild_id: G,
+      title,
+      author: "YOASOBI",
+      uri: play(title).uri,
+      duration_ms: 200_000,
+      played_at: Date.now() - plays.length + seq,
+      requester_id: nok.id,
+      requester_name: "Nok",
+      channel_visible: title !== "Secret",
+    })),
+  );
+  expect(error).toBeNull();
   await setFakeDiscordUser(nok, [{ id: G, name: "Session Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Nok");
-  await page.goto(`/guilds/${G}`);
+  await page.goto("/search");
   const mine = page.getByRole("region", { name: "เพลงที่คุณเล่นบ่อย" });
-  const server = page.getByRole("region", { name: "เพลงฮิตในเซิร์ฟเวอร์นี้" });
-  await expect(mine.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);
-  await expect(server.getByTestId("top-played")).toHaveText([/Yoru.*2/, /Gunjou.*1/]);
+  const server = page.getByRole("region", { name: "ห้องนี้เล่นบ่อย" });
+  await expect(mine.getByTestId("top-played")).toHaveText([/Yoru/, /Secret/, /Gunjou/]);
+  // No server opened yet, so there is no server's list to show.
+  await expect(server).toHaveCount(0);
+
+  // The idle server page has the server's too (#207), leaves mine and the charts to Search, and takes a song.
+  await page.goto(`/guilds/${G}`);
+  await expect(page.getByRole("searchbox", { name: "เพิ่มเพลง ค้นหาหรือวางลิงก์" })).toBeVisible();
+  await expect(page.getByTestId("top-played")).toHaveText([/Yoru/, /Gunjou/]);
+  await expect(mine).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "ชาร์ตเพลง" })).toHaveCount(0);
+  await expect(currentGuild(page)).toContainText("Session Club");
+
+  await page.goto("/search");
+  await expect(server.getByTestId("top-played")).toHaveText([/Yoru/, /Gunjou/]);
   const before = received.length;
   await mine.getByRole("button", { name: "เล่น Yoru" }).click();
   await expect.poll(() => received.length).toBeGreaterThan(before);
@@ -184,4 +255,57 @@ test("with nothing playing, the guild page offers my top-played and the server's
     guildId: G,
     command: { action: "play", query: "https://www.youtube.com/watch?v=yoru" },
   });
+});
+
+test("the sessions I listened to are those of the last search, and a failed refresh keeps them (#197)", async ({
+  page,
+}) => {
+  await setFakeDiscordUser(nok, [{ id: G, name: "Session Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Nok");
+  let connections = 0;
+  let drop: () => Promise<void> = async () => {};
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    connections += 1;
+    ws.connectToServer();
+    drop = () => ws.close();
+  });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const asked: Array<string | null> = [];
+  let failing = false;
+  await page.route(
+    (at) => at.pathname === "/api/sessions",
+    async (route) => {
+      const q = new URL(route.request().url()).searchParams.get("q");
+      asked.push(q);
+      if (failing) return route.fulfill({ status: 503 });
+      if (q === "le") await held;
+      await route.fulfill({ json: [sessionSummary(session({ id: `${G}-1`, guildName: `Found ${q}` }))] });
+    },
+  );
+  await page.goto("/sessions?view=mine");
+  const card = page.getByTestId("session-card");
+  await expect(card).toContainText("Found null");
+  const box = page.getByRole("searchbox", { name: "ค้นหาเซสชัน" });
+  await box.fill("le");
+  await expect.poll(() => asked).toContain("le");
+  await box.fill("lemon");
+  await expect(card).toContainText("Found lemon");
+  release();
+  await page.waitForTimeout(500);
+  await expect(card).toContainText("Found lemon");
+
+  // The connection drops and comes back, but the list cannot be read again.
+  failing = true;
+  const [before, seen] = [asked.length, connections];
+  await drop();
+  await expect.poll(() => connections, { timeout: 15_000 }).toBeGreaterThan(seen);
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
+  await page.waitForTimeout(500);
+  await expect(card).toContainText("Found lemon");
+  // Another search that fails says so: these rows are not its answer.
+  await box.fill("lemon tree");
+  await expect(page.getByText("โหลดประวัติไม่ได้")).toBeVisible();
 });

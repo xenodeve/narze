@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { type FakeDiscord, startFakeDiscord } from "../src";
+import { type FakeDiscord, fakeDiscordBrowser, startFakeDiscord } from "../src";
 
 let discord: FakeDiscord;
 const base = () => `http://127.0.0.1:${discord.port}`;
@@ -11,10 +11,10 @@ beforeAll(async () => {
 });
 afterAll(() => discord.stop());
 
-async function signIn(): Promise<string> {
+async function signIn(userAgent = "test"): Promise<string> {
   const authorize = await fetch(
     `${base()}/api/oauth2/authorize?redirect_uri=${encodeURIComponent("http://cb.test/callback")}&state=s-1`,
-    { redirect: "manual" },
+    { redirect: "manual", headers: { "user-agent": userAgent } },
   );
   expect(authorize.status).toBe(302);
   const back = new URL(authorize.headers.get("location") ?? "");
@@ -36,6 +36,17 @@ describe("fake Discord OAuth (the stubbed provider for Supabase Auth)", () => {
     expect(await me.json()).toMatchObject({ id: alice.id, username: "alice", discriminator: "0", verified: true });
     const list = await fetch(`${base()}/api/v10/users/@me/guilds`, { headers: { authorization: `Bearer ${token}` } });
     expect(await list.json()).toEqual(guilds);
+  });
+
+  test("two browsers at once each sign in as the user set for them", async () => {
+    const users = [alice, { id: "222222222222222222", username: "bob", globalName: "Bob" }];
+    for (const [i, user] of users.entries())
+      await fetch(`${base()}/__fake/user`, { method: "POST", body: JSON.stringify({ user, guilds, browser: `${i}` }) });
+    for (const [i, user] of users.entries()) {
+      const token = await signIn(`Chrome ${fakeDiscordBrowser(`${i}`)}`);
+      const me = await fetch(`${base()}/api/users/@me`, { headers: { authorization: `Bearer ${token}` } });
+      expect(await me.json()).toMatchObject({ id: user.id });
+    }
   });
 
   test("an unknown token is refused", async () => {

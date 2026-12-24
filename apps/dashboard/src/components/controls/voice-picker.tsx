@@ -4,6 +4,7 @@ import type { VoiceChannelList } from "@narze/shared";
 import { SocketEvents } from "@narze/shared/channels";
 import { useEffect, useRef, useState } from "react";
 import { apiGet } from "@/lib/api";
+import { initial } from "@/lib/format";
 import { onSocketEvents } from "@/lib/socket";
 import styles from "./controls.module.css";
 
@@ -53,15 +54,15 @@ export function VoicePicker({
       </h2>
       <p className={styles.dialogText}>บอทจะเข้าห้องที่คุณเลือกแล้วเริ่มเล่นเพลง</p>
       {failed ? (
-        <p role="alert" className={styles.dialogText}>
+        <p role="alert" className={`${styles.dialogText} enter`}>
           โหลดรายการห้องไม่ได้ ลองใหม่อีกครั้ง
         </p>
       ) : channels === null ? (
         <p className={styles.dialogText}>กำลังโหลดรายการห้อง…</p>
       ) : channels.length === 0 ? (
-        <p className={styles.dialogText}>ไม่พบห้องเสียงในเซิร์ฟเวอร์นี้</p>
+        <p className={`${styles.dialogText} enter`}>ไม่พบห้องเสียงในเซิร์ฟเวอร์นี้</p>
       ) : (
-        <ul className={styles.channels}>
+        <ul className={`${styles.channels} enter`}>
           {channels.map((channel) => (
             <li key={channel.id}>
               <button
@@ -83,7 +84,7 @@ export function VoicePicker({
                             <img key={m.id} src={m.avatarUrl} alt="" width={20} height={20} />
                           ) : (
                             <span key={m.id} className={styles.faceInitial}>
-                              {Array.from(m.name)[0] ?? "?"}
+                              {initial(m.name)}
                             </span>
                           ),
                         )}
@@ -107,7 +108,7 @@ export function VoicePicker({
         </ul>
       )}
       <form method="dialog">
-        <button type="submit" className={styles.pill}>
+        <button type="submit" className="btn slim">
           ยกเลิก
         </button>
       </form>

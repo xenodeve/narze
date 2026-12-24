@@ -1,0 +1,68 @@
+.sheet {
+  flex-direction: column;
+  width: 100%;
+  max-width: 600px;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-window) var(--r-window) 0 0;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: var(--shadow-window);
+}
+
+.sheet[open] {
+  display: flex;
+}
+
+/* So the field stays where it is while what is found under it changes. */
+.sheet[data-tall]:has(input:not(:placeholder-shown)) {
+  height: 88dvh;
+}
+
+/* It rises from the edge, instead of the shared dialog's small step (base.css). */
+.sheet:not([open]) {
+  opacity: 1;
+  transform: translateY(100%);
+}
+
+.sheet,
+.sheet::backdrop {
+  transition-duration: var(--t2);
+}
+
+@starting-style {
+  .sheet[open] {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+}
+
+.sheet[open]::backdrop {
+  background: rgb(0 0 0 / 0.4);
+  backdrop-filter: none;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px 4px 16px;
+}
+
+.head h2 {
+  font-size: 1.125rem;
+}
+
+/* It starts 4px up, under the head's own edge: a slider that comes first is taller than it looks. */
+.body {
+  flex: 1;
+  min-height: 0;
+  margin-top: -4px;
+  padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}

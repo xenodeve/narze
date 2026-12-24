@@ -1,309 +1,156 @@
-/* Guild player page (DESIGN.md §5): stage 7fr, side column 5fr. */
+/* The song page of a wide screen: the song in the middle, with nothing around it but its own glow. */
 .page {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  align-items: start;
-  gap: clamp(24px, 4vw, 48px);
-}
-
-@media (max-width: 900px) {
-  .page {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  min-width: 0;
 }
 
 .stage {
   position: relative;
   isolation: isolate;
-  container-type: inline-size;
-  overflow: hidden;
-  min-height: 360px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-stage);
-  background: var(--surface);
-  transition: --mood 800ms var(--ease-soft);
-}
-
-/* The stage skeleton is as tall as an idle stage, so the page does not jump when it lands (#172). */
-.loading {
-  min-height: min(640px, 78vh);
-}
-
-.stageFill {
-  position: absolute;
-  inset: 0;
-  border-radius: 0;
-}
-
-.content {
-  position: relative;
-  z-index: 1;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(20px, 3vw, 36px);
-  padding: clamp(20px, 3.5vw, 40px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  max-width: 460px;
+  margin-inline: auto;
+  padding-bottom: 12px;
 }
 
-/* The stage, not the viewport, decides: beside a sidebar it can be narrow on a wide screen. */
-@container (max-width: 680px) {
-  .content {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: -20px calc(var(--gutter) * -1) 0;
+  z-index: -1;
+  --glow: var(--mood);
+  background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--glow) 16%, transparent), transparent);
+  transition: --glow 800ms var(--ease-soft);
+  pointer-events: none;
 }
 
-/* Artwork reserves its box (CLS 0) and gets nothing tinted next to it (DESIGN.md §2 rule 7). */
+/* The picture reserves its box (CLS 0) and gets nothing tinted next to it (DESIGN.md §2 rule 7). */
 .art {
   position: relative;
-  width: clamp(200px, 26vw, 280px);
+  justify-self: center;
+  /* A short window takes it from the picture, so that all the controls stay on the screen (#188). */
+  width: min(100%, 42dvh, max(120px, 100dvh - 426px - var(--above, 0px)));
   aspect-ratio: 1;
-  border-radius: var(--r3);
   overflow: hidden;
+  border-radius: var(--r3);
   background: var(--fill);
-  box-shadow: var(--shadow-window);
 }
 
 .artEmpty {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--mood) 40%, var(--fill)), var(--fill));
 }
 
-.cover {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transition: opacity var(--t-glide) var(--ease-soft);
-}
-
-.cover[data-loaded="true"] {
-  opacity: 1;
-}
-
-.meta {
+.ctl {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   min-width: 0;
 }
 
-.label {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  font-weight: 500;
+/* The first picture has none under it to cross over from. */
+.art > img:only-child {
+  transition: opacity var(--t1) var(--ease);
 }
 
-/* Track title swap: 280 ms, blur sharpening (DESIGN.md §7). */
-.title {
-  margin: 0;
-  font-size: clamp(1.6rem, 3vw, 2.4rem);
-  line-height: 1.2;
-  font-weight: 600;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  animation: swap 280ms var(--ease) both;
-}
+/* A wide window has room for a larger picture. */
+@media (min-width: 1600px) {
+  .stage {
+    max-width: 560px;
+  }
 
-@keyframes swap {
-  from {
-    opacity: 0;
-    filter: blur(6px);
+  .art {
+    width: min(100%, 50dvh, max(120px, 100dvh - 426px - var(--above, 0px)));
   }
 }
 
-.author {
-  margin: 0;
-  color: var(--ink-2);
-}
-
-.requester {
-  margin: 6px 0 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: 0.875rem;
-}
-
-.requester img {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-}
-
-.progress {
-  display: grid;
-  gap: 6px;
-  margin-top: 14px;
-}
-
-.track {
-  position: relative;
-  height: 4px;
-  border-radius: var(--r-pill);
-  background: var(--line);
-}
-
-/* An invisible range over the bar: drag, click and arrow keys seek; the 24px box is the hit area. */
-.seek {
-  position: absolute;
-  inset: -10px 0;
+/* Split screen: its column is narrow. */
+.stage[data-layout="split"] .art {
   width: 100%;
-  height: 24px;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
+  max-height: 24dvh;
+  aspect-ratio: 16 / 10;
 }
 
-.track:has(.seek:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 6px;
-}
-
-/* Progress fill is one of the few places accent appears (DESIGN.md §2 rule 2); scaled, never re-laid out. */
-.fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-.times {
-  margin: 0;
-  display: flex;
-  justify-content: space-between;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
-.seekError {
-  margin: 4px 0 0;
-  color: var(--danger);
-  font-size: 0.8125rem;
-}
-
-.idle {
-  display: grid;
-  gap: 8px;
-  grid-column: 1 / -1;
-  max-width: 30em;
-}
-
-.avatar {
-  position: absolute;
-  top: clamp(16px, 2.5vw, 28px);
-  right: clamp(16px, 2.5vw, 28px);
-  width: 56px;
-  height: 56px;
-}
-
-.next {
-  display: grid;
+.stage:is([data-layout="split"], [data-layout="rooms"]) .ctl {
   gap: 12px;
-  min-width: 0;
 }
 
-.nextTitle {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  font-weight: 500;
+.stage[data-layout="split"]:not([data-playing]) {
+  padding: 16px var(--gutter) 12px;
 }
 
-.list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
+/* All rooms: the picture beside the controls, so that the Queue under them is in view. */
+.stage[data-layout="rooms"] {
+  max-width: none;
 }
 
-.row {
-  display: grid;
-  grid-template-columns: 2ch minmax(0, 1fr) auto;
+.stage[data-layout="rooms"][data-playing] {
+  grid-template-columns: minmax(180px, 250px) minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  border-bottom: 1px solid var(--line);
-  animation: row 360ms var(--ease) both;
+  gap: 24px;
 }
 
-@keyframes row {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
+.stage[data-layout="rooms"] .art {
+  width: 100%;
+}
+
+@media (max-width: 1000px) {
+  .stage[data-layout="rooms"][data-playing] {
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: 16px;
   }
 }
 
-.index,
-.rowTime,
-.rowAuthor {
-  color: var(--ink-2);
-  font-size: 0.875rem;
-}
-
-.rowText {
+/* While its Player loads (#172), under the picture's place. */
+.lines {
   display: grid;
-  min-width: 0;
+  gap: 12px;
 }
 
-.rowTitle,
-.rowAuthor {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.empty,
-.notice {
-  margin: 0;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-2);
-}
-
-/* In the flow, under the controls: the top-right corner belongs to the Bot Avatar. */
-.bell {
-  grid-column: 1 / -1;
-  display: flex;
-  margin-top: 4px;
-}
-
-.settingsLink {
-  grid-column: 1 / -1;
-  justify-self: end;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
-/* The side column while the Player loads (#172): the tabs and a few queue rows. */
-.sideSkeleton {
-  display: grid;
+/* As high as the controls and the button under them, so that the picture does not move. */
+.page .lines {
   align-content: start;
-  gap: 4px;
+  height: 332px;
 }
 
-.tabsSkeleton {
-  width: 128px;
-  height: 32px;
-  margin-bottom: 16px;
-  border-radius: var(--r-pill);
+.lines > * {
+  height: 20px;
+}
+
+.lines > :first-child {
+  width: 60%;
+}
+
+.lines > :last-child {
+  width: 35%;
+}
+
+/* What the page has under the song. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 /*
- * Idle ↔ playing (#174): the stage's content is replaced, not cut. Each side enters on DESIGN.md's
- * expand timing (420 ms, --ease-soft), the meta a beat after the artwork. It mounts once per phase,
- * so a new track does not replay it (the title and artwork have their own swap and crossfade).
+ * Idle ↔ playing (#174): what fills the stage is replaced, not cut. Each side enters on DESIGN.md's
+ * expand timing (420 ms, --ease-soft), the words a beat after the picture. Not on a stage that is new itself
+ * (`data-phase`): on another server's page it would leave the stage empty, under the page's own entrance.
  */
-.phase {
+.stage[data-phase] > .art,
+.stage[data-phase] > .ctl {
   animation: phase var(--t-glide) var(--ease-soft) backwards;
 }
 
-.meta.phase {
+.stage[data-phase] > .art + .ctl {
   animation-delay: 60ms;
 }
 

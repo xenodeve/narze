@@ -1,0 +1,419 @@
+/*
+ * A phone's player (#188). It fills the screen, or is folded into the bar above the bottom menu, --travel further
+ * down. What moves it between the two is slide.ts, which writes on it only until it is there.
+ */
+@property --travel {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* How long the Queue takes to where it goes. */
+@property --ms {
+  syntax: "<time>";
+  inherits: false;
+  initial-value: 420ms;
+}
+
+.root {
+  --travel: calc(100dvh - var(--menu-h) - var(--bar-h));
+}
+
+.root[data-drag] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sheet {
+  /* What shows of the Queue under the song, and what the song itself then keeps clear at the bottom. */
+  --peek: calc(72px + env(safe-area-inset-bottom));
+  --px: max(var(--gutter), env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed;
+  inset: 0;
+  /* Over the top bar, the playing bar and the bottom menu, under a toast. */
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  background: var(--bg);
+  /* Nothing to see at rest, and there all the same: with it the letters are drawn as in the design (#207). */
+  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0);
+  /* Also at rest, so that what is fixed in it stays in it. */
+  transform: translateY(0);
+  /* Up and down is ours: no scroll, no pull-to-refresh. Sideways and pinching stay the browser's. */
+  touch-action: pan-x pinch-zoom;
+}
+
+.root[data-sliding] .sheet {
+  border-radius: var(--r-window) var(--r-window) 0 0;
+  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.6);
+  will-change: transform;
+}
+
+/* Without this the browser may take a drag on the seek bar or the volume for a scroll. */
+.sheet input {
+  touch-action: none;
+}
+
+/*
+ * A part of the player that scrolls (#198): up and down is its own, and whose a drag in it is: startSwipe.
+ * There up and down over a slider scrolls too, and only sideways moves it.
+ */
+.sheet [data-own-scroll] {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  touch-action: pan-y pinch-zoom;
+}
+
+.sheet [data-own-scroll] input {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* The top bar's place and look, with what the player adds at both ends. */
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 var(--px);
+}
+
+.head > :first-child {
+  margin-left: -12px;
+}
+
+.server {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.server > * {
+  flex: 1;
+}
+
+/* The fold button beside it is a chevron already. */
+.server > button > :global(.ico) {
+  display: none;
+}
+
+.modes {
+  display: flex;
+  flex: none;
+  margin-right: -10px;
+}
+
+/* Only where the Queue has no edge to pull, below. */
+.openQueue {
+  display: none;
+}
+
+.face {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.face[data-peek] {
+  padding-bottom: var(--peek);
+}
+
+.face[data-picked] > * {
+  transition:
+    opacity var(--t1) var(--ease),
+    transform var(--t2) var(--ease);
+}
+
+@starting-style {
+  .face[data-picked] > * {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The song's own colour, behind it. */
+.glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  --glow: var(--mood);
+  background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--glow) 16%, transparent), transparent);
+  transition: --glow 800ms var(--ease-soft);
+  pointer-events: none;
+}
+
+.message {
+  flex: none;
+  color: var(--danger);
+  font-size: 0.8125rem;
+}
+
+.inset {
+  flex: none;
+  padding: 4px var(--px);
+}
+
+/*
+ * The Queue (#189): a sheet inside the player. Down, --peek of it shows under the song; up, it covers all but
+ * the top row. index.tsx writes its place only while a finger has it.
+ */
+.queue {
+  --row: var(--surface);
+  --down: calc(100% - var(--peek));
+  position: absolute;
+  inset: 57px 0 0;
+  z-index: 5;
+  border-top: 1px solid var(--line);
+  border-radius: var(--r-window) var(--r-window) 0 0;
+  background: var(--surface);
+  box-shadow: 0 -18px 40px -24px rgb(0 0 0 / 0.3);
+  transform: translateY(var(--down));
+}
+
+.queue[data-up="true"] {
+  transform: translateY(0);
+}
+
+/* Not while it is down: a phone that is turned moves nothing. */
+.queue[data-moves] {
+  transition: transform var(--ms) var(--ease);
+}
+
+.root[data-drag] .queue {
+  transition: none;
+}
+
+/* Over the top of what is in the sheet, so nothing in there moves when the edge gets slimmer. */
+.edge {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  height: var(--peek);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: inherit;
+  background: inherit;
+}
+
+.queue[data-up="true"] .edge {
+  height: 44px;
+  padding: 0;
+}
+
+.edge::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 4px;
+  background: var(--ink-3);
+  pointer-events: none;
+}
+
+.edge > :global(.ib) {
+  margin: 19px var(--px) 0 -6px;
+  transition:
+    transform var(--t1) var(--ease),
+    background-color var(--t1) var(--ease),
+    opacity var(--t1) var(--ease) 200ms,
+    visibility 0s;
+}
+
+.pull {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  align-self: stretch;
+  min-width: 0;
+  padding: 10px var(--px) 0;
+}
+
+/* In the same place from the top while the edge is the handle, and until it is down again. */
+.words {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 62px;
+  transition:
+    opacity var(--t1) var(--ease) 200ms,
+    visibility 0s;
+}
+
+.queue[data-up="true"] :is(.words, .edge > :global(.ib)) {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--t1) var(--ease),
+    visibility 0s var(--t1);
+}
+
+.pull:not(:last-child) {
+  padding-right: 14px;
+}
+
+.pull:focus-visible {
+  outline-offset: -3px;
+}
+
+.pull small {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.queueBody {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-top: 44px;
+}
+
+/* The one part that scrolls, and only up and down; whose a drag in here is: startSwipe. */
+.list {
+  flex: 1;
+  min-height: 0;
+  padding: 16px var(--px) 24px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Its lower edge is over the Queue's heading. */
+.volume {
+  position: relative;
+  z-index: 1;
+}
+
+.past {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.past summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px var(--px) calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.foot > :global(.btn),
+.foot > [role="status"] {
+  flex: 1;
+}
+
+/*
+ * A phone held sideways: the song needs all the height, so no edge shows. The Queue button in the top row
+ * opens it, and up here its edge is beside the song.
+ */
+@media (min-width: 500px) and (max-height: 600px) {
+  .sheet {
+    --peek: env(safe-area-inset-bottom);
+  }
+
+  .openQueue {
+    display: inline-flex;
+  }
+
+  .queue {
+    visibility: hidden;
+  }
+
+  .queue[data-moves] {
+    transition:
+      transform var(--ms) var(--ease),
+      visibility 0s linear var(--ms);
+  }
+
+  .queue[data-up="true"],
+  .root[data-drag] .queue {
+    visibility: visible;
+  }
+
+  .queue[data-up="true"] {
+    transition: transform var(--ms) var(--ease);
+  }
+
+  .queue .edge,
+  .queue[data-up="true"] .edge {
+    inset: 0 auto auto max(0px, calc(var(--px) - 16px));
+    width: 60px;
+    height: 56px;
+    padding: 0;
+  }
+
+  .edge::before {
+    top: 26px;
+  }
+
+  .edge > :global(.ib),
+  .pull > * {
+    display: none;
+  }
+
+  .queueBody {
+    padding-top: 4px;
+  }
+
+  .queueBody > :first-child {
+    padding-left: calc(var(--px) + 44px);
+  }
+}
+
+/* The modes to choose from (#198). */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 10px;
+  border-radius: var(--r2);
+  transition: background-color var(--t1) var(--ease);
+}
+
+.choice[aria-current="true"] {
+  background: var(--fill);
+}
+
+.choice:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .choice:hover {
+    background: var(--fill);
+  }
+}
+
+.choice:active {
+  background: var(--press);
+}

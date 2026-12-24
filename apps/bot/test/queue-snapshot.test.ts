@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSnapshotStore, type QueueSnapshot } from "../src/music/queue-snapshot";
@@ -68,6 +68,18 @@ describe("Queue Snapshot store (#103, CONTEXT.md)", () => {
     await writeFile(join(dir, "960000000000000002.json"), "{ half");
     expect((await snapshots.all()).map((s) => s.guildId)).toEqual(["960000000000000001"]);
     expect(await createSnapshotStore(join(dir, "missing")).all()).toEqual([]);
+  });
+
+  test("a snapshot somebody is reading is still replaced (Windows refuses the rename meanwhile, #209)", async () => {
+    const { dir, snapshots } = await store();
+    const guild = "960000000000000001";
+    await snapshots.save(snapshot(guild));
+    const reader = await open(join(dir, `${guild}.json`), "r");
+    const saved = snapshots.save(snapshot(guild, { positionMs: 60_000 }));
+    await Bun.sleep(60);
+    await reader.close();
+    await saved;
+    expect((await snapshots.all())[0]?.positionMs).toBe(60_000);
   });
 
   test("writes for one Guild land in order: concurrent saves never corrupt it, a clear is not undone", async () => {

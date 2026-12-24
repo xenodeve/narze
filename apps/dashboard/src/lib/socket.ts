@@ -5,6 +5,8 @@ import type { Socket } from "socket.io-client";
 import { BACKEND_URL } from "./config";
 
 let socket: Promise<Socket> | undefined;
+/** The Bot status this connection was last told: the Backend sends it on connect, then only on a change. */
+let botStatus: unknown;
 let signedIn: { userId: string; accessToken: string } | null = null;
 
 /**
@@ -19,6 +21,9 @@ export function getSocket(): Promise<Socket> {
       withCredentials: true,
       auth: (send) => send(signedIn ? { token: signedIn.accessToken } : {}),
     });
+    s.on(SocketEvents.botStatus, (payload: unknown) => {
+      botStatus = payload;
+    });
     // The Backend asks for the current token when the handshake's expires (#142).
     s.on(SocketEvents.sessionToken, (ack: (token: string | null) => void) => ack(signedIn?.accessToken ?? null));
     // A handshake refused for rate (#142) is not retried by socket.io-client; this tab tries again later.
@@ -27,9 +32,14 @@ export function getSocket(): Promise<Socket> {
     });
     // socket.io-client does not reconnect after the server closes a socket; this tab still wants one.
     s.on("disconnect", (reason) => {
+      botStatus = undefined;
       if (reason === "io server disconnect") setTimeout(() => s.connect(), 1000);
     });
     return s;
+  });
+  // The code did not load, as when the network is down: the next call asks again.
+  socket.catch(() => {
+    socket = undefined;
   });
   return socket;
 }
@@ -55,6 +65,9 @@ export function setSocketUser(next: { userId: string; accessToken: string } | nu
     s.connect();
   });
 }
+
+/** For a page that opens after the status came (#185); undefined while there is no connection. */
+export const lastBotStatus = (): unknown => botStatus;
 
 /** The disconnect setSocketUser causes on purpose; it is not a lost connection. */
 export const isRehandshake = (reason: string) => reason === "io client disconnect";

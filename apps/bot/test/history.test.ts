@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Track, trackKey } from "@narze/shared";
+import { type ListeningSession, type Track, trackKey } from "@narze/shared";
 import { createHistory, createSessionFile, playFlags } from "../src/history/history";
+import { createSessionRecorder, type SessionRecord } from "../src/history/session-recorder";
 
 const G = "939000000000000001";
 const uma = { id: "100000000000000001", name: "Uma", avatarUrl: null };
@@ -40,13 +41,22 @@ describe("isMusic / isVideo (#108, spec #33, #115)", () => {
   });
 });
 
+const song = (title: string, playedAt: number) => ({
+  title,
+  author: "YOASOBI",
+  uri: `https://x.test/${title}`,
+  thumbnail: null,
+  durationMs: 1,
+  playedAt,
+  requester: uma,
+});
+
 describe("the local sessions file (#108)", () => {
-  test("round-trips, and a damaged file reads as nothing", async () => {
+  test("one written before #194 keeps every song: all unsaved, in order, the channel unknown", async () => {
     const dir = await mkdtemp(join(tmpdir(), "sessions-"));
     try {
-      const file = createSessionFile(join(dir, "listening-sessions.json"));
-      expect(await file.read()).toEqual([]);
-      const session = {
+      const path = join(dir, "listening-sessions.json");
+      const old: ListeningSession = {
         id: `${G}-1`,
         guildId: G,
         guildName: "Club",
@@ -54,7 +64,53 @@ describe("the local sessions file (#108)", () => {
         startTime: 1,
         endTime: null,
         isActive: true,
-        tracks: [],
+        tracks: [song("Idol", 1), song("Lemon", 2)],
+        participants: [{ ...uma, joinedAt: 1 }],
+      };
+      await writeFile(path, JSON.stringify([old]));
+      const saves: SessionRecord[] = [];
+      const recorder = createSessionRecorder({
+        store: { save: async (s) => void saves.push(structuredClone(s)), closeActive: async () => {} },
+        file: createSessionFile(path),
+        publish: () => {},
+        now: () => 9,
+      });
+      await recorder.restore([G]);
+      const { tracks: _, ...summary } = old;
+      expect(saves).toEqual([
+        {
+          ...summary,
+          isActive: false,
+          endTime: 9,
+          trackCount: 2,
+          track: song("Lemon", 2),
+          pending: [
+            { ...song("Idol", 1), seq: 0, channelVisible: null },
+            { ...song("Lemon", 2), seq: 1, channelVisible: null },
+          ],
+        },
+      ]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("round-trips, and a damaged file reads as nothing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "sessions-"));
+    try {
+      const file = createSessionFile(join(dir, "listening-sessions.json"));
+      expect(await file.read()).toEqual([]);
+      const session: SessionRecord = {
+        id: `${G}-1`,
+        guildId: G,
+        guildName: "Club",
+        channelId: null,
+        startTime: 1,
+        endTime: null,
+        isActive: true,
+        trackCount: 3,
+        track: { ...song("Lemon", 2), requester: uma },
+        pending: [{ ...song("Lemon", 2), seq: 2, channelVisible: false }],
         participants: [],
       };
       await file.write([session]);
@@ -82,6 +138,7 @@ describe("a track start (#108)", () => {
       publish: () => {},
       guildName: () => "Club",
       members: () => [{ id: "100000000000000002", name: "Val", avatarUrl: null }],
+      visible: () => true,
     });
     history.hook.trackStarted(G, track({ source: "spotify", uri: "https://open.spotify.com/track/x" }), "93");
     await Bun.sleep(5);
@@ -106,6 +163,41 @@ describe("a track start (#108)", () => {
   });
 });
 
+test("a track start records whether every member could see its voice channel (#194)", async () => {
+  const saves: SessionRecord[] = [];
+  const asked: string[][] = [];
+  const history = createHistory({
+    store: {
+      save: async (s) => void saves.push(structuredClone(s)),
+      closeActive: async () => {},
+      recordPlay: async () => {},
+    },
+    file: { read: async () => [], write: async () => {} },
+    publish: () => {},
+    guildName: () => "Club",
+    members: () => [],
+    visible: (...where) => {
+      asked.push(where);
+      return where[1] === "93";
+    },
+  });
+  history.hook.trackStarted(G, track(), "93");
+  history.hook.trackStarted(G, track(), "94");
+  history.hook.trackStarted(G, track(), null);
+  await history.flush();
+  const pending = new Map(saves.flatMap((s) => s.pending).map((t) => [t.seq, t.channelVisible]));
+  expect([...pending]).toEqual([
+    [0, true],
+    [1, false],
+    [2, null],
+  ]);
+  // Without a channel there is nothing to look up.
+  expect(asked).toEqual([
+    [G, "93"],
+    [G, "94"],
+  ]);
+});
+
 test("a recovered track is not a new play (#108 review)", async () => {
   const plays: unknown[] = [];
   const history = createHistory({
@@ -118,6 +210,7 @@ test("a recovered track is not a new play (#108 review)", async () => {
     publish: () => {},
     guildName: () => "Club",
     members: () => [],
+    visible: () => true,
   });
   history.hook.trackStarted(G, track({ source: "spotify", uri: "https://open.spotify.com/track/x" }), "93", true);
   await Bun.sleep(5);

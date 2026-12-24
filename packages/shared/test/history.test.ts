@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ListeningSessionSchema, sessionSummary, TopPlayedSchema, trackKey } from "../src/history";
+import { GuildSongPageSchema, ListeningSessionSchema, sessionSummary, TopPlayedSchema, trackKey } from "../src/history";
 
 const requester = { id: "100000000000000001", name: "Uma", avatarUrl: null };
 
@@ -75,6 +75,22 @@ describe("Listening Session contract (#108, spec #31)", () => {
       }).playCount,
     ).toBe(3);
   });
+});
+
+test("a Guild's song may come without its person, but never without saying so (#195)", () => {
+  const song = {
+    id: "00000000-0000-4000-8000-000000000001",
+    title: "Idol",
+    author: "YOASOBI",
+    uri: "https://x.test/idol",
+    thumbnail: null,
+    durationMs: 1,
+    playedAt: 1,
+  };
+  const page = (over: object) => GuildSongPageSchema.safeParse({ songs: [{ ...song, ...over }], next: null }).success;
+  expect(page({ requester })).toBe(true);
+  expect(page({ requester: null })).toBe(true);
+  expect(page({})).toBe(false);
 });
 
 describe("session events stay small (#108 review)", () => {

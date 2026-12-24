@@ -19,6 +19,8 @@ test.beforeAll(async () => {
   await bot.subscribe(Channels.botCommands);
   bot.on("message", (_c, raw) => {
     const command = PlayerCommandSchema.parse(JSON.parse(raw));
+    // bot:commands is shared by every spec's pages: count only this spec's server.
+    if (command.guildId !== G) return;
     received.push(command);
     void redis.publish(Channels.botCommandResults, JSON.stringify({ id: command.id, ok: true }));
   });
@@ -31,15 +33,29 @@ test.afterAll(async () => {
   await redis.quit();
 });
 
-test("the idle guild page shows the chart; a song plays; a chart that is down says so (#109, AC3, AC4)", async ({
+test("Search shows the chart until something is typed; a song plays; a chart that is down says so (#109, AC3, AC4, #185)", async ({
   page,
 }) => {
   await setFakeDiscordUser(pim, [{ id: G, name: "Chart Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Pim");
-  await page.goto(`/guilds/${G}`);
+  const thai: string[] = [];
+  page.on("request", (r) => r.url().includes("/api/charts/th") && thai.push(r.url()));
+  await page.goto("/search");
   const chart = page.getByRole("region", { name: "ชาร์ตเพลง" });
-  await expect(chart.getByTestId("chart-entry")).toHaveText([/1.*Lemon.*Kenshi Yonezu/, /2.*Idol.*YOASOBI/]);
-  await chart.getByRole("button", { name: "เล่น Lemon จากชาร์ต" }).click();
+  await expect(chart.getByTestId("chart-entry")).toHaveText([/Lemon.*1.*Kenshi Yonezu/, /Idol.*2.*YOASOBI/]);
+  // Typing puts the results in its place; clearing brings it back as it was, without asking again.
+  const box = page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" });
+  await box.fill("lemon");
+  await expect(chart).toBeHidden();
+  await box.fill("");
+  await expect(chart.getByTestId("chart-entry")).toHaveCount(2);
+  expect(thai).toHaveLength(1);
+
+  await chart.getByRole("button", { name: "เพิ่ม Lemon ต่อคิว" }).click();
+  await page
+    .getByRole("dialog", { name: "เลือกเซิร์ฟเวอร์" })
+    .getByRole("button", { name: /Chart Club/ })
+    .click();
   await expect.poll(() => received.length).toBeGreaterThan(0);
   expect(received.at(-1)).toMatchObject({ guildId: G, command: { action: "play", query: "Lemon Kenshi Yonezu" } });
 
@@ -86,10 +102,10 @@ test("when the source is down, the last chart shows with its date (#109, AC3)", 
   );
   await setFakeDiscordUser(pim, [{ id: G, name: "Chart Club", icon: null, owner: false }]);
   await signInThroughPopup(page, "Pim");
-  await page.goto(`/guilds/${G}`);
+  await page.goto("/search");
   const chart = page.getByRole("region", { name: "ชาร์ตเพลง" });
   await chart.getByRole("tab", { name: "สหรัฐฯ" }).click();
-  await expect(chart.getByTestId("chart-entry")).toHaveText([/1.*Old Song.*Someone/]);
+  await expect(chart.getByTestId("chart-entry")).toHaveText([/Old Song.*1.*Someone/]);
   const day = new Date(old).toLocaleDateString("th-TH", { day: "numeric", month: "short" });
   await expect(chart.getByText(`แหล่งข้อมูลไม่ตอบ แสดงชุดเมื่อ ${day}`, { exact: false })).toBeVisible();
   await redis.del(RedisKeys.chart("us"));

@@ -2,7 +2,6 @@
   display: grid;
   /* An implicit column takes the rows' min width and overflows the side column (#114). */
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
   min-width: 0;
 }
 
@@ -10,71 +9,71 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  min-height: 44px;
 }
 
-.title {
-  margin: 0;
+.head h2 {
+  font-size: 1rem;
+}
+
+.head :global(.num) {
   color: var(--ink-2);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
-.clear,
-.cancel,
-.danger {
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: transparent;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition:
-    background-color var(--t1) var(--ease),
-    border-color var(--t1) var(--ease),
-    color var(--t1) var(--ease);
+/* The empty Queue (#195): the heading becomes the invitation. */
+.head[data-empty] {
+  min-height: 0;
+  padding-top: 12px;
 }
 
-.danger {
-  border-color: var(--danger);
-  background: var(--danger);
-  /* Paper, not white: white on the dark theme's red is under 4.5:1. */
-  color: var(--bg);
+.head[data-empty] h2 {
+  font-size: 1.125rem;
 }
 
-@media (hover: hover) {
-  .clear:hover {
-    border-color: var(--danger);
-    color: var(--danger);
-  }
-}
-
-/* Lists are hairline-ruled rows, not cards (DESIGN.md §2 rule 3). */
+/* A row that leaves is placed by it. */
 .list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
+  position: relative;
 }
 
 /* Enter, exit and reorder motion is in the component (motion/react, #174): a CSS entrance here
    replayed on every row whenever the hidden Queue tab was shown again. */
 .item {
   position: relative;
-  /* Clips the row only while it folds away (motion sets the height), so focus rings and the
-     drop line are never cut at rest (#174). */
+  z-index: 0;
   border-bottom: 1px solid var(--line);
+  /* One that is dropped stays over the others until it has landed. */
+  transition: z-index var(--t2) step-end;
 }
 
-.item[style*="height"] {
-  overflow: clip;
+.item:last-child {
+  border-bottom: 0;
 }
 
+/* The held row, over the others, goes with the pointer. `translate`: `transform` is motion/react's, which takes
+   it home from there. */
 .item[data-dragging] {
-  opacity: 0.4;
+  z-index: 1;
+  translate: 0 var(--dy);
+  transition: none;
+}
+
+.item[data-dragging] > * {
+  opacity: 0.45;
+  transition: none;
+}
+
+@property --dy {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item[data-dragging] {
+    translate: none;
+  }
 }
 
 /* The drop position: a 2px accent line above the row the track will land before. */
@@ -83,6 +82,7 @@
   content: "";
   position: absolute;
   inset: -1px 0 auto;
+  z-index: 1;
   height: 2px;
   background: var(--accent);
 }
@@ -92,206 +92,107 @@
   height: 0;
 }
 
-.item[data-jumping] {
-  animation: jump var(--t2) var(--ease) forwards;
+/* The supplied SwipeRow clips what is in it: wider than the list by what the handle reaches past its edge. */
+.item :global(.swipe-row) {
+  margin-inline: -14px;
 }
 
-@keyframes jump {
-  to {
-    opacity: 0;
-    transform: translateY(-12px) scale(0.98);
-  }
+.item :global(.swipe-row__surface) {
+  padding: 0 14px;
+  cursor: auto;
 }
 
-.row {
-  display: grid;
-  grid-template-columns: auto 2ch 40px minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 60px;
-  padding: 0 4px;
-  background: var(--bg);
-}
-
-.handle {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 36px;
+.item :global(.swipe-row__surface > .row) {
+  flex: 1;
+  min-width: 0;
   border: 0;
-  border-radius: var(--r1);
-  background: transparent;
+}
+
+.item :global(.hit):focus-visible {
+  outline-offset: -2px;
+}
+
+/* Its red shows along the edge of a row that glides by parts of a pixel. */
+.item :global(.swipe-row__rail) {
+  inset-block: 1px;
+}
+
+/* 64px with the line between the songs, which is the item's: the row slides over it. */
+.item > :global(.row) {
+  min-height: 63px;
+  border: 0;
+}
+
+.item:last-child > :global(.row) {
+  min-height: 64px;
+}
+
+.pos {
+  width: 24px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+/* Over the cover, which its right edge reaches. */
+.grip {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 56px;
+  margin: 0 -12px 0 -14px;
   color: var(--ink-2);
   cursor: grab;
   touch-action: none;
 }
 
-.handle::after {
-  content: "";
-  position: absolute;
-  inset: -4px -8px;
-}
-
-.handle:active {
+.grip:active {
   cursor: grabbing;
 }
 
-.index {
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  text-align: right;
-  /* Counter changes: digits pop (DESIGN.md §7). */
-  animation: pop 320ms var(--ease-digit) both;
-}
-
-@keyframes pop {
-  from {
-    transform: translateY(4px);
-    opacity: 0;
-  }
-}
-
-.art {
-  position: relative;
-  width: 40px;
-  height: 40px;
-}
-
-.art > img:first-child,
-.artEmpty {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r1);
-  object-fit: cover;
-}
-
-.artEmpty {
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--ink) 12%, var(--bg));
-  color: var(--ink-2);
-  font-size: 0.875rem;
-}
-
-/* Requester avatar badge on the cover's corner. */
-.badge {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--bg);
-  border-radius: 50%;
-  background: var(--fill);
-  color: var(--ink-2);
-  font-size: 0.5625rem;
-  object-fit: cover;
-}
-
-.text {
-  display: grid;
-  min-width: 0;
-}
-
-.trackTitle,
-.trackAuthor {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trackAuthor,
-.time {
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
-.actions {
-  display: flex;
-  gap: 2px;
-}
-
-.action {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
-  transition:
-    opacity var(--t1) var(--ease),
-    background-color var(--t1) var(--ease),
-    color var(--t1) var(--ease);
-}
-
-.action::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-}
-
-/* Always findable (#174): quiet at rest, full on the row's hover or keyboard focus. */
-@media (hover: hover) {
-  .action {
-    opacity: 0.45;
-  }
-
-  .item:hover .action,
-  .item:focus-within .action {
-    opacity: 1;
-  }
-
-  .action:hover {
-    background: var(--fill);
-    color: var(--ink);
-  }
-}
-
-/* Touch screens have no hover: the row actions stay visible (swipe also removes). */
-@media (hover: none) {
-  .action {
-    opacity: 1;
-  }
-}
-
-/* Narrow screens: the title gets the room; position numbers and durations step aside. */
-@media (max-width: 520px) {
-  .row {
-    grid-template-columns: auto 40px minmax(0, 1fr) auto auto;
-    gap: 8px;
-  }
-
-  .index,
-  .time {
-    display: none;
-  }
+.grip:focus-visible {
+  outline-offset: -4px;
 }
 
 .message {
-  margin: 0;
   color: var(--danger);
   font-size: 0.875rem;
 }
 
-.empty {
-  margin: 0;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-2);
-  animation: fade var(--t2) var(--ease) backwards;
+.invite {
+  padding-bottom: 16px;
 }
 
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
+.invite > :global(.sub) {
+  margin: 4px 0 16px;
+  line-height: 1.6;
+}
+
+.invite section + section {
+  margin-top: 20px;
+}
+
+.invite :global(.lead) {
+  margin-top: 0;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* A long name ends in an ellipsis; what comes after it, and the space between them, is never cut. */
+.note {
+  display: flex;
+}
+
+.what {
+  white-space: pre;
+}
+
+.who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dialog {
@@ -314,6 +215,13 @@
   margin: 0 0 20px;
   color: var(--ink-2);
   line-height: 1.7;
+}
+
+.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  /* Paper, not white: white on the dark theme's red is under 4.5:1. */
+  color: var(--bg);
 }
 
 .dialogActions {

@@ -1,0 +1,146 @@
+/* Split screen and all rooms (#199): columns as high as the window, each scrolling on its own. */
+.split,
+.rooms {
+  display: grid;
+}
+
+.split {
+  grid-template-columns: minmax(280px, 330px) minmax(0, 1fr) minmax(280px, 340px);
+}
+
+.rooms {
+  grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr);
+}
+
+.column {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 20px var(--gutter);
+}
+
+.column + .column {
+  border-left: 1px solid var(--line);
+}
+
+@media (max-width: 1180px) {
+  .split {
+    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr) minmax(250px, 280px);
+  }
+
+  .split .column {
+    --gutter: 16px;
+  }
+}
+
+/* The field, why it is locked, and the songs. */
+.stack:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.past {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.past summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.under {
+  padding: 8px 0;
+}
+
+.tabs {
+  margin-bottom: 8px;
+}
+
+/* One room: a press on it opens it, and its two buttons are beside that. */
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-inline: 10px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--t1) var(--ease);
+}
+
+.card[data-selected] {
+  background: var(--fill);
+}
+
+.open {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 12px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.open:focus-visible {
+  outline-offset: -2px;
+}
+
+.name,
+.song {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.name {
+  gap: 10px;
+}
+
+.name b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song {
+  gap: 12px;
+}
+
+.open small.message {
+  color: var(--danger);
+}
+
+.keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 -8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+/* What went wrong with a room, on a line of its own. */
+.card > [role="alert"] {
+  grid-column: 1 / -1;
+}
+
+.waiting {
+  height: 44px;
+  border-radius: var(--r1);
+}
+
+@media (hover: hover) {
+  .card:has(.open:hover) {
+    background: var(--fill);
+  }
+}

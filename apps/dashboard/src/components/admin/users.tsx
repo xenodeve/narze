@@ -3,26 +3,16 @@
 import type { AdminUser } from "@narze/shared";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Face } from "@/components/account";
 import { Thinking } from "@/components/catalog/thinking";
-import { formatTime } from "@/components/now-playing/progress";
+import { SearchField } from "@/components/search-field";
 import { getAdminSession, getAdminUser, getAdminUsers, useAdminRoom, useLoad } from "@/lib/admin";
-import { initial, thaiDateTime } from "@/lib/format";
+import { formatTime, thaiDateTime } from "@/lib/format";
 import { sessionLength } from "@/lib/history";
 import { moodFromArtwork } from "@/lib/mood";
 import styles from "./admin.module.css";
 import { PlayRows, SessionRows } from "./guilds";
 import { AdminArea } from "./index";
-
-function Face({ name, url, size = 36 }: { name: string; url: string | null; size?: number }) {
-  return url ? (
-    // biome-ignore lint/performance/noImgElement: Discord CDN avatars
-    <img className={styles.face} src={url} alt="" width={size} height={size} />
-  ) : (
-    <span className={styles.face} style={{ width: size, height: size }} aria-hidden="true">
-      {initial(name)}
-    </span>
-  );
-}
 
 /** Spec #114: everyone who listened or opened the Dashboard; the dots follow open tabs live. */
 export function AdminUsers() {
@@ -51,7 +41,7 @@ function UserList() {
     );
   return (
     <>
-      <h1 className={styles.title}>ผู้ใช้</h1>
+      <h1 className="ptitle">ผู้ใช้</h1>
       <ul className={styles.cards}>
         <li className={styles.card}>
           <span className={styles.cardLabel}>ทั้งหมด</span>
@@ -66,37 +56,28 @@ function UserList() {
           <span className={`num ${styles.cardValue}`}>{users.filter((u) => u.online).length}</span>
         </li>
       </ul>
-      <input
-        type="search"
-        className={styles.search}
-        placeholder="ชื่อหรือ Discord ID"
-        aria-label="ค้นหาผู้ใช้"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <ul className={styles.rows}>
+      <SearchField value={query} onChange={setQuery} label="ค้นหาผู้ใช้" placeholder="ชื่อหรือ Discord ID" />
+      <ul>
         {users.map((u) => (
-          <li key={u.discordId} className={styles.row} data-testid="admin-user">
-            <span className={styles.presence}>
-              <Face name={u.name} url={u.avatarUrl} />
-              <span
-                className={styles.dot}
-                data-online={u.online}
-                role="img"
-                aria-label={u.online ? "อยู่บน Dashboard" : "ไม่ได้เปิด Dashboard"}
-              />
-            </span>
-            <span className={styles.rowMain}>
-              <Link href={`/admin/users/${u.discordId}`} className={styles.rowTitle}>
-                {u.name}
-              </Link>
-              <span className={`num ${styles.hint}`}>
-                เล่น {u.plays} ครั้ง · {u.uniqueTracks} เพลงไม่ซ้ำ
+          <li key={u.discordId} className={`row ${styles.wrap}`} data-testid="admin-user">
+            <Link href={`/admin/users/${u.discordId}`} className="hit">
+              <span className={styles.presence}>
+                <Face user={u} size={44} />
+                <span
+                  className={styles.dot}
+                  data-online={u.online}
+                  role="img"
+                  aria-label={u.online ? "อยู่บน Dashboard" : "ไม่ได้เปิด Dashboard"}
+                />
               </span>
-            </span>
-            <span className={`num ${styles.hint}`}>
-              {u.lastActiveAt ? `ล่าสุด ${thaiDateTime(u.lastActiveAt)}` : "ยังไม่เคยใช้งาน"}
-            </span>
+              <span className="tx">
+                <b>{u.name}</b>
+                <small className="num">
+                  เล่น {u.plays} ครั้ง · {u.uniqueTracks} เพลงไม่ซ้ำ
+                </small>
+              </span>
+            </Link>
+            <span className="num by">{u.lastActiveAt ? `ล่าสุด ${thaiDateTime(u.lastActiveAt)}` : "ยังไม่เคยใช้งาน"}</span>
           </li>
         ))}
       </ul>
@@ -122,35 +103,35 @@ function UserDetail({ id }: { id: string }) {
   return (
     <>
       <header className={styles.guildHead}>
-        <Face name={user?.name ?? id} url={user?.avatarUrl ?? null} size={56} />
+        <Face user={user ?? { name: id, avatarUrl: null }} size={56} />
         <div>
-          <h1 className={styles.title}>{user?.name ?? id}</h1>
-          <p className={`num ${styles.hint}`}>
+          <h1 className="ptitle">{user?.name ?? id}</h1>
+          <p className="num by">
             <span className="mono">{id}</span>
             {user ? ` · เล่น ${user.plays} ครั้ง · ${user.uniqueTracks} เพลงไม่ซ้ำ` : ""}
           </p>
         </div>
       </header>
       <section className={styles.section}>
-        <h2 className={styles.subtitle}>
-          เพลงที่ฟัง <span className={`num ${styles.hint}`}>({detail.history.length})</span>
+        <h2 className="lead">
+          เพลงที่ฟัง <span className="num by">({detail.history.length})</span>
         </h2>
         {detail.history.length ? (
           <PlayRows plays={detail.history} testId="user-history" />
         ) : (
-          <p className={styles.hint} data-testid="user-history">
+          <p className="empty" data-testid="user-history">
             ยังไม่มีประวัติการฟัง
           </p>
         )}
       </section>
       <section className={styles.section}>
-        <h2 className={styles.subtitle}>
-          เซสชัน <span className={`num ${styles.hint}`}>({detail.sessions.length})</span>
+        <h2 className="lead">
+          เซสชัน <span className="num by">({detail.sessions.length})</span>
         </h2>
         {detail.sessions.length ? (
           <SessionRows sessions={detail.sessions} />
         ) : (
-          <p className={styles.hint}>ยังไม่เคยอยู่ในเซสชันการฟัง</p>
+          <p className="empty">ยังไม่เคยอยู่ในเซสชันการฟัง</p>
         )}
       </section>
     </>
@@ -180,22 +161,22 @@ function SessionDetail({ id }: { id: string }) {
   return (
     <>
       <header className={styles.hero} style={tint ? { ["--artwork" as string]: tint } : undefined}>
-        <p className={styles.hint}>{thaiDateTime(session.startTime)}</p>
-        <h1 className={styles.title}>{session.guildName || "เซิร์ฟเวอร์ที่ไม่ทราบชื่อ"}</h1>
-        <p className={`num ${styles.hint}`}>
+        <p className="by">{thaiDateTime(session.startTime)}</p>
+        <h1 className="ptitle">{session.guildName || "เซิร์ฟเวอร์ที่ไม่ทราบชื่อ"}</h1>
+        <p className="num by">
           {session.tracks.length} เพลง · รวม {minutes} นาที · ยาว {sessionLength(session)}
         </p>
         <ul className={styles.people}>
           {session.participants.map((p) => (
             <li key={p.id} className={styles.person}>
-              <Face name={p.name} url={p.avatarUrl} size={24} />
+              <Face user={p} size={24} />
               <Link href={`/admin/users/${p.id}`}>{p.name}</Link>
             </li>
           ))}
         </ul>
       </header>
       <table className={styles.table}>
-        <caption className={styles.hint}>เพลงในเซสชัน</caption>
+        <caption className="by">เพลงในเซสชัน</caption>
         <thead>
           <tr>
             <th scope="col">เพลง</th>
@@ -208,13 +189,14 @@ function SessionDetail({ id }: { id: string }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: a session repeats tracks; rows are plays
             <tr key={`${t.playedAt}-${i}`}>
               <td>
-                <span className={styles.rowTitle}>{t.title}</span>
-                <br />
-                <span className={styles.hint}>{t.author}</span>
+                <span className="tx">
+                  <b>{t.title}</b>
+                  <small>{t.author}</small>
+                </span>
               </td>
               <td>
                 <span className={styles.person}>
-                  <Face name={t.requester.name} url={t.requester.avatarUrl} size={24} />
+                  <Face user={t.requester} size={24} />
                   {t.requester.name}
                 </span>
               </td>

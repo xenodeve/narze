@@ -17,15 +17,15 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { signInThroughPopup } from "./support";
+import { atDiscord, refused, setArt, settled, signInButton, signInThroughPopup, undecided } from "./support";
 
 /**
  * #114 hardening: every route has no axe violation (WCAG 2.x A/AA) and no route scrolls sideways at
- * 390 / 1024 / 1440 px in light and dark — with real content on screen: a Player with a queue, an
- * idle guild with a chart, a Listening Session, Play History, a playlist, a like, and the admin pages
+ * 320 / 390 / 1024 / 1440 px in light and dark — with real content on screen: a Player with a queue, an
+ * idle guild, the chart, a Listening Session, Play History, a playlist, a like, and the admin pages
  * answered by a fake Bot. Signed in as the Developer from NARZE_DEVELOPER_IDS.
  */
-const dev = { id: "490000000000000410", username: "devdash110", globalName: "Devi" };
+const dev = { id: "490000000000000412", username: "devdash110", globalName: "Devi" };
 const G = "934000000000000001";
 const G_IDLE = "934000000000000002";
 const SESSION = `${G}-a11y`;
@@ -87,7 +87,7 @@ const messages: MessagePage = {
   messages: [
     {
       id: "937000000000000001",
-      content: "**hello** <@490000000000000410> `code`",
+      content: "**hello** <@490000000000000412> `code`",
       author: { id: dev.id, name: "Devi", avatarUrl: null, bot: false },
       at: 1_700_000_000_000,
       editedAt: null,
@@ -139,16 +139,21 @@ function answer(query: AdminQuery): unknown {
 
 /** Each route with the content that proves it rendered (not a loading placeholder or a refusal). */
 const ROUTES: Array<[string, (page: Page) => ReturnType<Page["locator"]>]> = [
-  ["/", (p) => p.getByRole("heading", { level: 1 }).first()],
-  ["/search", (p) => p.getByRole("searchbox").first()],
-  ["/library", (p) => p.getByText("A11y list")],
-  ["/library/liked", (p) => p.getByText("Gurenge", { exact: true })],
-  ["/sessions", (p) => p.getByTestId("session-card").first()],
+  ["/", (p) => p.getByRole("main").getByTestId("guild-row").first()],
+  // Early, so every page after it has the playing bar and the Queue of this server beside it (#187).
+  // On a phone its player is over the page, with the Queue behind a button (#188).
+  [`/guilds/${G}`, (p) => p.getByTestId("queue-row").or(p.getByTestId("phone-player")).first()],
+  ["/search", (p) => p.getByRole("tablist", { name: "ประเทศ" })],
+  // The Liked page: its songs, and the playlists below them (#185).
+  ["/library", (p) => p.getByRole("main").filter({ hasText: "Gurenge" }).filter({ hasText: "A11y list" })],
+  // With the admin entry, which arrives last.
+  ["/settings", (p) => p.getByRole("link", { name: "แอดมิน" })],
+  ["/sessions", (p) => p.getByTestId("timeline-song").first()],
+  ["/sessions?view=mine", (p) => p.getByTestId("session-card").first()],
   [`/sessions/${SESSION}`, (p) => p.getByTestId("session-track").first()],
   ["/artist/a1", (p) => p.getByRole("heading", { name: "YOASOBI" })],
   ["/album/al2", (p) => p.getByRole("heading", { name: "THE BOOK" })],
-  [`/guilds/${G}`, (p) => p.getByTestId("queue-row").first()],
-  [`/guilds/${G_IDLE}`, (p) => p.getByRole("tablist", { name: "ประเทศ" })],
+  [`/guilds/${G_IDLE}`, (p) => p.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })],
   [`/guilds/${G}/settings`, (p) => p.getByRole("heading", { name: "ตั้งค่าเซิร์ฟเวอร์" })],
   ["/admin", (p) => p.getByRole("heading", { name: "ภาพรวมบอท" })],
   ["/admin/logs", (p) => p.getByRole("heading", { name: "Log สดของบอท" })],
@@ -183,21 +188,31 @@ test.beforeAll(async () => {
     start_time: 1_700_000_000_000,
     end_time: 1_700_000_600_000,
     is_active: false,
-    tracks: [
-      {
-        title: lemon.title,
-        author: lemon.author,
-        uri: lemon.uri,
-        thumbnail: null,
-        durationMs: 200_000,
-        playedAt: lemon.playedAt,
-        requester: lemon.requester,
-      },
-    ],
     participants: [{ ...lemon.requester, joinedAt: 1_700_000_000_000 }],
     participant_ids: [dev.id],
-    track_count: 1,
+    track_count: 2,
   });
+  // The second one is recent and from a channel everyone sees, so the History timeline shows it (#197).
+  await db.from("listening_session_tracks").insert(
+    [
+      { ...lemon, visible: null },
+      { ...lemon, ...track("Gunjou"), playedAt: Date.now(), visible: true },
+    ].map((t, seq) => ({
+      session_id: SESSION,
+      seq,
+      guild_id: G,
+      title: t.title,
+      author: t.author,
+      uri: t.uri,
+      thumbnail: null,
+      duration_ms: 200_000,
+      played_at: t.playedAt,
+      requester_id: t.requester.id,
+      requester_name: t.requester.name,
+      requester_avatar_url: t.requester.avatarUrl,
+      channel_visible: t.visible,
+    })),
+  );
   await db.rpc("record_play", {
     p_guild: G,
     p_user: dev.id,
@@ -270,6 +285,7 @@ const allRoutes = (): Array<[string, (page: Page) => ReturnType<Page["locator"]>
 ];
 
 async function axeOn(page: Page, route: string): Promise<string[]> {
+  await settled(page);
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     // Supplied canvases draw no text; their containers are aria-hidden.
@@ -284,42 +300,115 @@ async function axeOn(page: Page, route: string): Promise<string[]> {
   );
 }
 
-for (const scheme of ["light", "dark"] as const) {
-  test(`axe finds no violations on any route, with content (${scheme}) (#114 AC2)`, async ({ page }) => {
-    test.setTimeout(180_000);
-    await page.emulateMedia({ colorScheme: scheme });
-    await signedIn(page);
-    const found: string[] = [];
-    for (const [route, content] of allRoutes()) {
-      await open(page, route, content);
-      found.push(...(await axeOn(page, route)));
+test("axe finds no violations on any route, with content, light or dark (#114 AC2)", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signedIn(page);
+  const found: string[] = [];
+  for (const [route, content] of allRoutes()) {
+    await open(page, route, content);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      // Past the colours' change, which axe would measure halfway.
+      await page.waitForTimeout(300);
+      found.push(...(await axeOn(page, `${route} (${scheme})`)));
     }
-    expect(found).toEqual([]);
+  }
+  expect(found).toEqual([]);
+});
+
+for (const art of [true, false]) {
+  test(`axe finds no violations on the sign-in page, ready, waiting or failed, ${art ? "with" : "without"} its pictures (#114 AC2, #192)`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await setArt(page, art);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, "/", signInButton);
+      expect(await axeOn(page, `ready (${scheme})`)).toEqual([]);
+
+      await atDiscord(page, undecided);
+      await signInButton(page).click();
+      const cancel = page.getByRole("button", { name: "ยกเลิก" });
+      await expect(cancel).toBeVisible();
+      expect(await axeOn(page, `waiting (${scheme})`)).toEqual([]);
+      await cancel.click();
+
+      await atDiscord(page, refused);
+      await signInButton(page).click();
+      await expect(page.getByText("เข้าสู่ระบบไม่สำเร็จ")).toBeVisible();
+      expect(await axeOn(page, `failed (${scheme})`)).toEqual([]);
+      await page.context().unroute("**/auth/v1/authorize**");
+    }
   });
 }
 
-test("axe finds no violations on the signed-out landing page (#114 AC2)", async ({ page }) => {
+test("axe finds no violations in a phone's player and its Queue (#188)", async ({ page }) => {
+  await signedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await open(page, "/", (p) => p.getByRole("banner").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" }));
-    expect(await axeOn(page, `/ signed out (${scheme})`)).toEqual([]);
+    await open(page, `/guilds/${G}`, (p) => p.getByTestId("phone-player"));
+    expect(await axeOn(page, `phone player (${scheme})`)).toEqual([]);
+    await page.getByRole("button", { name: /^เปิดคิว/ }).click();
+    await expect(page.getByTestId("phone-queue").getByTestId("queue-row").first()).toBeInViewport({ ratio: 1 });
+    // Past the slide, which axe would measure halfway.
+    await page.waitForTimeout(600);
+    expect(await axeOn(page, `phone Queue (${scheme})`)).toEqual([]);
   }
 });
 
-test("no route scrolls sideways at 390, 1024 or 1440 px, light or dark (#114)", async ({ page }) => {
+for (const mode of ["remote", "split", "timeline", "search"]) {
+  test(`axe finds no violations in the phone player's ${mode} mode (#198)`, async ({ page }) => {
+    await signedIn(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate((value) => localStorage.setItem("narze.phoneMode", value), mode);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, `/guilds/${G}`, (p) => p.locator(`[data-testid="phone-player"][data-face="${mode}"]`));
+      expect(await axeOn(page, `phone player, ${mode} (${scheme})`)).toEqual([]);
+    }
+  });
+}
+
+test("no route scrolls sideways at 320, 390, 1024 or 1440 px, light or dark (#114)", async ({ page }) => {
   test.setTimeout(480_000);
   await signedIn(page);
   const wide: string[] = [];
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    for (const width of [390, 1024, 1440]) {
+  for (const [route, content] of allRoutes()) {
+    // Opened narrow: on a wide screen Home leads on to the current server (#186), unmeasured.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await open(page, route, content);
+    for (const width of [320, 390, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const [route, content] of allRoutes()) {
-        await open(page, route, content);
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        // The Queue joins a page on a wide screen (#187), Settings aside (#207): measured with it there.
+        if (width > 900 && route !== "/" && route !== "/settings")
+          await expect(page.locator("#queue-title")).toBeVisible();
         const over = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         if (over > 0) wide.push(`${route} @${width} ${scheme}: +${over}px`);
+        // A fixed bar does not widen the document, so its links are measured themselves.
+        const cut = await page
+          .getByRole("navigation", { name: "เมนูหลัก" })
+          .getByRole("link")
+          .evaluateAll(
+            (links) =>
+              links.filter((a) => a.getBoundingClientRect().left < 0 || a.getBoundingClientRect().right > innerWidth)
+                .length,
+          );
+        if (cut > 0) wide.push(`${route} @${width} ${scheme}: ${cut} menu links cut off`);
+        const outside = await page
+          .locator('[data-testid="playing-bar"], [data-testid="phone-player"]')
+          .locator("button, input")
+          .evaluateAll(
+            (controls) =>
+              controls.filter((c) => c.getBoundingClientRect().left < 0 || c.getBoundingClientRect().right > innerWidth)
+                .length,
+          );
+        if (outside > 0) wide.push(`${route} @${width} ${scheme}: ${outside} player controls cut off`);
       }
     }
   }
@@ -342,14 +431,16 @@ for (const [name, setup, query] of [
     "",
   ],
 ] as const) {
-  test(`${name}: the player page renders fully with the flat wash, no errors (#114)`, async ({ page }) => {
+  test(`${name}: the player page renders fully, no errors (#114)`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await setup(page);
     await signedIn(page);
     await open(page, `/guilds/${G}${query}`, (p) => p.getByTestId("queue-row").first());
-    await expect(page.locator('[data-fx="wash"]')).toHaveCount(1);
-    await expect(page.locator('[data-fx="aurora"]')).toHaveCount(0);
+    await expect(page.getByTestId("toggle-pause")).toBeVisible();
+    // A 2D canvas (the Bot's avatar, the microphone's wave) has no WebGL context to give.
+    const webgl = (all: Element[]) => all.filter((c) => (c as HTMLCanvasElement).getContext("webgl2")).length;
+    expect(await page.locator("canvas").evaluateAll(webgl)).toBe(0);
     expect(errors).toEqual([]);
   });
 }
@@ -362,6 +453,8 @@ test("keyboard only: Tab reaches playback and queue controls, they show focus, a
   await bot.subscribe(Channels.botCommands);
   bot.on("message", (_c, raw) => {
     const cmd = PlayerCommandSchema.parse(JSON.parse(raw));
+    // bot:commands is shared by every spec's pages: count only this spec's server.
+    if (cmd.guildId !== G) return;
     heard.push(cmd.command.action);
     void redis.publish(Channels.botCommandResults, JSON.stringify({ id: cmd.id, ok: true }));
   });
@@ -387,7 +480,7 @@ test("keyboard only: Tab reaches playback and queue controls, they show focus, a
   await tabTo(page.getByTestId("toggle-pause"));
   await page.keyboard.press("Space");
   await expect.poll(() => heard).toContain("pause");
-  await tabTo(page.getByRole("button", { name: "เล่น Idol ตอนนี้" }));
+  await tabTo(page.getByRole("button", { name: "เล่นตอนนี้ Idol" }));
   await page.keyboard.press("Enter");
   await expect.poll(() => heard).toContain("playNow");
   await bot.quit();

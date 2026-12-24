@@ -39,9 +39,13 @@ export const PlayerActionSchema = z.discriminatedUnion("action", [
     query: z.string().trim().min(1).max(500),
     /** Play next: insert at the head of the queue instead of the end. */
     next: z.boolean(),
+    /** Play now (#191): starts it at once, cutting the current song; the rest of the queue keeps its order. */
+    now: z.boolean().optional(),
     /** Where to join when the Bot is not in voice yet (the picker, spec #86). */
     voiceChannelId: snowflake.nullable(),
   }),
+  /** Undoes one play: what it cut comes back (#191), what it queued goes (#207). `id` is the `undo` of its result. */
+  z.object({ action: z.literal("undo"), id: z.string().min(1).max(64) }),
 ]);
 export type PlayerAction = z.infer<typeof PlayerActionSchema>;
 
@@ -65,21 +69,39 @@ export const ControlRequestSchema = z.object({
 });
 export type ControlRequest = z.infer<typeof ControlRequestSchema>;
 
-/** The ack of `player:command`: done, refused with a Control Permission reason, or failed with an error code. */
-export type ControlAck = { ok: true } | { ok: false; reason?: string; error?: string };
+/**
+ * The ack of `player:command`: done, refused with a Control Permission reason, or failed with an error
+ * code. `place` and `undo` are as in the Bot's result, and only for the tab that asked.
+ */
+export type ControlAck = { ok: true; undo?: string; place?: number } | { ok: false; reason?: string; error?: string };
 
 /** Bot → Backend: the outcome of one command, by id. `error` is a code the Dashboard maps to text. */
 export const CommandResultSchema = z.object({
   id: z.string().min(1),
   ok: z.boolean(),
   error: z.string().optional(),
+  /** What `undo` needs, after a play that cut a song (#191) or went into the Queue (#207). */
+  undo: z.string().optional(),
+  /** Where in the Queue the song went, from 1; absent when it plays already (#207). */
+  place: z.number().int().positive().optional(),
 });
 export type CommandResult = z.infer<typeof CommandResultSchema>;
 
 export const VoiceMemberSchema = z.object({ id: snowflake, name: z.string(), avatarUrl: z.string().url().nullable() });
 
-/** A Guild's voice channels with who is in each, for the voice-channel picker (spec #86). */
-export const VoiceChannelListSchema = z.array(
-  z.object({ id: snowflake, name: z.string(), members: z.array(VoiceMemberSchema) }),
-);
+const VoiceChannelSchema = z.object({ id: snowflake, name: z.string(), members: z.array(VoiceMemberSchema) });
+
+/** A Guild's voice channels with who is in each, for the voice-channel picker (spec #86): what clients get. */
+export const VoiceChannelListSchema = z.array(VoiceChannelSchema);
 export type VoiceChannelList = z.infer<typeof VoiceChannelListSchema>;
+
+/**
+ * The same list as the Bot publishes it (#196). `visibleToEveryMember` is false for a channel hidden
+ * from one role or one person; missing (an older Bot) counts as false. It stays on the server: no
+ * client may learn that a channel is hidden from someone, so what is sent out is parsed with
+ * VoiceChannelListSchema, which drops it.
+ */
+export const PublishedVoiceChannelListSchema = z.array(
+  VoiceChannelSchema.extend({ visibleToEveryMember: z.boolean().optional() }),
+);
+export type PublishedVoiceChannelList = z.infer<typeof PublishedVoiceChannelListSchema>;

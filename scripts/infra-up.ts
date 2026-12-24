@@ -1,20 +1,15 @@
 /**
  * Starts the local infrastructure that `bun run verify` and `bun run e2e` need: Redis and Supabase
- * local (Postgres + Auth + REST). Unless the three Discord variables are already set in the shell,
- * Supabase Auth is pointed at the fake Discord (packages/fake-discord) so sign-in needs no real
- * credentials. See supabase/README.md.
+ * local (Postgres + Auth + REST). Without SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET, Supabase Auth is
+ * pointed at the fake Discord (packages/fake-discord) so sign-in needs no real credentials. See
+ * supabase/README.md.
  */
 import { spawnSync } from "node:child_process";
-import { FAKE_DISCORD_DOCKER_URL, FAKE_DISCORD_PORT } from "../packages/fake-discord/src/index";
+import { FAKE_DISCORD_DOCKER_URL, FAKE_DISCORD_PORT, signInEnv } from "../packages/fake-discord/src/index";
 
-const FAKE_DISCORD = {
-  SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID: "narze-fake-client",
-  SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET: "narze-fake-secret",
-  SUPABASE_AUTH_EXTERNAL_DISCORD_URL: FAKE_DISCORD_DOCKER_URL,
-};
-
-const realDiscord = Object.keys(FAKE_DISCORD).every((name) => process.env[name]);
-const env = realDiscord ? process.env : { ...process.env, ...FAKE_DISCORD };
+const discord = signInEnv(process.env);
+const realDiscord = discord.SUPABASE_AUTH_EXTERNAL_DISCORD_URL !== FAKE_DISCORD_DOCKER_URL;
+const env = { ...process.env, ...discord };
 console.log(`[infra] Supabase Auth → ${realDiscord ? "Discord from your shell environment" : `fake Discord on :${FAKE_DISCORD_PORT}`}`);
 
 function run(command: string, args: string[]): void {

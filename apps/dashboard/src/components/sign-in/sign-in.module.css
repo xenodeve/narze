@@ -1,0 +1,235 @@
+/*
+ * The sign-in page (#192, DESIGN.md §4): pictures edge to edge on top, the words and the one button
+ * under them. The pictures take what the words leave. svh, so a phone's sliding address bar never
+ * resizes them.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100svh;
+}
+
+/*
+ * A row moves by one third of itself, so the two thirds left must cover the screen: 16 tiles, each
+ * at least 1/16 of its width.
+ */
+.top {
+  --gap: 12px;
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: calc(2 * max(6.25vw, 96px) + var(--gap));
+}
+
+/* Without the pictures the Bot Avatar takes their place, in the same box. */
+.guide {
+  place-items: center;
+}
+
+.rows {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  min-height: 0;
+  overflow: clip;
+}
+
+.row {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  min-height: 0;
+  animation: drift 90s linear infinite;
+}
+
+.row:last-child {
+  animation-direction: reverse;
+}
+
+.rows[data-still] .row {
+  animation-play-state: paused;
+}
+
+@media (hover: hover) {
+  .rows:hover .row {
+    animation-play-state: paused;
+  }
+}
+
+/* A margin, not a flex gap: every tile then brings its own space, and one third is exact. */
+.tile {
+  flex: none;
+  width: auto;
+  height: 100%;
+  margin-right: var(--gap);
+  aspect-ratio: 1;
+  border-radius: var(--r2);
+  object-fit: cover;
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(calc(-100% / 3));
+  }
+}
+
+/* On the pictures, so always dark. Its focus ring stays inside, where the contrast is known. */
+.stop {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.stop:focus-visible {
+  outline-offset: -5px;
+}
+
+/* Nothing moves, so there is nothing to stop (base.css turns the animation off). */
+@media (prefers-reduced-motion: reduce) {
+  .stop {
+    display: none;
+  }
+}
+
+.say {
+  --edge: max(16px, calc((100% - 560px) / 2));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 max(var(--edge), env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(var(--edge), env(safe-area-inset-left));
+}
+
+.brand {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.say h1 {
+  font-size: 1.75rem;
+  line-height: 1.35;
+}
+
+.what {
+  color: var(--ink-2);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.enter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* The one primary action: large, ink-filled (DESIGN.md §5 Button). */
+.enter > :global(.btn) {
+  min-height: 56px;
+  padding: 0 28px;
+  font-size: 1.0625rem;
+}
+
+/* Where the button was: a state, not something to press. */
+.enter > .waiting {
+  background: var(--fill);
+}
+
+/* Cancel takes the privacy text's place while waiting, so nothing above it moves. */
+.after {
+  display: grid;
+  min-height: 44px;
+}
+
+.after > * {
+  grid-area: 1 / 1;
+}
+
+.after :global(.text) {
+  z-index: 1;
+  place-self: start center;
+  padding: 0 16px;
+  font-size: 0.9375rem;
+}
+
+.failed {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--surface);
+}
+
+.failed strong {
+  display: block;
+  font-weight: 600;
+}
+
+.sees {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.after[data-waiting] .sees {
+  visibility: hidden;
+}
+
+/* Wide: the words on the left, the button on the right. */
+@media (min-width: 901px) {
+  .page {
+    gap: 32px;
+    padding-top: 24px;
+  }
+
+  .say {
+    --edge: clamp(32px, 7vw, 104px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    align-items: end;
+    gap: 48px;
+    padding-bottom: 40px;
+  }
+
+  .say h1 {
+    font-size: clamp(2rem, 3vw, 2.75rem);
+    line-height: 1.25;
+  }
+
+  .what {
+    font-size: 1.1875rem;
+  }
+
+  .enter {
+    margin-top: 20px;
+  }
+
+  .after :global(.text) {
+    justify-self: start;
+    padding: 0 28px;
+  }
+}
+
+@media (max-width: 900px) and (max-height: 620px) {
+  .page {
+    gap: 10px;
+  }
+
+  .say h1 {
+    font-size: 1.5rem;
+  }
+
+  .what {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+}

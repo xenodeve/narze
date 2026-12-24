@@ -12,6 +12,23 @@ export const FAKE_DISCORD_PORT = 4599;
  */
 export const FAKE_DISCORD_DOCKER_URL = `http://host.docker.internal:${FAKE_DISCORD_PORT}`;
 
+/**
+ * The variables Supabase Auth's Discord provider reads (supabase/config.toml). A secret means real
+ * Discord, with the Bot's own application unless another one is named; otherwise it is the fake one.
+ */
+export function signInEnv(env: Record<string, string | undefined>) {
+  const id = env.SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID || env.DISCORD_CLIENT_ID;
+  const secret = env.SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET;
+  const real = id && secret;
+  return {
+    SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID: real ? id : "narze-fake-client",
+    SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET: real ? secret : "narze-fake-secret",
+    SUPABASE_AUTH_EXTERNAL_DISCORD_URL: real
+      ? env.SUPABASE_AUTH_EXTERNAL_DISCORD_URL || "https://discord.com"
+      : FAKE_DISCORD_DOCKER_URL,
+  };
+}
+
 export interface FakeDiscordUser {
   id: string;
   username: string;
@@ -49,7 +66,17 @@ const DEFAULT_ACCOUNT: Account = {
   guilds: [],
 };
 
-/** Sets the user (and guilds) the running fake's next authorization signs in as. */
+/**
+ * One browser of several at once: named in its user agent (`fake-discord/2`), each signs in as the user
+ * set for it, so test files can run side by side.
+ */
+export const fakeDiscordBrowser = (name: string) => `fake-discord/${name}`;
+const browserOf = (userAgent: string | null) => userAgent?.match(/fake-discord\/(\w+)/)?.[1] ?? "";
+
+/**
+ * Sets the user (and guilds) the running fake's next authorization signs in as; in a Playwright worker,
+ * only for that worker's browser.
+ */
 export async function setFakeDiscordUser(
   user: FakeDiscordUser,
   guilds: FakeDiscordGuild[],
@@ -57,12 +84,13 @@ export async function setFakeDiscordUser(
 ): Promise<void> {
   await fetch(`http://127.0.0.1:${FAKE_DISCORD_PORT}/__fake/user`, {
     method: "POST",
-    body: JSON.stringify({ user, guilds, ...options }),
+    body: JSON.stringify({ user, guilds, ...options, browser: process.env.TEST_PARALLEL_INDEX }),
   });
 }
 
 export async function startFakeDiscord(options: FakeDiscordOptions = {}): Promise<FakeDiscord> {
-  let next = DEFAULT_ACCOUNT;
+  /** By browser; "" is any that has no name. */
+  const next = new Map<string, Account>();
   const codes = new Map<string, Account>();
   const tokens = new Map<string, Account>();
 
@@ -77,13 +105,14 @@ export async function startFakeDiscord(options: FakeDiscordOptions = {}): Promis
 
       // Control endpoint: the user (and guilds) the next authorization signs in as.
       if (path === "/__fake/user" && req.method === "POST") {
-        next = (await req.json()) as Account;
+        const { browser = "", ...account } = (await req.json()) as Account & { browser?: string };
+        next.set(browser, account);
         return new Response(null, { status: 204 });
       }
       if (path === "/api/oauth2/authorize") {
         const back = new URL(url.searchParams.get("redirect_uri") ?? "");
         const code = crypto.randomUUID();
-        codes.set(code, next);
+        codes.set(code, next.get(browserOf(req.headers.get("user-agent"))) ?? DEFAULT_ACCOUNT);
         back.searchParams.set("code", code);
         back.searchParams.set("state", url.searchParams.get("state") ?? "");
         return Response.redirect(back.toString(), 302);

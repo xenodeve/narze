@@ -1,0 +1,618 @@
+/*
+ * The shared parts of the dashboard (#207), by the names the chosen design gives them: global, so every
+ * page uses the same ones and a component's own module always comes after. Page layouts are not here.
+ */
+
+/* words */
+.tx {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+
+.tx b,
+.tx small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx b {
+  font-weight: 550;
+  font-size: 0.9375rem;
+}
+
+.tx small {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.tx small[data-in] {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+.ptitle {
+  margin-bottom: 12px;
+  font-size: 1.375rem;
+}
+
+/* a page's title with that page's own link or tabs beside it, which add nothing to its height */
+.titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 12px;
+}
+
+.titlerow .ptitle {
+  margin: 0;
+}
+
+.titlerow > :not(.ptitle) {
+  margin-block: -8px;
+}
+
+.lead {
+  margin: 12px 0 4px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* a section's title with tabs at its end, or the tabs alone in its place; they add nothing to its height */
+.leadrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 1.225rem;
+  margin: 12px 0 4px;
+}
+
+.leadrow > .lead {
+  flex: none;
+  margin: 0;
+}
+
+.sub {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  text-wrap: balance;
+}
+
+.empty {
+  padding: 16px 0;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+/* small pictures */
+.ico {
+  display: inline-flex;
+  flex: none;
+}
+
+/* `false` is one that can be filled: it fades (DESIGN.md §7). */
+.ico[data-fill] svg path {
+  fill: transparent;
+  transition: fill var(--t1) var(--ease);
+}
+
+.ico[data-fill="true"] svg path {
+  fill: currentColor;
+}
+
+/* two icons in one place, one of them shown */
+.pair {
+  display: inline-grid;
+}
+
+.pair > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--t1) var(--ease),
+    scale var(--t1) var(--ease);
+}
+
+.pair[data-second="false"] > :last-child,
+.pair[data-second="true"] > :first-child {
+  opacity: 0;
+  scale: 0.8;
+}
+
+.bars {
+  display: inline-flex;
+  flex: none;
+  align-items: end;
+  gap: 2px;
+  width: 14px;
+  height: 14px;
+}
+
+.bars i {
+  flex: 1;
+  height: 100%;
+  background: var(--ink-2);
+  transform: scaleY(0.3);
+  transform-origin: bottom;
+  transition: background-color var(--t1) var(--ease);
+}
+
+.bars i:nth-child(2) {
+  transform: scaleY(0.7);
+}
+
+.bars[data-on="true"] i {
+  background: var(--accent);
+  animation: bar 900ms var(--ease-soft) infinite alternate;
+}
+
+.bars[data-on="true"] i:nth-child(2) {
+  animation-delay: -500ms;
+}
+
+.bars[data-on="true"] i:nth-child(3) {
+  animation-delay: -250ms;
+}
+
+/* Under the phone's open player. */
+main[inert] .bars i {
+  animation-play-state: paused;
+}
+
+@keyframes bar {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* buttons */
+.ib {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  transition:
+    background-color var(--t1) var(--ease),
+    color var(--t1) var(--ease),
+    transform var(--t1) var(--ease);
+}
+
+.ib[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.ib.line {
+  color: var(--ink);
+}
+
+.ib.line::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+}
+
+.ib:is(:disabled, [aria-disabled="true"]) {
+  color: var(--ink-3);
+}
+
+.play {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--bg);
+  transition: transform var(--t1) var(--ease);
+}
+
+.play[data-size="xl"] {
+  width: 76px;
+  height: 76px;
+}
+
+.play[data-size="md"] {
+  width: 48px;
+  height: 48px;
+}
+
+.play[data-size="sm"] {
+  width: 44px;
+  height: 44px;
+}
+
+.play:disabled {
+  background: var(--fill);
+  color: var(--ink-3);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform var(--t1) var(--ease),
+    background-color var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    color var(--t1) var(--ease);
+}
+
+.btn.slim {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 0.875rem;
+}
+
+.btn.ink {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.btn:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.text {
+  flex: none;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform var(--t1) var(--ease),
+    color var(--t1) var(--ease);
+}
+
+/* A link gets no centring of its own. */
+a.text {
+  display: inline-flex;
+  align-items: center;
+}
+
+/*
+ * A press (DESIGN.md §7). What has a shape of its own gives way as a whole, an icon with nothing round it by
+ * itself, and a whole row only darkens.
+ */
+:is(.ib.line, .play, .btn, .text, .tabs :is(button, a)):active:not(:disabled, [aria-disabled="true"]) {
+  transform: scale(0.96);
+}
+
+.ib .ico {
+  transition:
+    scale var(--t1) var(--ease),
+    translate var(--t1) var(--ease),
+    rotate var(--t1) var(--ease);
+}
+
+.skip:active:not(:disabled) .ico {
+  translate: 3px;
+}
+
+.restart:active:not(:disabled) .ico {
+  rotate: -40deg;
+}
+
+.ib:not(.line):active:not(:disabled, [aria-disabled="true"]) .ico {
+  scale: 0.88;
+}
+
+@media (hover: hover) {
+  .ib:hover:not(:disabled),
+  .btn:hover:not(.ink, :disabled) {
+    background: var(--fill);
+  }
+
+  .text:hover {
+    color: var(--ink);
+  }
+
+  .row:hover,
+  .tabs :is(button, a):hover:not(:disabled, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
+    background: var(--fill);
+  }
+}
+
+.row:has(> :is(a, button).hit:active) {
+  background: var(--press);
+}
+
+/* sliders: seek and volume */
+input[type="range"] {
+  --track: linear-gradient(to right, var(--accent) var(--p, 0%), var(--line) var(--p, 0%));
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: -8px 0;
+  background: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform var(--t1) var(--ease);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform var(--t1) var(--ease);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+
+input[type="range"]:active::-moz-range-thumb {
+  transform: scale(1.25);
+}
+
+input[type="range"]:disabled {
+  cursor: default;
+}
+
+input[type="range"]:disabled::-webkit-slider-thumb {
+  visibility: hidden;
+}
+
+input[type="range"]:disabled::-moz-range-thumb {
+  visibility: hidden;
+}
+
+/* a text field with an icon in front, and room for buttons at its end */
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 4px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.field:focus-within {
+  border-color: var(--accent);
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 2px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font-size: 1rem;
+  appearance: none;
+}
+
+.field input::placeholder {
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  opacity: 1;
+}
+
+.field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* one of a few */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+}
+
+.tabs :is(button, a) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform var(--t1) var(--ease),
+    background-color var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    color var(--t1) var(--ease);
+}
+
+.tabs :is(button, a)::after {
+  content: "";
+  position: absolute;
+  inset: -5px -3px;
+}
+
+.tabs :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* Too many for the line, they scroll in it. The padding is where a pill still takes a press, which would be cut off. Only
+   they lie over the rows beside them: over the title too, its letters would lose their subpixel edges. */
+.leadrow > .tabs {
+  position: relative;
+  z-index: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin: -14px -3px;
+  padding: 5px 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.leadrow > .tabs > * {
+  flex: none;
+}
+
+/* one song in a list */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--t1) var(--ease);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.hit {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.row .ib {
+  margin-inline: -4px;
+}
+
+.len {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+/* the song that plays, or none */
+.meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.marks {
+  display: flex;
+  margin-right: -10px;
+}
+
+.song {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  /* The marks over a cut third line of Thai are in the last pixel; no letter of the second reaches it. */
+  clip-path: inset(0 0 1px);
+}
+
+.by {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.idle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+/* Never cut, so without the clip, which would take the subpixel edges off its letters. */
+.idle .song {
+  clip-path: none;
+}
+
+.idle > div {
+  flex: 1;
+  min-width: 180px;
+}
+
+/*
+ * Arrivals (DESIGN.md §7), each time the box is shown: so for one box, never its rows, and not one with a
+ * transition of its own. What changes in place uses lib/use-fade.ts instead.
+ */
+.enter {
+  transition: opacity var(--t1) var(--ease);
+}
+
+.rise {
+  transition:
+    opacity var(--t1) var(--ease),
+    transform var(--t2) var(--ease);
+}
+
+@starting-style {
+  .enter {
+    opacity: 0;
+  }
+
+  .rise {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

@@ -1,0 +1,14 @@
+.home {
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+.waiting {
+  height: 64px;
+  margin-block: 8px;
+  border-radius: var(--r2);
+}
+
+.channel {
+  margin-top: 12px;
+}

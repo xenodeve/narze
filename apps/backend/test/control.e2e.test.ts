@@ -16,6 +16,7 @@ import {
   type PlayerCommand,
   PlayerCommandSchema,
   type PlayerSummary,
+  type PublishedVoiceChannelList,
   RedisKeys,
   SocketEvents,
   type VoiceChannelList,
@@ -33,8 +34,8 @@ const OTHER = "922000000000000002";
 const owner = { id: "320000000000000001", username: "owner", globalName: "Owner" };
 const member = { id: "320000000000000002", username: "member", globalName: "Member" };
 const relayed: PlayerCommand[] = [];
-/** What the fake Bot answers; tests change it. */
-let answer: Omit<CommandResult, "id"> = { ok: true };
+/** What the fake Bot answers; tests change it. null: it never answers. */
+let answer: Omit<CommandResult, "id"> | null = { ok: true };
 
 let discord: Awaited<ReturnType<typeof startFakeDiscord>>;
 let app: INestApplication;
@@ -43,7 +44,7 @@ let ownerSession: FakeSession;
 let memberSession: FakeSession;
 
 const summary = (s: PlayerSummary) => redis.set(RedisKeys.playerSummary(GUILD), JSON.stringify(s));
-const voiceUpdate = async (list: VoiceChannelList) => {
+const voiceUpdate = async (list: PublishedVoiceChannelList) => {
   await redis.set(RedisKeys.voiceChannels(GUILD), JSON.stringify(list));
   const event: GuildEvent = {
     type: GuildEventTypes.voiceUpdate,
@@ -71,6 +72,8 @@ const command = (socket: Socket, body: unknown, token = tokens.get(socket)) =>
     ok: boolean;
     reason?: string;
     error?: string;
+    undo?: string;
+    place?: number;
   }>;
 
 beforeAll(async () => {
@@ -91,7 +94,7 @@ beforeAll(async () => {
   botSide.on("message", (_c, raw) => {
     const cmd = PlayerCommandSchema.parse(JSON.parse(raw));
     relayed.push(cmd);
-    void redis.publish(Channels.botCommandResults, JSON.stringify({ id: cmd.id, ...answer }));
+    if (answer) void redis.publish(Channels.botCommandResults, JSON.stringify({ id: cmd.id, ...answer }));
   });
   for (const [user, isOwner] of [
     [owner, true],
@@ -147,6 +150,63 @@ describe("Control Permission on the server (#101)", () => {
     });
     answer = { ok: true };
     socket.close();
+  });
+
+  test("a Bot that never answers is a timeout; its late answer changes nothing, and the socket works on (#209)", async () => {
+    const socket = await signedIn(ownerSession);
+    const relayedNext = async (after: number) => {
+      while (relayed.length === after) await Bun.sleep(10);
+      return relayed.at(-1)?.id;
+    };
+    const answerTo = (id: string | undefined, result: Omit<CommandResult, "id">) =>
+      redis.publish(Channels.botCommandResults, JSON.stringify({ id, ...result }));
+    try {
+      answer = null;
+      const before = relayed.length;
+      expect(await command(socket, { action: "volume", volume: 43 })).toEqual({ ok: false, error: "timeout" });
+      expect(relayed.length).toBe(before + 1);
+      const late = relayed.at(-1)?.id;
+      expect(socket.connected).toBe(true);
+
+      // The next command waits for the Bot when the first one's answer finally comes.
+      const next = command(socket, { action: "volume", volume: 44 });
+      const id = await relayedNext(before + 1);
+      await answerTo(late, { ok: true, undo: "late" });
+      await answerTo(id, { ok: false, error: "voice-channel-required" });
+      expect(await next).toEqual({ ok: false, error: "voice-channel-required" });
+
+      answer = { ok: true };
+      expect(await command(socket, { action: "volume", volume: 45 })).toEqual({ ok: true });
+    } finally {
+      answer = { ok: true };
+      socket.close();
+    }
+  }, 15_000);
+
+  test("play now and its undo need Control Permission; the undo id goes back to who asked (#191)", async () => {
+    await summary({ playing: true, queueLength: 0, voiceChannelId: "80" });
+    await redis.hdel(RedisKeys.voiceStates(GUILD), member.id);
+    const now = { action: "play", query: "x", next: false, now: true, voiceChannelId: null };
+    const outsider = await signedIn(memberSession);
+    const before = relayed.length;
+    for (const body of [now, { action: "undo", id: "u1" }]) {
+      expect(await command(outsider, body)).toMatchObject({ ok: false, reason: "not-in-voice" });
+    }
+    expect(relayed.length).toBe(before);
+    outsider.close();
+
+    const socket = await signedIn(ownerSession);
+    try {
+      answer = { ok: true, undo: "u1", place: 8 };
+      expect(await command(socket, now)).toEqual({ ok: true, undo: "u1", place: 8 });
+      expect(relayed.at(-1)?.command).toMatchObject({ action: "play", now: true });
+      answer = { ok: false, error: "undo-changed" };
+      expect(await command(socket, { action: "undo", id: "u1" })).toEqual({ ok: false, error: "undo-changed" });
+      expect(relayed.at(-1)?.command).toEqual({ action: "undo", id: "u1" });
+    } finally {
+      answer = { ok: true };
+      socket.close();
+    }
   });
 
   test("an owner who handed the guild over loses owner rights on an open socket at once (#141)", async () => {
@@ -251,6 +311,50 @@ describe("Control Permission on the server (#101)", () => {
       reason: "in-bot-voice",
     });
     socket.close();
+  });
+
+  test("clients get the voice channels without a word on who cannot see them (#196)", async () => {
+    const lounge = { id: "80", name: "Lounge", members: [{ id: member.id, name: "Member", avatarUrl: null }] };
+    const socket = await signedIn(memberSession);
+    const pushed = new Promise((resolve) => socket.once(SocketEvents.voiceChannels, resolve));
+    await voiceUpdate([{ ...lounge, visibleToEveryMember: false }]);
+    expect(await Promise.race([pushed, Bun.sleep(2000).then(() => null)])).toEqual({
+      guildId: GUILD,
+      channels: [lounge],
+    });
+    socket.close();
+    const res = await fetch(`${url}/api/guilds/${GUILD}/voice-channels`, {
+      headers: { authorization: `Bearer ${memberSession.access_token}` },
+    });
+    expect(await res.json()).toEqual([lounge]);
+  });
+
+  test("a refused member is told the Bot's channel by name, unless it is hidden from someone (#207)", async () => {
+    const lounge = { id: "80", name: "Lounge", members: [] };
+    const read = async () => {
+      const res = await fetch(`${url}/api/guilds/${GUILD}/player`, {
+        headers: { authorization: `Bearer ${memberSession.access_token}` },
+      });
+      return ((await res.json()) as { permission: unknown }).permission;
+    };
+    await summary({ playing: true, queueLength: 0, voiceChannelId: "80" });
+    await redis.hset(RedisKeys.voiceStates(GUILD), member.id, "81");
+    const socket = await signedIn(memberSession);
+    try {
+      for (const [visibleToEveryMember, voice] of [
+        [true, { voice: "Lounge" }],
+        [false, {}],
+      ] as const) {
+        const pushed = new Promise((resolve) => socket.once(SocketEvents.permissionUpdate, resolve));
+        await voiceUpdate([{ ...lounge, visibleToEveryMember }]);
+        const refused = { canControl: false, reason: "other-voice", ...voice };
+        expect(await Promise.race([pushed, Bun.sleep(2000).then(() => null)])).toEqual({ guildId: GUILD, ...refused });
+        expect(await read()).toEqual(refused);
+      }
+    } finally {
+      await redis.hset(RedisKeys.voiceStates(GUILD), member.id, "80");
+      socket.close();
+    }
   });
 
   test("a change of hands reaches an open tab within 2 s (permission:update with the Bot's owner, #141)", async () => {

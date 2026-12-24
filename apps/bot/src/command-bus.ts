@@ -1,12 +1,14 @@
 import { Channels, type CommandResult, type PlayerCommand, PlayerCommandSchema, parseJson } from "@narze/shared";
 import type Redis from "ioredis";
-import type { Music, QueueEdit } from "./music/music";
+import type { Music, QueueEdit, UndoResult } from "./music/music";
 
 export interface CommandBusOptions {
   /** A dedicated connection: Redis subscriber mode blocks other commands on it. */
   subscriber: Redis;
   redis: Redis;
   music: Music;
+  /** Lavalink has a node to play on (the slash commands' gate). */
+  ready: () => boolean;
   /** Where notices go for a player started from the Dashboard (Music Channel arrives with #106). */
   textChannelFor: (guildId: string) => string | null;
 }
@@ -14,14 +16,16 @@ export interface CommandBusOptions {
 type Outcome = Omit<CommandResult, "id">;
 const ok: Outcome = { ok: true };
 const fail = (error: string): Outcome => ({ ok: false, error });
-const edited = (result: QueueEdit): Outcome => (result === "ok" ? ok : fail(result));
+const edited = (result: QueueEdit | UndoResult): Outcome => (result === "ok" ? ok : fail(result));
 
 /**
  * Carries out commands the Backend relays (#101). Control Permission was already decided there;
  * this side only checks that the Player can do what was asked, and answers every command by id.
  */
-export async function startCommandBus({ subscriber, redis, music, textChannelFor }: CommandBusOptions) {
+export async function startCommandBus({ subscriber, redis, music, ready, textChannelFor }: CommandBusOptions) {
   async function execute({ guildId, actor, command }: PlayerCommand): Promise<Outcome> {
+    // Tried anyway, a pause would take hold in the Bot alone and hold the song when the node is back.
+    if (!ready()) return fail("not-ready");
     const status = music.status(guildId);
     if (command.action === "play") {
       // The Backend names the requester's own channel for non-owners: if a Player started meanwhile in
@@ -38,8 +42,16 @@ export async function startCommandBus({ subscriber, redis, music, textChannelFor
         query: command.query,
         requester: actor,
         next: command.next,
+        skipplay: command.now,
       });
-      return result.kind === "error" ? fail(result.reason) : ok;
+      if (result.kind === "error") return fail(result.reason);
+      const place =
+        result.kind === "queued"
+          ? result.position
+          : result.kind === "playlist" && !result.started
+            ? result.firstPosition
+            : undefined;
+      return { ok: true, undo: result.undo, place };
     }
     if (!status) return fail("no-player");
     switch (command.action) {
@@ -70,6 +82,8 @@ export async function startCommandBus({ subscriber, redis, music, textChannelFor
         return (await music.clear(guildId)) ? ok : fail("no-player");
       case "playNow":
         return edited(await music.playNow(guildId, command.index, command.uri));
+      case "undo":
+        return edited(await music.undo(guildId, command.id));
     }
   }
 

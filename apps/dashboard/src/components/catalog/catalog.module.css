@@ -1,186 +1,309 @@
 .search {
   display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-
-.field {
-  position: relative;
-}
-
-/* Field (DESIGN.md): 48px pill input on the surface. */
-.input {
-  width: 100%;
-  height: 48px;
-  padding: 0 44px 0 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-
-@media (hover: hover) {
-  .input:hover {
-    border-color: var(--ink-3);
-  }
-}
-
-.orb {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  display: grid;
-}
-
-.top {
-  display: grid;
-  gap: 8px;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--r3);
-  background: var(--surface);
-}
-
-.kicker,
-.note {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-}
-
-.topName {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.topName a {
-  color: inherit;
-}
-
-/* Primary buttons are ink-filled, not blue (DESIGN.md §2 rule 2; white on the dark accent is 2.6:1). */
-.primary {
-  justify-self: start;
-  height: 44px;
-  padding: 0 18px;
-  border: 1px solid var(--ink);
-  border-radius: var(--r-pill);
-  background: var(--ink);
-  color: var(--bg);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    transform var(--t1) var(--ease),
-    opacity var(--t1) var(--ease);
-}
-
-.primary:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.heading {
-  margin: 8px 0 8px;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-/* Row (DESIGN.md): hairline-ruled list rows. */
-.list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto auto auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  min-height: 60px;
-  border-bottom: 1px solid var(--line);
-  animation: row 360ms var(--ease) both;
-}
-
-@keyframes row {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-
-.art {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r1);
-  background: color-mix(in srgb, var(--ink) 12%, var(--bg));
-  color: var(--ink-2);
-  object-fit: cover;
-}
-
-.text {
-  display: grid;
   min-width: 0;
 }
 
-.title,
-.cardName {
+.search > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* The sources are pills, not words: a line as high as they are, with room to the songs under it. */
+.search > .sources {
+  min-height: 36px;
+  margin: 4px 0 12px;
+}
+
+.sources > [data-empty] {
+  visibility: hidden;
+}
+
+/* More of them than fit: the side they go on fades out. */
+.sources[data-more] > :global(.tabs) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--start, 0px),
+    #000 calc(100% - var(--end, 0px)),
+    transparent
+  );
+}
+
+.sources[data-more~="start"] {
+  --start: 28px;
+}
+
+.sources[data-more~="end"] {
+  --end: 28px;
+}
+
+/* The search page on a wide screen, where margins and not a gap set its parts apart. */
+@media (min-width: 901px) {
+  .search[data-top],
+  .search[data-top] > section:not(.tophit) {
+    display: block;
+  }
+
+  .search[data-top] > .field {
+    margin-bottom: 10px;
+  }
+
+  .search[data-top] > .tips {
+    margin-bottom: 8px;
+  }
+}
+
+/*
+ * The field at the bottom (#198). The box it scrolls in is a flex column: this fills it, however little
+ * there is to show. Not a grid, whose sticky items stay in their own row.
+ */
+.search[data-field-last] {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 0;
+}
+
+.search[data-field-last] > .field {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  order: 1;
+  gap: 10px;
+  /* Across the whole width of that box. */
+  margin: auto calc(var(--px) * -1) 0;
+  padding: 10px var(--px) calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+/* Margins do not meet in a flex column: the larger of the two is enough. */
+.search[data-field-last] > :is(.tophit, .slot) + .sources {
+  margin-top: 0;
+}
+
+/* A search that runs while there are results: before the button that empties the field, which stays in its place. */
+.again {
+  position: relative;
+  width: 0;
+  height: 20px;
+  margin-left: -10px;
+}
+
+.again > * {
+  position: absolute;
+  right: 44px;
+}
+
+:global(.field):has(> .again) > input {
+  padding-right: 30px;
+}
+
+/* Several names in one end in "…": the words to try are one short line. */
+.tips > button {
+  max-width: min(180px, 100%);
+}
+
+.tips span {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.sub,
-.time {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--ink-2);
-  font-size: 0.8125rem;
+/* Laid out by the search, with its gaps. */
+.idle:not([hidden]) {
+  display: contents;
 }
 
-/* Badge (DESIGN.md): mono pill in the neutral tone. */
-.badge {
-  padding: 1px 8px;
-  border: 1px solid color-mix(in srgb, var(--ink-3) 55%, transparent);
-  border-radius: var(--r-pill);
-  font-size: 0.6875rem;
-  white-space: nowrap;
-}
-
-.play {
+/* The best match (#190). */
+.search .tophit {
   position: relative;
   display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-2);
-  cursor: pointer;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 14px;
+  margin: 8px 0 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-stage);
+  background: var(--surface);
 }
 
-@media (hover: hover) {
-  .play:hover {
-    background: var(--fill);
-    color: var(--ink);
+.tophit > :first-child {
+  grid-row: 1 / span 3;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.tophit > :first-child:not(.round) {
+  border-radius: var(--r3);
+}
+
+.info {
+  display: contents;
+}
+
+.info > * {
+  grid-column: 2;
+}
+
+.info > :global(.song) {
+  align-self: end;
+  font-size: 1.1875rem;
+  line-height: 1.35;
+}
+
+.info > :global(.song) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* One line of letters is under 44px: an album's or artist's whole card opens its page. */
+.info > :global(.song) a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+/* Which a clip on the words would cut away (ui.css). */
+.info > :global(.song):has(a) {
+  clip-path: none;
+}
+
+/* Inside the letters' box: the clamp clips anything outside it. */
+.info > :global(.song) a:focus-visible {
+  outline-offset: -2px;
+}
+
+.info :global(.sub .num) {
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.info > .acts {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.acts :global(.btn) {
+  min-height: 52px;
+  padding: 0 8px;
+  font-size: 1rem;
+}
+
+.acts :global(.text),
+.acts :global(.btn):not(:global(.btn) ~ *):not(:has(~ :global(.btn))) {
+  grid-column: 1 / -1;
+}
+
+.acts :global(.text) {
+  order: 1;
+  text-align: center;
+}
+
+.info > :global(.by) {
+  align-self: start;
+}
+
+.info > .acts + :global(.by) {
+  grid-column: 1 / -1;
+}
+
+.wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+}
+
+.search > .wait {
+  min-height: 272px;
+}
+
+/* In place of the best match, over one that is not seen. */
+.slot {
+  display: grid;
+  margin: 8px 0 16px;
+}
+
+.slot > * {
+  grid-area: 1 / 1;
+  place-self: center;
+  text-align: center;
+}
+
+.search .slot > .tophit {
+  place-self: stretch;
+  margin: 0;
+  visibility: hidden;
+}
+
+@media (min-width: 901px) {
+  .search .tophit {
+    grid-template-columns: clamp(140px, 17vw, 208px) minmax(0, 1fr);
+    gap: 24px;
+    padding: 16px;
+  }
+
+  .tophit > :first-child {
+    grid-row: auto;
+  }
+
+  .info {
+    display: block;
+  }
+
+  .info > :global(.song) {
+    font-size: 1.625rem;
+  }
+
+  .info > .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 16px 0 10px;
+  }
+
+  .acts :global(.btn) {
+    padding: 0 20px;
+    font-size: 0.9375rem;
+  }
+
+  .acts :global(.btn.ink) {
+    padding: 0 28px;
+    font-size: 1.0625rem;
   }
 }
 
+/* A small laptop, with the Queue beside the page. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .search .tophit {
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    padding: 14px;
+  }
+
+  .info > :global(.song) {
+    font-size: 1.25rem;
+  }
+}
+
+/* Also on the pages these cards lead to. */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .card {
@@ -212,23 +335,20 @@
   border-radius: var(--r2);
 }
 
-.error {
-  margin: 0;
-  color: var(--danger);
+/* The head of an artist's, an album's or a channel's page. */
+.name {
+  margin-bottom: 2px;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 520px) {
-  .row {
-    grid-template-columns: 40px minmax(0, 1fr) auto auto;
-  }
-
-  .time {
-    display: none;
-  }
+.whole {
+  margin: 12px 0 4px;
 }
 
-/* #157: a source that is not ready yet. */
-.soon {
+.about {
+  max-width: 60ch;
+  margin-top: 8px;
   color: var(--ink-2);
-  font-size: 0.85em;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }

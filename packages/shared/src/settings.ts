@@ -36,7 +36,7 @@ export const AvatarOutfitSchema = z.object({
   accessoryColor: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
-    .default("#1d1d1f"),
+    .default("#27272b"),
 });
 export type AvatarOutfit = z.infer<typeof AvatarOutfitSchema>;
 export const DEFAULT_OUTFIT: AvatarOutfit = AvatarOutfitSchema.parse({});

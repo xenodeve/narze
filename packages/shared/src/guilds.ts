@@ -3,11 +3,15 @@ import { AvatarOutfitSchema } from "./settings";
 
 const snowflake = z.string().regex(/^\d+$/);
 
+/** The current track's title for the server list (#207); null with none, absent from an older Bot. */
+const songTitle = z.string().nullable().optional();
+
 /** What the Bot publishes about one Guild's Player; enough for badges, not the full Player State. */
 export const PlayerSummarySchema = z.object({
   playing: z.boolean(),
   queueLength: z.number().int().nonnegative(),
   voiceChannelId: snowflake.nullable(),
+  title: songTitle,
 });
 export type PlayerSummary = z.infer<typeof PlayerSummarySchema>;
 
@@ -23,7 +27,13 @@ export const GuildSummarySchema = z.object({
   memberCount: z.number().int().nonnegative().nullable(),
   playing: z.boolean(),
   queueLength: z.number().int().nonnegative(),
+  title: songTitle,
   badge: PermissionBadgeSchema,
+  /**
+   * Whether the user this summary is for is in a voice channel there (#193); never about anyone else.
+   * As of when it was built: joining or leaving voice sends no new summary.
+   */
+  inVoice: z.boolean(),
   /** The Guild's Bot Avatar outfit (#106); absent until the Bot has created its settings. */
   avatar: AvatarOutfitSchema.optional(),
 });
@@ -70,6 +80,9 @@ export interface ControlPermission {
   badge: PermissionBadge;
 }
 
+/** A user's Control Permission as their Dashboard gets it. `voice` names the Bot's channel, which they are to join. */
+export type PermissionView = Pick<ControlPermission, "canControl" | "reason"> & { voice?: string };
+
 /** The Control Permission ladder (CONTEXT.md), evaluated in order. */
 export function controlPermission(input: ControlPermissionInput): ControlPermission {
   if (input.isServerOwner) return { canControl: true, reason: "server-owner", badge: "owner" };
@@ -85,7 +98,7 @@ export function controlPermission(input: ControlPermissionInput): ControlPermiss
     : { canControl: false, reason: "other-voice", badge: "view-only" };
 }
 
-/** Spec #91: may the signed-in user start playback in a Mutual Guild, and why (Select Server modal). */
+/** Spec #91: may the signed-in user start playback in a Mutual Guild, and why (server picker). */
 export const PlayPermissionSchema = z.object({
   guildId: z.string(),
   name: z.string(),

@@ -1,0 +1,30 @@
+/* As high as the window, so that the song is in the middle of it. */
+.view {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 40px - var(--dock-h));
+}
+
+.view > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The two layouts of columns have the page's edges for themselves, and each column scrolls on its own (#199). */
+.whole {
+  height: 100dvh;
+  margin: -20px calc(var(--gutter) * -1);
+}
+
+/* What is wrong with the Bot, over the song; no space while nothing is. */
+.view > [role="status"]:first-child > * {
+  margin-bottom: 16px;
+}
+
+.view:has(> [role="status"]:first-child > *) {
+  --above: 120px;
+}
+
+.whole > [role="status"]:first-child > * {
+  margin: 20px var(--gutter) 0;
+}

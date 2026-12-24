@@ -67,19 +67,25 @@ test.afterAll(async () => {
   await redis.quit();
 });
 
+// Room for the whole song under the offline Bot's card: a low stage leaves out who asked.
+test.use({ viewport: { width: 1280, height: 900 } });
+
 test("a track started elsewhere shows on every open tab within 1 s, and the server row leads here", async ({
   page,
   context,
 }) => {
   await signInThroughPopup(page, "Frank");
-  await page.getByRole("link", { name: "Now Playing Club" }).click();
+  await page
+    .getByRole("navigation", { name: "เซิร์ฟเวอร์ของคุณ" })
+    .getByRole("button", { name: /Now Playing Club/ })
+    .click();
   await expect(page).toHaveURL(`/guilds/${GUILD}`);
-  expect(await page.evaluate(() => localStorage.getItem("narze.lastGuild"))).toBe(GUILD);
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("narze.lastGuild"))).toBe(GUILD);
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
 
   const second = await context.newPage();
   await second.goto(`/guilds/${GUILD}`);
-  await expect(second.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(second.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
 
   await botPublishes(state("Lemon"));
   await expect(page.getByTestId("now-title")).toHaveText("Lemon", { timeout: 1000 });
@@ -112,7 +118,7 @@ test("an Idle Player with 24/7 shows as waiting in voice, not as no Player (#103
   await botPublishes(state("Last Song"));
   await expect(page.getByTestId("now-title")).toHaveText("Last Song");
   await botPublishes(state("", { current: null, twentyFourSeven: true, positionMs: 0 }));
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(page.getByTestId("idle-247")).toHaveText("24/7 · บอทรออยู่ในห้องเสียง");
 });
 
@@ -124,6 +130,22 @@ test("a Player being restored after a Bot restart says so until it plays (#103)"
   await botPublishes(state("Restored Song"));
   await expect(page.getByTestId("now-title")).toHaveText("Restored Song");
   await expect(page.getByTestId("recovering")).toHaveCount(0);
+});
+
+test("a song whose Lavalink went away stands still and says it is coming back, after a reload too (#209)", async ({
+  page,
+}) => {
+  await signInThroughPopup(page, "Frank");
+  await page.goto(`/guilds/${GUILD}`);
+  await botPublishes(state("Waiting Song", { positionMs: 60_000, paused: true, recovering: true }));
+  await expect(page.getByTestId("now-title")).toHaveText("Waiting Song");
+  await expect(page.getByTestId("voice-status")).toHaveText("เสียงหลุด กำลังต่อใหม่…");
+  await expect(page.getByTestId("elapsed")).toHaveText("1:00");
+  await page.reload();
+  await expect(page.getByTestId("voice-status")).toHaveText("เสียงหลุด กำลังต่อใหม่…");
+  await botPublishes(state("Waiting Song", { positionMs: 60_000 }));
+  await expect(page.getByTestId("voice-status")).toHaveCount(0);
+  await expect(page.getByTestId("elapsed")).toHaveText(/^1:0[1-9]$/);
 });
 
 test("a voice drop shows while the Bot reconnects, and clears when it is back (#103, spec #28)", async ({ page }) => {

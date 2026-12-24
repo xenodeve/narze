@@ -2,7 +2,7 @@ import { setFakeDiscordUser } from "@narze/fake-discord";
 import { Channels, DEFAULT_REDIS_URL, GuildEventTypes, type PlayerState, RedisKeys } from "@narze/shared";
 import { expect, test } from "@playwright/test";
 import Redis from "ioredis";
-import { signInThroughPopup, stubDiscordCdn } from "./support";
+import { currentGuild, signInThroughPopup, stubDiscordCdn } from "./support";
 
 const G_PLAY = "949000000000000001";
 const G_IDLE = "949000000000000002";
@@ -66,6 +66,8 @@ test("signed out, every prompt to sign in has the button (#176)", async ({ page 
   await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
+  await page.goto("/settings");
+  await expect(page.getByRole("main").getByRole("button", { name: "เข้าสู่ระบบด้วย Discord" })).toBeVisible();
 });
 
 test("the stage drops dead controls when idle, says why shuffle is off, and speaks Thai for a missing artist (#176)", async ({
@@ -79,17 +81,22 @@ test("the stage drops dead controls when idle, says why shuffle is off, and spea
   await signInThroughPopup(page, "Sol");
 
   await page.goto(`/guilds/${G_IDLE}`);
-  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่นอยู่" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" })).toBeVisible();
   await expect(page.getByRole("group", { name: "ควบคุมการเล่น" })).toHaveCount(0);
-  await expect(page.getByLabel("ชื่อเพลงหรือลิงก์")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "เพิ่มเพลง ค้นหาหรือวางลิงก์" })).toBeVisible();
 
   await page.goto(`/guilds/${G_PLAY}`);
   await expect(page.getByText("ไม่ทราบชื่อศิลปิน")).toBeVisible();
   await expect(page.getByRole("button", { name: "สลับคิว" })).toHaveAttribute("title", /อย่างน้อย 2 เพลง/);
 
-  // Home offers the way back to the last server.
+  await expect(currentGuild(page)).toContainText("Busy Room");
+  // Home, a phone's page (#186), offers the way back to the current server.
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("link", { name: /กลับไปที่ Busy Room/ }).click();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: /Busy Room/ })
+    .click();
   await expect(page).toHaveURL(`/guilds/${G_PLAY}`);
 });
 

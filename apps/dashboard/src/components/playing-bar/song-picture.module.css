@@ -1,0 +1,16 @@
+/* Drawn as a Cover: nothing behind it, and its own round corners. */
+div.picture {
+  flex: none;
+  overflow: visible;
+  background: none;
+}
+
+.picture > * {
+  border-radius: inherit;
+}
+
+/* The first one is not news. */
+.picture > img:only-child {
+  opacity: 1;
+  transition: none;
+}
