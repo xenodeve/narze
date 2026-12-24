@@ -129,6 +129,11 @@
   content: "";
 }
 
+/* Which a clip on the words would cut away (ui.css). */
+.info > :global(.song):has(a) {
+  clip-path: none;
+}
+
 /* Inside the letters' box: the clamp clips anything outside it. */
 .info > :global(.song) a:focus-visible {
   outline-offset: -2px;
