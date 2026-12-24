@@ -234,10 +234,11 @@ export function PhonePlayer({
   useEffect(() => {
     if (focused.current === open) return;
     focused.current = open;
-    if (!open) setAdding(false);
+    // With the music gone nobody folded it: a song may still be picked (#189).
+    if (!open && !leaving) setAdding(false);
     const target = open ? sheet.current : root.current?.querySelector<HTMLElement>("[data-unfold]");
     target?.focus({ preventScroll: true });
-  }, [open, setAdding]);
+  }, [open, leaving, setAdding]);
 
   // Escape puts the Queue away, then folds the player, once nothing that opened over them is left to close.
   const voiceOpen = useVoiceSheetOpen();
