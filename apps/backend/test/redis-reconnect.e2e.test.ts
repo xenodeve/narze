@@ -1,6 +1,5 @@
 import "reflect-metadata";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { connect, createServer, type Socket as TcpSocket } from "node:net";
 import { startFakeDiscord } from "@narze/fake-discord";
 import {
   FAKE_DISCORD_PORT,
@@ -23,55 +22,25 @@ import type { INestApplication } from "@nestjs/common";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
 import { io } from "socket.io-client";
+import { startRedisLink } from "../../../packages/shared/test/redis-link";
+import { createGuildRegistry } from "../../bot/src/guild-registry";
+import { createPlayerPublisher } from "../../bot/src/music/player-state";
+import { watchRedis } from "../../bot/src/redis-watch";
+import { detectRuntimeMode, subscriberOf } from "../../bot/src/runtime-mode";
 import { createApp } from "../src/app";
 
 const REDIS_URL = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
-/** The Bot's own connections, which the outage does not touch. */
+/** What is really in Redis, outage or not. */
 const redis = new Redis(REDIS_URL);
-const botSide = new Redis(REDIS_URL);
 const GUILD = "927000000000000001";
 const owner = { id: "327000000000000001", username: "owner209", globalName: "Owner" };
 
-/** The Backend's way to Redis, which a test can cut: the shared Redis itself keeps running. */
-async function startRedisLink() {
-  const target = new URL(REDIS_URL);
-  const open = new Set<TcpSocket>();
-  let up = true;
-  const server = createServer((near) => {
-    if (!up) return near.destroy();
-    const far = connect(Number(target.port || 6379), target.hostname);
-    for (const [from, to] of [
-      [near, far],
-      [far, near],
-    ] as const) {
-      open.add(from);
-      from.on("error", () => from.destroy());
-      from.on("close", () => {
-        open.delete(from);
-        to.destroy();
-      });
-      from.pipe(to);
-    }
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as { port: number };
-  const url = new URL(REDIS_URL);
-  url.hostname = "127.0.0.1";
-  url.port = String(port);
-  return {
-    url: url.toString(),
-    cut() {
-      up = false;
-      for (const socket of open) socket.destroy();
-    },
-    restore() {
-      up = true;
-    },
-    stop: () => server.close(),
-  };
-}
-
 let link: Awaited<ReturnType<typeof startRedisLink>>;
+/** The Bot has one Redis with the Backend, so an outage is one for both. */
+let botLink: Awaited<ReturnType<typeof startRedisLink>>;
+let bot: Redis;
+let botEar: Redis;
+let playing: PlayerState;
 let discord: Awaited<ReturnType<typeof startFakeDiscord>>;
 let app: INestApplication;
 let url: string;
@@ -81,8 +50,9 @@ const supabase = localSupabase();
 const authorization = () => ({ authorization: `Bearer ${session.access_token}` });
 const within = <T>(ms: number, wanted: Promise<T>) => Promise.race([wanted, Bun.sleep(ms).then(() => null)]);
 
+/** The Bot's Player has another song: published as the Bot does, which an outage refuses. */
 const announce = async (title: string, revision: number) => {
-  const state: PlayerState = {
+  playing = {
     guildId: GUILD,
     current: {
       uri: `https://music.youtube.com/watch?v=${title}`,
@@ -105,17 +75,18 @@ const announce = async (title: string, revision: number) => {
     lastSeekAt: null,
     voiceChannelId: "80",
   };
-  await redis.set(RedisKeys.playerState(GUILD), JSON.stringify(state));
-  const event: GuildEvent = {
-    type: GuildEventTypes.playerState,
-    guildId: GUILD,
-    revision,
-    sequence: revision,
-    ts: Date.now(),
-    data: state,
-  };
-  await redis.publish(Channels.guildEvents, JSON.stringify(event));
+  await createPlayerPublisher(bot).publish(playing);
 };
+
+/** This Guild's keys, as after a Redis that comes back without its data. */
+const forget = () =>
+  redis
+    .multi()
+    .srem(RedisKeys.botGuilds, GUILD)
+    .hdel(RedisKeys.botMemberCounts, GUILD)
+    .hdel(RedisKeys.botGuildOwners, GUILD)
+    .del(RedisKeys.playerState(GUILD), RedisKeys.playerSummary(GUILD))
+    .exec();
 
 const shownTitle = async () => {
   const res = await fetch(`${url}/api/guilds/${GUILD}/player`, { headers: authorization() });
@@ -123,7 +94,8 @@ const shownTitle = async () => {
 };
 
 beforeAll(async () => {
-  link = await startRedisLink();
+  link = await startRedisLink(REDIS_URL);
+  botLink = await startRedisLink(REDIS_URL);
   discord = await startFakeDiscord({ port: FAKE_DISCORD_PORT, hostname: "0.0.0.0" });
   app = await createApp({
     redisUrl: link.url,
@@ -133,12 +105,29 @@ beforeAll(async () => {
   });
   await app.listen(0);
   url = await app.getUrl();
-  await redis.sadd(RedisKeys.botGuilds, GUILD);
+  const connected = (await detectRuntimeMode(botLink.url, 1500)).redis;
+  if (!connected) throw new Error("no Redis");
+  bot = connected;
+  const registry = createGuildRegistry(bot);
+  const publisher = createPlayerPublisher(bot);
+  // This database is the developer's too: only this Guild is written, never the whole list.
+  const write = () => registry.add({ id: GUILD, memberCount: 2, ownerId: owner.id, voice: [] });
+  watchRedis({
+    redis: bot,
+    registry: { replace: write },
+    publisher: { sweep: async () => {} },
+    music: { guildIds: () => [GUILD], republish: () => publisher.publish(playing) },
+    guilds: () => [],
+    channels: async () => {},
+    log: { log: () => {}, warn: console.warn },
+  });
+  await write();
   await redis.del(RedisKeys.playerState(GUILD));
-  await botSide.subscribe(Channels.botCommands);
-  botSide.on("message", (_channel, raw) => {
+  botEar = subscriberOf(bot);
+  await botEar.subscribe(Channels.botCommands);
+  botEar.on("message", (_channel, raw) => {
     const { id, guildId } = JSON.parse(raw) as { id: string; guildId: string };
-    if (guildId === GUILD) void redis.publish(Channels.botCommandResults, JSON.stringify({ id, ok: true }));
+    if (guildId === GUILD) void bot.publish(Channels.botCommandResults, JSON.stringify({ id, ok: true }));
   });
   session = await signInWithFakeDiscord(supabase, owner, [{ id: GUILD, name: "Outage", icon: null, owner: true }]);
   const sync = await fetch(`${url}/api/me/sync`, {
@@ -153,18 +142,19 @@ afterAll(async () => {
   link?.restore();
   await app?.close();
   link?.stop();
+  bot?.disconnect();
+  botEar?.disconnect();
+  botLink?.stop();
   discord?.stop();
   if (session) {
     const admin = createClient(supabase.url, supabase.secretKey, { auth: { persistSession: false } });
     await admin.auth.admin.deleteUser(session.user.id);
   }
-  await redis.srem(RedisKeys.botGuilds, GUILD);
-  await redis.del(RedisKeys.playerState(GUILD));
-  await botSide.quit();
+  await forget();
   await redis.quit();
 });
 
-describe("Redis drops and returns under a running Backend (#209)", () => {
+describe("Redis drops and returns under a running Bot and Backend (#209)", () => {
   test("events, Bot status and command answers arrive again, and a song missed meanwhile is shown", async () => {
     const socket = io(url, { transports: ["websocket"], auth: { token: session.access_token } });
     try {
@@ -173,15 +163,24 @@ describe("Redis drops and returns under a running Backend (#209)", () => {
       await Bun.sleep(50);
       expect(await shownTitle()).toBe("before");
 
-      const readAgain = new Promise((resolve) => socket.once(SocketEvents.sessionReady, () => resolve("told")));
+      const readAgain = new Promise<string>((resolve) =>
+        socket.on(SocketEvents.sessionReady, async () => {
+          const title = await shownTitle().catch(() => undefined);
+          if (title) resolve(title);
+        }),
+      );
       const online = new Promise<BotStatusPayload>((resolve) =>
         socket.on(SocketEvents.botStatus, (p: BotStatusPayload) => {
           if (p.status === "online") resolve(p);
         }),
       );
       link.cut();
-      await announce("during", 2);
+      botLink.cut();
+      while (bot.status === "ready") await Bun.sleep(5);
+      await expect(announce("during", 2)).rejects.toThrow();
       await Bun.sleep(300);
+      await forget();
+      const told = new Promise((resolve) => socket.once(SocketEvents.sessionReady, () => resolve("told")));
       link.restore();
 
       const beat: BotHeartbeat = { botId: owner.id, at: Date.now(), mode: "connected", guilds: 1, version: "t" };
@@ -190,9 +189,11 @@ describe("Redis drops and returns under a running Backend (#209)", () => {
       clearInterval(beating);
       expect(status).toMatchObject({ status: "online" });
 
-      // No event will say it again until the song changes: the open tab has to read it.
-      expect(await within(1000, readAgain)).toBe("told");
-      expect(await shownTitle()).toBe("during");
+      expect(await within(1000, told)).toBe("told");
+
+      // The Bot returns after the Backend: only now is there something right to read, and the tab is told again.
+      botLink.restore();
+      expect(await within(8000, readAgain)).toBe("during");
 
       const live = new Promise<GuildEvent>((resolve) => socket.once(SocketEvents.playerEvent, resolve));
       await announce("after", 3);

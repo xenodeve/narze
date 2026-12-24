@@ -20,6 +20,8 @@ export const Channels = {
   botAdminQueries: "bot:admin-queries",
   /** Bot → Backend: an AdminQueryResult (#111). */
   botAdminResults: "bot:admin-results",
+  /** Bot → Backend, without data: Redis was away, and every key the Bot keeps there is written again (#209). */
+  botKeysWritten: "bot:keys-written",
 } as const;
 
 /** Redis keys the Bot writes and the Backend reads (ADR-0002). Never authoritative: the Bot rebuilds them on ready. */

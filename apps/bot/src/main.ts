@@ -38,6 +38,7 @@ import { createPlayerPublisher, type PlayerPublisher } from "./music/player-stat
 import { createSnapshotStore } from "./music/queue-snapshot";
 import { createSpotify } from "./music/spotify";
 import { createYouTube } from "./music/youtube";
+import { watchRedis } from "./redis-watch";
 import { detectRuntimeMode, subscriberOf } from "./runtime-mode";
 import { createGuildSettings, createSupabaseSettingsStore, inviterOf, WELCOME } from "./settings/guild-settings";
 import {
@@ -271,6 +272,25 @@ const voiceSnapshotOf = (guild: Guild): GuildVoiceSnapshot => ({
     .filter((v) => v.channelId)
     .map((v) => [v.id, v.channelId as string] as [string, string]),
 });
+
+if (redis && registry && publisher) {
+  watchRedis({
+    redis,
+    registry,
+    publisher,
+    music,
+    guilds: () => (client.isReady() ? client.guilds.cache.map(voiceSnapshotOf) : null),
+    channels: () =>
+      Promise.all(
+        client.guilds.cache.map((guild) =>
+          Promise.all([
+            registry.voiceChannels(guild.id, publicVoiceChannels(guild)),
+            registry.textChannels(guild.id, sendableTextChannels(guild)),
+          ]),
+        ),
+      ),
+  });
+}
 
 client.once("clientReady", async (ready) => {
   console.log(`[bot] logged in as ${ready.user.tag}`);

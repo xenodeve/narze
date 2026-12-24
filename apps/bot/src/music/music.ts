@@ -882,6 +882,13 @@ export function createMusic({
       await Promise.all([...lavalink.players.values()].map((p) => serial(p.guildId, () => bringBack(p))));
     },
 
+    guildIds: () => [...lavalink.players.keys()],
+
+    /** Publishes every Player as it is now: Redis was away, and what was published meanwhile is lost (#209). */
+    async republish(): Promise<void> {
+      await Promise.all([...lavalink.players.values()].map(publish));
+    },
+
     /** Writes every Player's snapshot with its current position (shutdown, and every few seconds). */
     async flush(): Promise<void> {
       await Promise.all([...lavalink.players.values()].map(save));
