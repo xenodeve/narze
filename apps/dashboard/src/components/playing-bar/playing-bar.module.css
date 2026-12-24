@@ -12,14 +12,11 @@
   border-top: 1px solid var(--line);
 }
 
-/* As wide as the shell above it. */
 .now {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.7fr);
   align-items: center;
   gap: 24px;
-  max-width: var(--max);
-  margin-inline: auto;
   padding: 8px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
   background: var(--bg);
 }
@@ -33,12 +30,6 @@
   content: "";
   position: absolute;
   inset: -8px 0 0;
-}
-
-@media (min-width: 1441px) {
-  .now {
-    border-inline: 1px solid var(--line);
-  }
 }
 
 .strip {

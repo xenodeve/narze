@@ -35,7 +35,7 @@
   --nav-h: 0px;
   --side-w: 224px;
   --queue-w: minmax(300px, 360px);
-  --max: 1440px;
+  --max: 1360px;
   /* What is docked to the bottom edge: the bottom menu on a phone (#185), and the playing bar above
      it while there is one (#187). Whatever must clear them uses --dock-h. */
   --menu-h: 0px;

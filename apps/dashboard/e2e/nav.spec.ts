@@ -320,6 +320,24 @@ for (const width of [320, 390, 1024, 1440]) {
   });
 }
 
+test("the columns reach both edges of a wide window, and a page's rows stay readable (#207)", async ({ page }) => {
+  await stubDiscordCdn(page);
+  await setFakeDiscordUser(nina, TWO);
+  await signInThroughPopup(page, "Nina");
+  await page.goto("/search");
+  const queue = page.locator("[data-queue-column]");
+  await expect(queue).toBeVisible();
+  for (const width of [1920, 2560]) {
+    await page.setViewportSize({ width, height: 950 });
+    const menu = await page.getByRole("navigation", { name: "เมนูหลัก" }).boundingBox();
+    const column = await queue.boundingBox();
+    expect(menu?.x, `menu at ${width}px`).toBeLessThanOrEqual(1);
+    expect((column?.x ?? 0) + (column?.width ?? 0), `Queue at ${width}px`).toBeGreaterThanOrEqual(width - 1);
+    const field = await page.locator("main").getByRole("combobox").or(page.locator("main input")).first().boundingBox();
+    expect(field?.width, `rows at ${width}px`).toBeLessThanOrEqual(1360);
+  }
+});
+
 test("on a screen too short for the left menu it scrolls, so every server and Settings stay reachable (#185)", async ({
   page,
 }) => {

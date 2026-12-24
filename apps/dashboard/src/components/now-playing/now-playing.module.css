@@ -69,6 +69,17 @@
   animation-delay: 60ms;
 }
 
+/* A wide window has room for a larger picture. */
+@media (min-width: 1600px) {
+  .stage {
+    max-width: 560px;
+  }
+
+  .art {
+    width: min(100%, 50dvh, max(120px, 100dvh - 426px - var(--above, 0px)));
+  }
+}
+
 /* Split screen: its column is narrow. */
 .stage[data-layout="split"] .art {
   width: 100%;

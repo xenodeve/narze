@@ -30,10 +30,10 @@ The full `:root` block is in the appendix and lives in code at `apps/dashboard/s
 | Dark | bg `#0b0b0d` · surface `#151518` · ink `#f1f1f3` · accent `#5aa2ff` · ok `#4cc380` · warn `#f0a640` · danger `#ff6b62` |
 | Radius | r1 8 · r2 12 · r3 16 · window 20 · stage 28 · pill 999 |
 | Motion | t1 160 · t2 320 · glide 420 · stagger 38 (ms) |
-| Layout | gutter 24px · sidebar 224px · Queue column `--queue-w` `minmax(300px, 360px)`, 290px at 901–1000px · max 1440px · no top bar above 900px |
+| Layout | gutter 24px · sidebar 224px · Queue column `--queue-w` `minmax(300px, 360px)`, 290px at 901–1000px · as wide as the window, a page's rows at most `--max` 1360px beside the Queue · no top bar above 900px |
 | Layout ≤ 900px | gutter 16px, more past 592px so that a page is at most 560px wide · top bar `--nav-h` 56px · bottom menu `--menu-h` 61px + safe area |
 | Docked | playing bar `--bar-h` 111px (it writes its own height: 99.5px without the buttons), 64px at ≤ 900px · `--dock-h` = everything docked to the bottom edge now |
-| Breakpoints | 900 (phone or wide) · 1000 · 1180 · 1440 |
+| Breakpoints | 900 (phone or wide) · 1000 · 1180 · 1600 |
 
 `--warn` and `--danger` are Narze additions; their text contrast must be measured ≥ 4.5:1 before use as text.
 
@@ -45,7 +45,7 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 
 ## 4. Layout
 
-- **App shell (#207):** above 900px there is no top bar: left menu, content and Queue column from the top edge down, at most 1440px wide and centred, with hairlines between the columns and, in a wider window, at the outer edges. At ≤ 900px a top bar names the server and holds the account picture, and the menu is at the bottom. The account opens Settings.
+- **App shell (#207):** above 900px there is no top bar: left menu, content and Queue column from the top edge down and from the left edge of the window to the right one, with hairlines between the columns. From 1600px the song and its controls may be 560px wide, not 460px. At ≤ 900px a top bar names the server and holds the account picture, and the menu is at the bottom. The account opens Settings.
 - **Current server (#186):** every page acts on it. Above 900px it is the marked row of the server list in the left menu, and a press on another row changes it and opens that server. At ≤ 900px its icon and name are in the top bar, with no box around them; a press opens the list in a sheet, which changes it without leaving the page, except that a server's own page follows to the new server. A long name ends in an ellipsis. With no current server nothing is marked or named, and the first song added asks for one, once. On the page of a server an Admin is not in, its icon and name stand at the top of the content (in the top bar at ≤ 900px), with nothing to press.
 - **Main pages (#185):** four, always one tap or click away: Home (`/`, หน้าแรก on a phone; on a wide screen the left menu has เพลง in its place, and `/` leads on to the current server), Search (`/search`), Liked (`/library`), History (`/sessions`). Settings (`/settings`), at most 560px wide, holds in this order: the song page's layout on a wide screen (#199), whether others see which songs I played (#195), each server's settings, the account with sign-out, and the Admin entry for Admins.
   - **Left menu** (> 900px): four icon and label rows, then the servers (`RoomList`: icon, name, the song playing or ว่าง, moving bars while it plays), then the account and Settings at the foot, a 1px line on its right. Only the servers scroll; on a screen too short for that (≤ 520px high) the whole menu does. The เพลง row goes to the current server's player.
@@ -225,10 +225,10 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 | มืด | bg `#0b0b0d` · surface `#151518` · ink `#f1f1f3` · accent `#5aa2ff` · ok `#4cc380` · warn `#f0a640` · danger `#ff6b62` |
 | รัศมี | r1 8 · r2 12 · r3 16 · window 20 · stage 28 · pill 999 |
 | การเคลื่อนไหว | t1 160 · t2 320 · glide 420 · stagger 38 (ms) |
-| เลย์เอาต์ | gutter 24px · sidebar 224px · คอลัมน์คิว `--queue-w` `minmax(300px, 360px)` หรือ 290px ที่ 901–1000px · max 1440px · จอกว้างกว่า 900px ไม่มีแถบบน |
+| เลย์เอาต์ | gutter 24px · sidebar 224px · คอลัมน์คิว `--queue-w` `minmax(300px, 360px)` หรือ 290px ที่ 901–1000px · กว้างเท่าหน้าต่าง แถวในหน้าที่อยู่ข้างคิวกว้างไม่เกิน `--max` 1360px · จอกว้างกว่า 900px ไม่มีแถบบน |
 | เลย์เอาต์ ≤ 900px | gutter 16px และเพิ่มขึ้นเมื่อจอกว้างกว่า 592px เพื่อให้หน้ากว้างไม่เกิน 560px · แถบบน `--nav-h` 56px · เมนูล่าง `--menu-h` 61px + safe area |
 | สิ่งที่เกาะขอบล่าง | แถบเพลง `--bar-h` 111px (แถบเขียนความสูงจริงของตัวเอง ตอนไม่มีปุ่มคือ 99.5px) หรือ 64px เมื่อจอ ≤ 900px · `--dock-h` = ทุกอย่างที่เกาะขอบล่างอยู่ตอนนั้น |
-| จุดเปลี่ยนจอ | 900 (มือถือหรือจอกว้าง) · 1000 · 1180 · 1440 |
+| จุดเปลี่ยนจอ | 900 (มือถือหรือจอกว้าง) · 1000 · 1180 · 1600 |
 
 `--warn` กับ `--danger` เป็นของที่ Narze เพิ่มเอง ก่อนเอาไปใช้เป็นสีตัวอักษรต้องวัด contrast ให้ได้ ≥ 4.5:1 ก่อน
 
@@ -240,7 +240,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 
 ## 4. เลย์เอาต์
 
-- **โครงแอป (#207):** จอกว้างกว่า 900px ไม่มีแถบบน เมนูซ้าย เนื้อหา และคอลัมน์คิวเริ่มจากขอบบนสุด กว้างรวมไม่เกิน 1440px อยู่กลางจอ มีเส้นบางคั่นระหว่างคอลัมน์ และที่ขอบนอกด้วยถ้าหน้าต่างกว้างกว่านั้น ที่ ≤ 900px มีแถบบนบอกชื่อเซิร์ฟเวอร์และมีรูปบัญชี ส่วนเมนูอยู่ล่าง กดบัญชีแล้วไปหน้าตั้งค่า
+- **โครงแอป (#207):** จอกว้างกว่า 900px ไม่มีแถบบน เมนูซ้าย เนื้อหา และคอลัมน์คิวเริ่มจากขอบบนสุด และกว้างจากขอบซ้ายถึงขอบขวาของหน้าต่าง มีเส้นบางคั่นระหว่างคอลัมน์ ตั้งแต่ 1600px เพลงกับปุ่มควบคุมกว้างได้ถึง 560px จากเดิม 460px ที่ ≤ 900px มีแถบบนบอกชื่อเซิร์ฟเวอร์และมีรูปบัญชี ส่วนเมนูอยู่ล่าง กดบัญชีแล้วไปหน้าตั้งค่า
 - **เซิร์ฟเวอร์ปัจจุบัน (#186):** ทุกหน้าสั่งงานเซิร์ฟเวอร์นี้ จอกว้างกว่า 900px คือแถวที่ถูกทำเครื่องหมายในรายการเซิร์ฟเวอร์ของเมนูซ้าย กดแถวอื่นแล้วเปลี่ยนและเปิดเซิร์ฟเวอร์นั้น ที่ ≤ 900px ไอคอนกับชื่ออยู่บนแถบบนโดยไม่มีกรอบ กดแล้วเปิดรายการเป็นแผ่นเลื่อน เปลี่ยนได้โดยไม่ต้องออกจากหน้าเดิม ยกเว้นหน้าของเซิร์ฟเวอร์เองที่จะย้ายไปเซิร์ฟเวอร์ใหม่ด้วย ชื่อยาวตัดด้วยจุดไข่ปลา ถ้ายังไม่มีเซิร์ฟเวอร์ปัจจุบัน จะไม่มีแถวไหนถูกทำเครื่องหมายและไม่มีชื่อบนแถบ และจะถามให้เลือกครั้งเดียวตอนเพิ่มเพลงแรก เมื่อ Admin เปิดหน้าของเซิร์ฟเวอร์ที่ตัวเองไม่ได้อยู่ ไอคอนกับชื่อของเซิร์ฟเวอร์นั้นอยู่บนสุดของเนื้อหา (ที่ ≤ 900px อยู่บนแถบบน) กดไม่ได้
 - **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` บนมือถือเขียนว่า หน้าแรก ส่วนจอกว้าง เมนูซ้ายมี เพลง แทน และ `/` จะพาไปเซิร์ฟเวอร์ปัจจุบัน), ค้นหา (`/search`), ที่ถูกใจ (`/library`), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) กว้างไม่เกิน 560px เรียงตามนี้: เลย์เอาต์หน้าเพลงบนจอกว้าง (#199), ให้คนอื่นเห็นเพลงที่ฉันเปิดหรือไม่ (#195), ตั้งค่าของแต่ละเซิร์ฟเวอร์, บัญชีกับปุ่มออกจากระบบ และทางเข้าแอดมินสำหรับ Admin
   - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อสี่แถว ตามด้วยรายการเซิร์ฟเวอร์ (`RoomList`: ไอคอน, ชื่อ, เพลงที่เล่นอยู่หรือ ว่าง, แท่งที่ขยับตอนมีเพลงเล่น) แล้วเป็นบัญชีกับตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา เลื่อนเฉพาะรายการเซิร์ฟเวอร์ ถ้าจอเตี้ยเกินไป (สูงไม่เกิน 520px) จะเลื่อนทั้งเมนู แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ปัจจุบัน
@@ -404,7 +404,7 @@ LCP < 2.5 s · INP < 200 ms · CLS < 0.05 · JS เริ่มต้นขอ�
   --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
   --t1: 160ms; --t2: 320ms; --t-glide: 420ms; --stagger: 38ms;
   --r1: 8px; --r2: 12px; --r3: 16px; --r-window: 20px; --r-stage: 28px; --r-pill: 999px;
-  --gutter: 24px; --nav-h: 0px; --side-w: 224px; --queue-w: minmax(300px, 360px); --max: 1440px;
+  --gutter: 24px; --nav-h: 0px; --side-w: 224px; --queue-w: minmax(300px, 360px); --max: 1360px;
   --menu-h: 0px; --bar-h: 111px; --dock-h: var(--menu-h); /* and their values at ≤ 900px: §3 */
   --shadow-menu: 0 18px 40px -16px rgb(0 0 0 / 0.3);
   --shadow-window: 0 50px 90px -50px rgb(0 0 0 / 0.45);

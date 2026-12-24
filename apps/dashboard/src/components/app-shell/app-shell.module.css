@@ -5,16 +5,7 @@
 .body {
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
-  max-width: var(--max);
-  margin-inline: auto;
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
-}
-
-/* On a window wider than the shell, its outer edges get the hairline its columns have. */
-@media (min-width: 1441px) {
-  .body {
-    border-inline: 1px solid var(--line);
-  }
 }
 
 .body:has(> [data-queue-column]) {
@@ -57,6 +48,11 @@
   padding: 20px var(--gutter) calc(20px + var(--dock-h));
 }
 
+/* The columns reach both edges of any window; on a very wide one the rows of a page stay readable. */
+.body:has(> [data-queue-column]) .content {
+  padding-inline: max(var(--gutter), calc((100% - var(--max)) / 2));
+}
+
 .visited:not(:empty) {
   margin-bottom: 20px;
 }
@@ -74,6 +70,7 @@
 
   /* The Queue comes after the song here, and ends the page instead. */
   .body:has(> [data-queue-column]) .content {
+    padding-inline: var(--gutter);
     padding-bottom: 0;
   }
 }
