@@ -11,7 +11,8 @@ import {
 } from "@narze/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
-import { currentGuild, signInHere, signInThroughPopup, signOut } from "./support";
+import { RECORD, started } from "./recorder";
+import { currentGuild, moving, signInHere, signInThroughPopup, signOut } from "./support";
 
 const G_PLAY = "936100000000000001";
 const G_FAR = "936100000000000002";
@@ -268,9 +269,11 @@ test("before typing there are artists to try, while typing the sources, which mo
   const card = page.getByTestId("top-result");
   const heading = page.getByRole("heading", { name: "เพลงอื่นที่เจอ" });
   await expect(card).toContainText("Lemon");
+  // It has come to rest.
+  await expect.poll(async () => (await moving(page)).filter(([, where]) => where === "top-result")).toEqual([]);
   for (const width of [320, 390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
-    // Straight under the field, and the pills in the line of the heading: no taller than its words.
+    // Straight under the field, and the pills in the line of the heading, with room over and under them.
     const y = async (what: Locator) => {
       const found = await what.boundingBox();
       if (!found) throw new Error("not on screen");
@@ -279,11 +282,12 @@ test("before typing there are artists to try, while typing the sources, which mo
     const field = await y(page.locator(".field", { has: box }));
     const best = await y(card);
     const title = await y(heading);
-    const tabs = await y(sources);
+    const tabs = await y(sources.getByRole("tab").first());
     const row = await y(page.getByTestId("song-row").first());
     expect(best.top - field.bottom, `${width}`).toBeLessThanOrEqual(20);
     expect(Math.abs(tabs.middle - title.middle), `${width}`).toBeLessThan(1);
-    expect(row.top - title.bottom, `${width}`).toBeLessThanOrEqual(16);
+    expect(tabs.top - best.bottom, `${width}`).toBeGreaterThanOrEqual(12);
+    expect(row.top - tabs.bottom, `${width}`).toBeGreaterThanOrEqual(12);
     // Each one takes a press 21px from its middle, also where the line has to scroll to it.
     for (const tab of await sources.getByRole("tab").all()) {
       await tab.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
@@ -295,16 +299,18 @@ test("before typing there are artists to try, while typing the sources, which mo
       expect(reach, `${await tab.textContent()} at ${width}`).toBe(true);
     }
   }
-  // Another source, while it is asked and once it has answered: nothing is anywhere else, also not the pill pressed.
+  // Another source, while it is asked and once it has answered: nothing is anywhere else, also not the pill pressed
+  // nor the button that empties the field.
+  const clear = page.getByRole("main").getByRole("button", { name: "ล้างคำค้น" });
   for (const [width, name] of [
     [1440, "YouTube"],
     [390, "YouTube Music"],
   ] as const) {
     await page.setViewportSize({ width, height: 844 });
     const tab = sources.getByRole("tab", { name, exact: true });
-    await tab.evaluate((el) => el.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    await sources.evaluate((el) => el.scrollTo(el.scrollWidth, 0));
     const places = () =>
-      Promise.all([card, heading, page.getByTestId("song-row").first(), tab].map((what) => what.boundingBox()));
+      Promise.all([card, heading, page.getByTestId("song-row").first(), tab, clear].map((what) => what.boundingBox()));
     const before = await places();
     let answer = () => {};
     const held = new Promise<void>((resolve) => {
@@ -346,6 +352,131 @@ test("before typing there are artists to try, while typing the sources, which mo
   await expect(page.getByTestId("top-played").first()).toBeVisible();
   await expect(words).toHaveCount(0);
   await stop();
+});
+
+test("the sources stand in one place, whether the search runs, finds something, finds nothing or fails (#207)", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await onSearch(page);
+  let release = () => {};
+  let held: Promise<void> = Promise.resolve();
+  const hold = () => {
+    held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+  };
+  let failing = false;
+  await page.route("**/api/search?**", async (route) => {
+    await held;
+    await (failing ? route.fulfill({ status: 503 }) : route.continue()).catch(() => {});
+  });
+  const box = page.getByRole("searchbox", BOX);
+  const main = page.getByRole("main");
+  const music = page.getByRole("tab", { name: "YouTube Music" });
+  const place = async () => {
+    const { x, y } = (await music.boundingBox()) ?? {};
+    return [x, y];
+  };
+  const waiting = main.getByRole("status", { name: "กำลังค้นหา" });
+  // Nothing plays, then a song does: the best match has fewer buttons, then all of them.
+  for (const [room, play] of [
+    ["quiet", async () => async () => {}],
+    ["playing", playIdol],
+  ] as const) {
+    const stop = await play();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const at = `${room} at ${width}`;
+      failing = false;
+      hold();
+      await box.fill("lemon");
+      await expect(waiting).toBeVisible();
+      const there = await place();
+      release();
+      await expect(page.getByTestId("top-result")).toContainText("Lemon");
+      await expect.poll(place, `found, ${at}`).toEqual(there);
+
+      await box.fill("no such song");
+      await expect(main.getByText("ไม่พบ “no such song”")).toBeVisible();
+      expect(await place(), `nothing, ${at}`).toEqual(there);
+      // Asked of another source from there: the pill stays under the finger.
+      hold();
+      const other = page.getByRole("tab", { name: "YouTube", exact: true });
+      const from = await other.boundingBox();
+      await other.click();
+      await expect(waiting).toBeVisible();
+      expect((await other.boundingBox())?.y, `asked again, ${at}`).toBe(from?.y);
+      failing = true;
+      release();
+      await expect(main.getByText("ค้นหาไม่สำเร็จ")).toBeVisible();
+      expect(await place(), `failed, ${at}`).toEqual(there);
+      failing = false;
+      await music.click();
+      await expect(main.getByText("ไม่พบ “no such song”")).toBeVisible();
+      await box.fill("");
+    }
+    await stop();
+  }
+});
+
+test("where the sources do not all fit, the side that has more fades out (#207)", async ({ page }) => {
+  await onSearch(page);
+  await page.getByRole("searchbox", BOX).fill("lemon");
+  const sources = page.getByRole("tablist", { name: "แหล่งเพลง" });
+  await expect(page.getByTestId("song-row")).toBeVisible();
+  const faded = () =>
+    sources.evaluate((el) => [getComputedStyle(el).maskImage !== "none", el.scrollWidth > el.clientWidth]);
+  // The chosen one is the last.
+  await expect.poll(faded).toEqual([false, false]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const row = page.locator(":has(> [aria-label='แหล่งเพลง'])");
+  await expect(row).toHaveAttribute("data-more", "start");
+  expect(await faded()).toEqual([true, true]);
+  await sources.evaluate((el) => el.scrollTo(0, 0));
+  await expect(row).toHaveAttribute("data-more", "end");
+  await sources.evaluate((el) => el.scrollTo(40, 0));
+  await expect(row).toHaveAttribute("data-more", "start end");
+  // One that is chosen is in sight whole, clear of the fade.
+  await page.getByRole("tab", { name: "Spotify ผ่านบอท" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(row).toHaveAttribute("data-more", "start end");
+});
+
+test("the best match rises once, and nothing in it plays again while the search goes on (#208)", async ({ page }) => {
+  await page.addInitScript(RECORD);
+  await onSearch(page);
+  const box = page.getByRole("searchbox", BOX);
+  const card = page.getByTestId("top-result");
+  const results = async () =>
+    (await started(page)).filter(([, where]) => /top-result|song-row|^(enter|by|lead)$/.test(where)).sort();
+  await box.fill("lemon");
+  await expect(card).toContainText("Lemon");
+  await expect(page.getByTestId("song-row")).toBeVisible();
+  expect(await results()).toEqual([
+    ["opacity", "enter"],
+    ["opacity", "top-result"],
+    ["script", "lead"],
+    ["transform", "top-result"],
+  ]);
+  const answered = page.waitForResponse(/\/api\/search\?/);
+  await box.fill("lemo");
+  await answered;
+  await expect(page.getByLabel("กำลังค้นหา")).toHaveCount(0);
+  await expect(card).toContainText("Lemon");
+  expect(await results(), "more letters").toEqual([]);
+
+  // Another song starts, and nothing here is about it.
+  const stop = await playIdol();
+  await expect(card.getByRole("button", { name: "เล่นถัดไป" })).toBeVisible();
+  expect(await results(), "someone else's song").toEqual([]);
+  await stop();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await box.fill("");
+  await box.fill("lemon");
+  await expect(card).toContainText("Lemon");
+  expect((await moving(page)).filter(([, where]) => /top-result|^enter$/.test(where))).toEqual([]);
 });
 
 test("searching, finding nothing and failing each say so; a retry searches again (#190)", async ({ page }) => {

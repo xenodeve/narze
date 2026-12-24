@@ -11,6 +11,35 @@
   gap: 12px;
 }
 
+/* The sources are pills, not words: a line as high as they are, with room to the songs under it. */
+.search > .sources {
+  min-height: 36px;
+  margin: 4px 0 12px;
+}
+
+.sources > [data-empty] {
+  visibility: hidden;
+}
+
+/* More of them than fit: the side they go on fades out. */
+.sources[data-more] > :global(.tabs) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--start, 0px),
+    #000 calc(100% - var(--end, 0px)),
+    transparent
+  );
+}
+
+.sources[data-more~="start"] {
+  --start: 28px;
+}
+
+.sources[data-more~="end"] {
+  --end: 28px;
+}
+
 /* The search page on a wide screen, where margins and not a gap set its parts apart. */
 @media (min-width: 901px) {
   .search[data-top],
@@ -24,11 +53,6 @@
 
   .search[data-top] > .tips {
     margin-bottom: 8px;
-  }
-
-  /* With no card between, the pills are as far from the field as the words to try were. */
-  .search[data-top] > .field + :global(.leadrow) {
-    margin-top: 18px;
   }
 }
 
@@ -59,8 +83,25 @@
 }
 
 /* Margins do not meet in a flex column: the larger of the two is enough. */
-.search[data-field-last] > .tophit + :global(.leadrow) {
+.search[data-field-last] > :is(.tophit, .slot) + .sources {
   margin-top: 0;
+}
+
+/* A search that runs while there are results: before the button that empties the field, which stays in its place. */
+.again {
+  position: relative;
+  width: 0;
+  height: 20px;
+  margin-left: -10px;
+}
+
+.again > * {
+  position: absolute;
+  right: 44px;
+}
+
+:global(.field):has(> .again) > input {
+  padding-right: 30px;
 }
 
 /* Several names in one end in "…": the words to try are one short line. */
@@ -178,21 +219,36 @@
   grid-column: 1 / -1;
 }
 
-/* As tall as the card that follows, for a song. */
 .wait {
   display: grid;
   place-content: center;
   justify-items: center;
   gap: 8px;
+}
+
+.search > .wait {
   min-height: 272px;
+}
+
+/* In place of the best match, over one that is not seen. */
+.slot {
+  display: grid;
   margin: 8px 0 16px;
 }
 
-@media (min-width: 901px) {
-  .wait {
-    min-height: calc(clamp(140px, 17vw, 208px) + 34px);
-  }
+.slot > * {
+  grid-area: 1 / 1;
+  place-self: center;
+  text-align: center;
+}
 
+.search .slot > .tophit {
+  place-self: stretch;
+  margin: 0;
+  visibility: hidden;
+}
+
+@media (min-width: 901px) {
   .search .tophit {
     grid-template-columns: clamp(140px, 17vw, 208px) minmax(0, 1fr);
     gap: 24px;
