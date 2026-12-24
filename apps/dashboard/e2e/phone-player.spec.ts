@@ -12,12 +12,16 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { signInThroughPopup } from "./support";
 
-const GUILD = "953000000000000001";
+// The longest file by far, so its tests run side by side too: each worker has a server and people of its own.
+test.describe.configure({ mode: "parallel" });
+const WORKER = (process.env.TEST_PARALLEL_INDEX ?? "0").padStart(2, "0");
+const GUILD = `9530000000000001${WORKER}`;
 const VOICE = "96";
-const pim = { id: "499800000000000001", username: "pim", globalName: "Pim" };
+const pim = { id: `4998000000000001${WORKER}`, username: "pim", globalName: "Pim" };
 const url = process.env.REDIS_URL ?? DEFAULT_REDIS_URL;
-const redis = new Redis(url);
-const bot = new Redis(url);
+/** New for each share of the tests that a worker gets. */
+let redis: Redis;
+let bot: Redis;
 const received: PlayerCommand[] = [];
 /** The Bot answers every command with a refusal. */
 let refusing = false;
@@ -74,6 +78,8 @@ async function publish(
 }
 
 test.beforeAll(async () => {
+  redis = new Redis(url);
+  bot = new Redis(url);
   await redis.sadd(RedisKeys.botGuilds, GUILD);
   await bot.subscribe(Channels.botCommands);
   bot.on("message", (_channel, raw) => {
@@ -511,7 +517,7 @@ test("a drag in the list never moves a sheet, not even in a list too short to sc
 test("without Control Permission the Queue opens to look at, with the reason and no keys (#189)", async ({
   browser,
 }) => {
-  const nan = { id: "499800000000000002", username: "nan", globalName: "Nan" };
+  const nan = { id: `4998000000000002${WORKER}`, username: "nan", globalName: "Nan" };
   await setFakeDiscordUser(nan, [{ id: GUILD, name: "Pocket Room", icon: null, owner: false }]);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
@@ -907,7 +913,7 @@ for (const mode of OTHERS) {
   });
 
   test(`${mode} mode without Control Permission says why, on screen at every size (#198)`, async ({ browser }) => {
-    const nan = { id: "499800000000000002", username: "nan", globalName: "Nan" };
+    const nan = { id: `4998000000000002${WORKER}`, username: "nan", globalName: "Nan" };
     await setFakeDiscordUser(nan, [{ id: GUILD, name: "Pocket Room", icon: null, owner: false }]);
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();

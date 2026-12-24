@@ -32,7 +32,9 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL: `http://localhost:${DASHBOARD_PORT}`,
-    trace: "retain-on-failure",
+    // No recording of every test only to throw it away when it passes: on a busy machine that alone made some run
+    // out of time (#209). To look into a failure: `bun run e2e e2e/<file> --trace=retain-on-failure`.
+    trace: process.env.CI ? "on-first-retry" : "off",
     launchOptions: {
       // Supabase Auth (in Docker) sends the browser to the fake Discord as host.docker.internal,
       // which this machine's firewall does not route back to itself; loopback reaches it.

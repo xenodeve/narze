@@ -111,3 +111,14 @@ export const moving = (page: Page): Promise<[what: string, where: string][]> =>
       return [[what || "script", el?.getAttribute("data-testid") ?? el?.getAttribute("class") ?? el?.localName ?? ""]];
     }),
   );
+
+/** Everything that comes to rest has: what is measured before that is a place or a colour on its way. */
+export const settled = (page: Page): Promise<unknown> =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished.catch(() => {})),
+    ).then(() => {}),
+  );

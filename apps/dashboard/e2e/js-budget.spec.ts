@@ -7,10 +7,10 @@ import { signInThroughPopup } from "./support";
 
 /**
  * How much JavaScript the song page may load, gzip KB, signed in and with an empty cache (#140, #209): the
- * redesign as measured plus 1 KB, and never more than v7 before it (405.7 at both widths). Not the target, which
- * is 180 KB (perf.spec.ts). Lower it whenever the page shrinks.
+ * redesign with its motion (#208) as measured plus 1 KB, and never more than v7 before it (405.7 at both widths).
+ * Not the target, which is 180 KB (perf.spec.ts). Lower it whenever the page shrinks.
  */
-const LIMIT_KB = { 1440: 397.4, 390: 402.3 };
+const LIMIT_KB = { 1440: 398.7, 390: 402.3 };
 
 const GUILD = "943000000000000001";
 const user = { id: "499300000000000001", username: "bund", globalName: "Bund" };

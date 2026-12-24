@@ -12,7 +12,7 @@ import {
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { RECORD, started } from "./recorder";
-import { currentGuild, moving, signInHere, signInThroughPopup, signOut } from "./support";
+import { currentGuild, moving, settled, signInHere, signInThroughPopup, signOut } from "./support";
 
 const G_PLAY = "936100000000000001";
 const G_FAR = "936100000000000002";
@@ -188,6 +188,7 @@ test("the best match is a larger card on every screen, and it and each row can b
   for (const width of [320, 390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(card).toContainText("Lemon");
+    await settled(page);
     const [large, small] = [await card.boundingBox(), await row.boundingBox()];
     expect(large?.height ?? 0, `${width}`).toBeGreaterThan((small?.height ?? 0) * 1.5);
     for (const button of [...(await card.getByRole("button").all()), ...(await row.getByRole("button").all())]) {
@@ -273,6 +274,7 @@ test("before typing there are artists to try, while typing the sources, which mo
   await expect.poll(async () => (await moving(page)).filter(([, where]) => where === "top-result")).toEqual([]);
   for (const width of [320, 390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
+    await settled(page);
     // Straight under the field, and the pills in the line of the heading, with room over and under them.
     const y = async (what: Locator) => {
       const found = await what.boundingBox();
@@ -376,7 +378,7 @@ test("the sources stand in one place, whether the search runs, finds something, 
   const music = page.getByRole("tab", { name: "YouTube Music" });
   const place = async () => {
     const { x, y } = (await music.boundingBox()) ?? {};
-    return [x, y];
+    return [Math.round(x ?? 0), Math.round(y ?? 0)];
   };
   const waiting = main.getByRole("status", { name: "กำลังค้นหา" });
   // Nothing plays, then a song does: the best match has fewer buttons, then all of them.
@@ -392,6 +394,7 @@ test("the sources stand in one place, whether the search runs, finds something, 
       hold();
       await box.fill("lemon");
       await expect(waiting).toBeVisible();
+      await settled(page);
       const there = await place();
       release();
       await expect(page.getByTestId("top-result")).toContainText("Lemon");
@@ -403,6 +406,7 @@ test("the sources stand in one place, whether the search runs, finds something, 
       // Asked of another source from there: the pill stays under the finger.
       hold();
       const other = page.getByRole("tab", { name: "YouTube", exact: true });
+      await settled(page);
       const from = await other.boundingBox();
       await other.click();
       await expect(waiting).toBeVisible();
@@ -450,6 +454,10 @@ test("the best match rises once, and nothing in it plays again while the search 
   const card = page.getByTestId("top-result");
   const results = async () =>
     (await started(page)).filter(([, where]) => /top-result|song-row|^(enter|by|lead)$/.test(where)).sort();
+  // onSearch looked for it once already, and may have found it.
+  await expect(card).toHaveCount(0);
+  await settled(page);
+  await started(page);
   await box.fill("lemon");
   await expect(card).toContainText("Lemon");
   await expect(page.getByTestId("song-row")).toBeVisible();

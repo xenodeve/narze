@@ -328,6 +328,9 @@ test("the columns reach both edges of a wide window, and a page's rows stay read
   await stubDiscordCdn(page);
   await setFakeDiscordUser(nina, TWO);
   await signInThroughPopup(page, "Nina");
+  // A server is picked: without one there is no Queue.
+  await page.goto(`/guilds/${G_PLAIN}`);
+  await expect(currentGuild(page)).toBeVisible();
   await page.goto("/search");
   const queue = page.locator("[data-queue-column]");
   await expect(queue).toBeVisible();

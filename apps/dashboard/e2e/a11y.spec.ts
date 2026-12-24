@@ -17,7 +17,7 @@ import {
 import { expect, type Page, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import Redis from "ioredis";
-import { atDiscord, refused, setArt, signInButton, signInThroughPopup, undecided } from "./support";
+import { atDiscord, refused, setArt, settled, signInButton, signInThroughPopup, undecided } from "./support";
 
 /**
  * #114 hardening: every route has no axe violation (WCAG 2.x A/AA) and no route scrolls sideways at
@@ -285,6 +285,7 @@ const allRoutes = (): Array<[string, (page: Page) => ReturnType<Page["locator"]>
 ];
 
 async function axeOn(page: Page, route: string): Promise<string[]> {
+  await settled(page);
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     // Supplied canvases draw no text; their containers are aria-hidden.
