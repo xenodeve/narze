@@ -321,8 +321,7 @@ export function createMusic({
 
   /** Writes this Player's Queue Snapshot; best-effort, like publishing. */
   async function save(player: Player): Promise<void> {
-    // While restoring, the Player has no current track yet: writing now would lose it. Without its node
-    // the snapshot of the moment it went away stands.
+    // Until a restored song has started, and without its node, the snapshot of the moment it went away stands.
     if (!snapshots || !player.voiceChannelId || player.get<boolean | undefined>(RECOVERING) || isLost(player)) return;
     const current = player.queue.current ? toStoredTrack(player.queue.current) : null;
     const snapshot: QueueSnapshot = {
@@ -342,44 +341,36 @@ export function createMusic({
     await snapshots.save(snapshot).catch(warn("save Queue Snapshot"));
   }
 
-  /** Brings one Player back from its snapshot: voice, volume, loop, 24/7, queue, then the track. False when no song is left. */
-  async function restore(snapshot: QueueSnapshot, tell: boolean): Promise<boolean> {
+  /**
+   * Queue Recovery of one Guild: a Player with everything its snapshot has, which then comes back like one whose
+   * node went away. So a node that fails or leaves meanwhile costs nothing (#211). Whether it is back.
+   */
+  async function restore(snapshot: QueueSnapshot): Promise<boolean> {
     // A snapshot without a current track but with a queue plays the queue's head from the start.
     const [head, ...rest] = snapshot.current ? [snapshot.current, ...snapshot.queue] : snapshot.queue;
     const current = head ? fromStoredTrack(head) : null;
     const positionMs = snapshot.current ? snapshot.positionMs : 0;
-    const player = playerFor({
-      guildId: snapshot.guildId,
-      voiceChannelId: snapshot.voiceChannelId,
-      textChannelId: snapshot.textChannelId,
-    });
+    const player = playerFor(snapshot, snapshot.volume);
+    player.set(LOST_AT, positionMs);
     player.set(TWENTY_FOUR_SEVEN, snapshot.twentyFourSeven);
-    if (current) player.set(RECOVERING, true);
-    await player.connect();
-    await player.setVolume(snapshot.volume);
+    if (snapshot.silent) player.set(SILENT, true);
+    if (current) {
+      player.queue.current = current;
+      player.lastPosition = positionMs;
+      player.paused = snapshot.paused;
+      // The Dashboard shows "recovering" until the track starts; the notice below replaces Now Playing.
+      player.set(RECOVERING, true);
+      player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
+    }
     await player.setRepeatMode(snapshot.repeatMode);
     if (rest.length > 0) await player.queue.add(rest.map(fromStoredTrack));
-    if (snapshot.silent) player.set(SILENT, true);
-    else if (tell) {
+    if (!snapshot.silent) {
       const notice = recoveryNotice(current ? toTrack(current) : null, positionMs, rest.length);
-      await notify(snapshot.guildId, snapshot.textChannelId, notice).catch(warn("recovery notice"));
+      void notify(snapshot.guildId, snapshot.textChannelId, notice).catch(warn("recovery notice"));
     }
-    if (!current) {
-      await commit(player);
-      return true;
-    }
-    // The Dashboard shows "recovering" until the track starts; the notice above replaces Now Playing.
-    player.set(FLAGS, { ...NO_FLAGS, dontShow: true });
     await commit(player);
-    // From here on it is a song the node lost, and goes on as one.
-    player.queue.current = current;
-    player.paused = snapshot.paused;
-    player.set(LOST_AT, positionMs);
-    if (await playOn(player, undefined)) return true;
-    if (!is247(player)) return false;
-    player.set(LOST_AT, undefined);
-    await commit(player);
-    return true;
+    await bringBack(player);
+    return lavalink.getPlayer(snapshot.guildId) === player && !isLost(player);
   }
 
   /** lavalink-client hands a node's refusal back like an answer, and only a Player's answer names its Guild. */
@@ -408,29 +399,6 @@ export function createMusic({
   }
 
   /**
-   * Restores a snapshot, which is dropped only when the node refused every song in it. A node that went away
-   * or fails is not the Queue's fault: tried once more, then kept for the node's next return (#211).
-   */
-  async function restoreOrKeep(snapshot: QueueSnapshot, again = true): Promise<boolean> {
-    const session = nodeSession();
-    try {
-      if (await restore(snapshot, again)) return true;
-      await lavalink.getPlayer(snapshot.guildId)?.destroy();
-      return false;
-    } catch (error) {
-      const left = await nodeLeft(session);
-      if (!left) warn(`recover ${snapshot.guildId}`)(error);
-      await lavalink
-        .getPlayer(snapshot.guildId)
-        ?.destroy("NodeDestroy")
-        .catch(() => {});
-      // Back already: the recovery its return started may have passed this Guild by.
-      if (left) return nodeSession() !== undefined ? restoreOrKeep(snapshot) : false;
-      return again ? restoreOrKeep(snapshot, false) : false;
-    }
-  }
-
-  /**
    * Plays the current song from where it was lost. One that the node refuses is dropped, and the next one
    * plays from its start, as in normal play. False when no song is left.
    */
@@ -450,6 +418,9 @@ export function createMusic({
         player.set(FLAGS, NO_FLAGS);
       }
     }
+    // The pause was the refused song's, not the next one's.
+    player.set(START_PAUSED, undefined);
+    player.paused = false;
     return false;
   }
 
@@ -543,7 +514,10 @@ export function createMusic({
     return { tracks, playlist, undo } as const;
   }
 
-  function playerFor(request: { guildId: string; voiceChannelId: string; textChannelId: string | null }): Player {
+  function playerFor(
+    request: { guildId: string; voiceChannelId: string; textChannelId: string | null },
+    volume = DEFAULT_VOLUME,
+  ): Player {
     const existing = lavalink.getPlayer(request.guildId);
     if (existing) return existing;
     const player = lavalink.createPlayer({
@@ -552,7 +526,7 @@ export function createMusic({
       textChannelId: request.textChannelId ?? undefined,
       selfDeaf: true,
       selfMute: false,
-      volume: DEFAULT_VOLUME,
+      volume,
     });
     if (request.textChannelId) player.set(TEXT_CHANNEL, request.textChannelId);
     return player;
@@ -873,7 +847,7 @@ export function createMusic({
         // /play that got there first started a Player of its own: that one wins.
         const done = await serial(snapshot.guildId, async () => {
           if (lavalink.getPlayer(snapshot.guildId)) return false;
-          return restoreOrKeep(snapshot);
+          return restore(snapshot);
         });
         if (done) restored += 1;
       }
@@ -886,9 +860,7 @@ export function createMusic({
      */
     nodeLost(): void {
       for (const player of lavalink.players.values()) {
-        // One that Queue Recovery is still building has no song yet; its snapshot has everything.
-        const building = player.get<boolean | undefined>(RECOVERING) && !player.queue.current;
-        if (isLost(player) || building) continue;
+        if (isLost(player)) continue;
         player.lastPosition = lastHeardAt(player);
         player.lastPositionChange = null;
         void save(player);

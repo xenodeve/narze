@@ -188,6 +188,8 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     const requested = trackBody && "encoded" in trackBody ? trackBody.encoded : body.encodedTrack;
     const previous = current.track;
     if (typeof requested === "string") {
+      // As the real node: a new track plays, unless the same request pauses it. Also when it is refused.
+      current.paused = body.paused === true;
       const refusal = refusals[guildId]?.shift();
       if (refusal) return refuse(refusal, "Refused by the test");
       const decoded = decode(requested);

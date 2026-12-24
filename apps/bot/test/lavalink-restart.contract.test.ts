@@ -52,7 +52,7 @@ async function until(what: string, ok: () => unknown, ms = 4000): Promise<void> 
 }
 
 /** One Bot process as main.ts wires it, with Discord's gateway played by an emitter. */
-async function startBot(port: number, snapshots: SnapshotStore) {
+async function startBot(port: number, snapshots: SnapshotStore, echoMs = 0) {
   const discord = new EventEmitter();
   const left: string[] = [];
   const started: Array<{ guildId: string; title: string; recovered: boolean }> = [];
@@ -69,8 +69,13 @@ async function startBot(port: number, snapshots: SnapshotStore) {
     sendToShard: (guildId, payload) => {
       const channelId = (payload as { d: { channel_id: string | null } }).d.channel_id;
       if (!channelId) left.push(guildId);
-      voiceState(guildId, channelId);
-      if (channelId) voiceServer(guildId);
+      const echo = () => {
+        voiceState(guildId, channelId);
+        if (channelId) voiceServer(guildId);
+      };
+      // Discord answers a moment later, also to a leave that a new join has overtaken.
+      if (echoMs > 0) setTimeout(echo, echoMs);
+      else echo();
     },
   });
   const voiceState = (guild_id: string, channel_id: string | null) =>
@@ -522,12 +527,12 @@ describe("Lavalink restarts under a running Bot (#209)", () => {
 
 describe("a Bot that starts with a node that fails its requests (#211)", () => {
   /** The Bot starts again, and the node refuses the first songs of PLAYING with these statuses. */
-  async function restartInto(statuses: number[]): Promise<void> {
+  async function restartInto(statuses: number[], echoMs = 0): Promise<void> {
     await bot.music.flush();
     await bot.kill();
     fake.stop();
     await startNode({ refusals: { [PLAYING]: statuses } });
-    bot = await startBot(port, snapshots);
+    bot = await startBot(port, snapshots, echoMs);
   }
 
   test("a node that fails one request is asked again: the song comes back at its place", async () => {
@@ -537,6 +542,50 @@ describe("a Bot that starts with a node that fails its requests (#211)", () => {
     expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
     expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
     expect(bot.notices.filter((n) => n.includes("Lemon"))).toHaveLength(1);
+  }, 15_000);
+
+  test("one failed request costs no Queue when Discord answers a moment later, as it does", async () => {
+    await threeGuilds();
+    await restartInto([503], 80);
+    await until("Lemon plays", () => fake.player(PLAYING)?.track?.info.title === "Lemon", 8000);
+    await Bun.sleep(300);
+    expect(bot.music.status(PLAYING)?.queue.map((t) => t.title)).toEqual(["Idol"]);
+    expect(bot.left).toEqual([]);
+    expect((await snapshots.all()).map((s) => s.guildId)).toContain(PLAYING);
+  }, 15_000);
+
+  test("/leave or /join between the two tries is what counts, not the restore", async () => {
+    await threeGuilds();
+    await restartInto([503]);
+    await until("the Player is there", () => bot.lavalink.getPlayer(PLAYING)?.queue.current, 8000);
+    await Bun.sleep(300);
+    expect(await bot.music.leave(PLAYING)).toBe(true);
+    await Bun.sleep(1500);
+    expect(bot.music.status(PLAYING)).toBeNull();
+
+    await bot.play(PLAYING, "lemon");
+    await until("Lemon starts", () => fake.player(PLAYING)?.track?.info.title === "Lemon");
+    await restartInto([503]);
+    await until("the Player is there", () => bot.lavalink.getPlayer(PLAYING)?.queue.current, 8000);
+    await Bun.sleep(300);
+    expect(await bot.music.join({ guildId: PLAYING, voiceChannelId: "99", textChannelId: "71" })).toBe("moved");
+    await Bun.sleep(1500);
+    expect(bot.music.status(PLAYING)?.voiceChannelId).toBe("99");
+  }, 30_000);
+
+  test("a paused song the node refuses leaves no pause behind for the next one", async () => {
+    await threeGuilds();
+    await bot.music.clear(PLAYING);
+    await bot.music.togglePause(PLAYING);
+    await restartInto([400]);
+    await until("an Idle Player", async () => {
+      const state = await stateOf(PLAYING);
+      return state && state.recovering === undefined && state.current === null;
+    });
+    expect(await bot.play(PLAYING, "idol")).toMatchObject({ kind: "started" });
+    await until("Idol starts", () => bot.started.some((s) => s.title === "Idol"));
+    expect(bot.music.status(PLAYING)?.paused).toBe(false);
+    expect(fake.player(PLAYING)?.paused).toBe(false);
   }, 15_000);
 
   test("a node that goes on failing costs no Queue: it comes back with the next node", async () => {
