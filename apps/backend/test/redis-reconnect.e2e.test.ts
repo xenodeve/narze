@@ -177,7 +177,12 @@ describe("Redis drops and returns under a running Bot and Backend (#209)", () =>
       link.cut();
       botLink.cut();
       while (bot.status === "ready") await Bun.sleep(5);
-      await expect(announce("during", 2)).rejects.toThrow();
+      // Not `.rejects`: Bun waits for it in an event loop of its own, where the client's reconnect can stall.
+      const during = await announce("during", 2).then(
+        () => "written",
+        () => "refused",
+      );
+      expect(during).toBe("refused");
       await Bun.sleep(300);
       await forget();
       const told = new Promise((resolve) => socket.once(SocketEvents.sessionReady, () => resolve("told")));
