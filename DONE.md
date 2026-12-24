@@ -6,6 +6,7 @@
 
 ---
 
+<<<<<<< HEAD
 ## #212 The small faults the redesign's reviews found (2026-12-25, branch `fix/212-small-faults`)
 
 **Goal:** close the faults 1-12 of #212, each reproduced by a test first.
@@ -21,6 +22,8 @@
 
 **Validated:** see the pull request. 13 and 14 are the developer's to decide.
 
+=======
+>>>>>>> origin/v7
 ## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
 
 **Goal:** what the Bot answers as done has happened, also when Discord, Lavalink or Redis answers late.
