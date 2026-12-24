@@ -46,6 +46,8 @@ interface Routine {
   signature: string;
   name: string;
   args: string[];
+  /** The client roles that may run it. */
+  open: string[];
 }
 
 const ann = { id: "372000000000000101", username: "ann209", globalName: "Ann" };
@@ -92,7 +94,9 @@ beforeAll(async () => {
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'f', 'v', 'm')`;
   routines = await sql`
     select p.oid::regprocedure::text as signature, p.proname as name,
-           coalesce(to_json(p.proargnames[1:p.pronargs]), '[]') as args
+           coalesce(to_json(p.proargnames[1:p.pronargs]), '[]') as args,
+           (select coalesce(json_agg(r), '[]') from unnest(array['anon', 'authenticated']) r
+            where has_function_privilege(r, p.oid, 'execute')) as open
     from pg_proc p where p.pronamespace = 'public'::regnamespace`;
   discord = await startFakeDiscord({ port: FAKE_DISCORD_PORT, hostname: "0.0.0.0" });
   annSession = await signInWithFakeDiscord(supabase, ann, []);
@@ -156,9 +160,9 @@ describe("what the browser's key may do in the database (#209)", () => {
   test("a visitor and a signed-in user are refused every write, every closed read and every function", async () => {
     const answers: string[] = [];
     const wanted: string[] = [];
-    for (const [who, db] of [
-      ["visitor", client()],
-      ["user", client(annSession)],
+    for (const [who, role, db] of [
+      ["visitor", "anon", client()],
+      ["user", "authenticated", client(annSession)],
     ] as const) {
       for (const { name, kind, firstColumn } of relations) {
         // None of these would change a row if it were allowed: this is the developer's database too.
@@ -179,9 +183,12 @@ describe("what the browser's key may do in the database (#209)", () => {
           wanted.push(`${who} ${action} ${name}: permission denied for ${kind} ${name}`);
         }
       }
-      for (const { name, signature, args } of routines) {
-        const { error } = await db.rpc(name, Object.fromEntries(args.map((arg) => [arg, null])));
-        answers.push(`${who} call ${signature}: ${error?.message ?? "allowed"}`);
+      for (const { name, signature, args, open } of routines) {
+        // One that is open would really run, whatever it does.
+        const answer = open.includes(role)
+          ? "allowed"
+          : (await db.rpc(name, Object.fromEntries(args.map((arg) => [arg, null])))).error?.message;
+        answers.push(`${who} call ${signature}: ${answer}`);
         wanted.push(`${who} call ${signature}: permission denied for function ${name}`);
       }
     }
