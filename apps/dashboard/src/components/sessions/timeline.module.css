@@ -49,6 +49,8 @@
   align-items: start;
   gap: 12px;
   padding: 12px 0;
+  /* The Bot at rest is a canvas, a layer of its own: without this the letters after it lose their subpixel edges. */
+  isolation: isolate;
 }
 
 .nowLabel {
