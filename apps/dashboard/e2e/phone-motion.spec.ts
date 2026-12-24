@@ -33,7 +33,7 @@ const track = (title: string): Track => ({
   title,
   author: `${title} Artist`,
   durationMs: 240_000,
-  artworkUrl: null,
+  artworkUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><title>${title}</title><rect width="8" height="8" fill="teal"/></svg>`)}`,
   requester: { id: joy.id, name: "Joy", avatarUrl: null },
 });
 
