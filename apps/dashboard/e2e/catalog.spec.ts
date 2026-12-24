@@ -209,16 +209,18 @@ test("the best match is a larger card on every screen, and it and each row can b
     received.length = 0;
     answer = { ok: true, undo: "u1", place: next ? 1 : 3 };
     await press.click();
-    await expect.poll(() => received).toContainEqual(
-      expect.objectContaining({
-        guildId: G_PLAY,
-        command: expect.objectContaining({
-          action: "play",
-          query: `https://music.youtube.com/watch?v=${query}`,
-          next,
+    await expect
+      .poll(() => received)
+      .toContainEqual(
+        expect.objectContaining({
+          guildId: G_PLAY,
+          command: expect.objectContaining({
+            action: "play",
+            query: `https://music.youtube.com/watch?v=${query}`,
+            next,
+          }),
         }),
-      }),
-    );
+      );
     // The one before is still leaving while this one comes, and may say the same.
     await expect(page.getByText(said)).toHaveCount(1);
     await expect(page.getByText(said)).toBeVisible();
