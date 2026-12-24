@@ -93,6 +93,8 @@ beforeAll(async () => {
   await botSide.subscribe(Channels.botCommands);
   botSide.on("message", (_c, raw) => {
     const cmd = PlayerCommandSchema.parse(JSON.parse(raw));
+    // Every suite that runs at the same time shares this channel: only this one's Guilds count.
+    if (cmd.guildId !== GUILD && cmd.guildId !== OTHER) return;
     relayed.push(cmd);
     if (answer) void redis.publish(Channels.botCommandResults, JSON.stringify({ id: cmd.id, ...answer }));
   });
