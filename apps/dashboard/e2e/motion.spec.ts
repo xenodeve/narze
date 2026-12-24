@@ -120,12 +120,15 @@ test("clearing the search does not replay the queue's entrance; a dialog fades o
   await expect(confirm).toBeHidden();
 });
 
-test("an idle stage enters with the phase motion; a library toast floats and leaves on its own (#174)", async ({
+test("an idle stage is there with its page, no second entrance; a library toast floats and leaves on its own (#174)", async ({
   page,
 }) => {
   await page.goto(`/guilds/${G_IDLE}`);
   const idle = page.getByRole("heading", { name: "ยังไม่มีเพลงเล่น" }).locator("../../..");
-  await expect(idle).toHaveCSS("animation-name", /phase/);
+  // From nothing on top of the page's own motion left the stage empty when the Guild changed (#208); a song
+  // that starts or ends while you look is in desktop-motion.spec.ts.
+  await expect(idle).toBeVisible();
+  await expect(idle).toHaveCSS("animation-name", "none");
 
   // A dialog that unmounts when closed (the voice-channel picker) still fades out first.
   await page.getByRole("button", { name: "เลือกห้องเสียง" }).click();

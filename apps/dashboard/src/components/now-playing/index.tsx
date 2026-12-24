@@ -8,6 +8,7 @@ import { LoadError } from "@/components/load-error";
 import { Skeleton } from "@/components/skeleton";
 import { setQueueHidden, useQueueHidden } from "@/lib/queue-hidden";
 import { useGuildSettings } from "@/lib/settings";
+import { useFade } from "@/lib/use-fade";
 import { usePlayer } from "@/lib/use-player";
 import styles from "./now-playing.module.css";
 import { Stage, type StageLayout } from "./stage";
@@ -69,6 +70,7 @@ export function NowPlaying({
 }) {
   const view = usePlayer(guildId, userId);
   const [settings] = useGuildSettings(guildId);
+  const box = useFade<HTMLDivElement>(view.status);
   if (view.status === "loading") return <PlayerSkeleton layout={layout} />;
   if (view.status !== "ready") {
     return (
@@ -93,6 +95,7 @@ export function NowPlaying({
       permission={permission}
       voice={voice}
       layout={layout}
+      box={box}
       outfit={settings.status === "ready" ? settings.view.settings.avatar : undefined}
       idle={layout === "sheet" ? <Often key={guildId} guildId={guildId} /> : voiceChoice}
     />

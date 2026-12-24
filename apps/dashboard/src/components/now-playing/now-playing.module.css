@@ -55,18 +55,9 @@
   min-width: 0;
 }
 
-/*
- * Idle ↔ playing (#174): what fills the stage is replaced, not cut. Each side enters on DESIGN.md's
- * expand timing (420 ms, --ease-soft), the words a beat after the picture. It mounts once per phase,
- * so a new track does not replay it (the words and the picture have their own swap and crossfade).
- */
-.stage > .art,
-.stage > .ctl {
-  animation: phase var(--t-glide) var(--ease-soft) backwards;
-}
-
-.stage > .art + .ctl {
-  animation-delay: 60ms;
+/* The first picture has none under it to cross over from. */
+.art > img:only-child {
+  transition: opacity var(--t1) var(--ease);
 }
 
 /* Split screen: its column is narrow. */
@@ -136,6 +127,20 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+}
+
+/*
+ * Idle ↔ playing (#174): what fills the stage is replaced, not cut. Each side enters on DESIGN.md's
+ * expand timing (420 ms, --ease-soft), the words a beat after the picture. Not on a stage that is new itself
+ * (`data-phase`): on another server's page it would leave the stage empty, under the page's own entrance.
+ */
+.stage[data-phase] > .art,
+.stage[data-phase] > .ctl {
+  animation: phase var(--t-glide) var(--ease-soft) backwards;
+}
+
+.stage[data-phase] > .art + .ctl {
+  animation-delay: 60ms;
 }
 
 @keyframes phase {
