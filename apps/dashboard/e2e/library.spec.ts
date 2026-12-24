@@ -1,6 +1,6 @@
 import { setFakeDiscordUser } from "@narze/fake-discord";
 import { Channels, DEFAULT_REDIS_URL, PlayerCommandSchema, RedisKeys } from "@narze/shared";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import Redis from "ioredis";
 import { RECORD, started } from "./recorder";
 import { currentGuild, moving, signInHere, signInThroughPopup, signOut } from "./support";
@@ -283,4 +283,149 @@ test("without Spotify the import says Spotify is coming soon and refuses a Spoti
     .first()
     .click();
   await expect(dialog.getByText("Spotify รองรับเร็ว ๆ นี้ ตอนนี้ใช้ได้เฉพาะ Playlist ของ YouTube")).toBeVisible();
+});
+
+/** Every answer to a request for playlists waits a moment, as on a slow line. */
+const slowPlaylists = (page: Page, ms: number, method: string) =>
+  page.route("**/api/library/playlists**", async (route) => {
+    if (route.request().method() === method) await new Promise((done) => setTimeout(done, ms));
+    await route.continue();
+  });
+
+test("two quick edits of a playlist both hold, and after a refusal it shows what the server has (#210)", async ({
+  page,
+}) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  await page.goto("/library");
+  await page.getByRole("button", { name: "นำเข้า Playlist" }).click();
+  const dialog = page.getByRole("dialog", { name: "นำเข้า Playlist" });
+  await dialog.getByLabel("ลิงก์ Playlist ของ Spotify หรือ YouTube").fill(PLAYLIST_URL);
+  await dialog.getByLabel("ลิงก์ Playlist ของ Spotify หรือ YouTube").press("Enter");
+  const name = `Quick Edits ${Date.now()}`;
+  await dialog.getByLabel("ชื่อ").fill(name);
+  await dialog.getByRole("button", { name: "บันทึก" }).click();
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveText([/Lemon/, /Idol/]);
+
+  // Refused: the list shows what the server has.
+  await page.route("**/api/library/playlists**", (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ status: 500 }) : route.continue(),
+  );
+  await page.getByRole("button", { name: "ลบ Idol ออกจาก Playlist" }).click();
+  await expect(page.getByText("บันทึกไม่สำเร็จ ลองอีกครั้ง")).toBeVisible();
+  await expect(rows).toHaveText([/Lemon/, /Idol/]);
+  await page.unroute("**/api/library/playlists**");
+
+  // The second song goes before the server has answered about the first.
+  await slowPlaylists(page, 700, "PUT");
+  let answered = 0;
+  page.on("response", (res) => {
+    if (res.request().method() === "PUT") answered++;
+  });
+  await page.getByRole("button", { name: "ลบ Lemon ออกจาก Playlist" }).click();
+  await page.getByRole("button", { name: "ลบ Idol ออกจาก Playlist" }).click();
+  expect(answered).toBe(0);
+  await expect.poll(() => answered).toBe(2);
+  await expect(rows).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(rows).toHaveCount(0);
+});
+
+test("an import keeps the link that was previewed, and a second press while saving makes no second playlist (#210)", async ({
+  page,
+}) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  await page.goto("/library");
+  const made: Array<{ name: string; sourceUrl?: string }> = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/api/library/playlists")) made.push(r.postDataJSON());
+  });
+  await slowPlaylists(page, 700, "POST");
+  await page.route("**/api/library/import", async (route) => {
+    await new Promise((done) => setTimeout(done, 500));
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: "นำเข้า Playlist" }).click();
+  const dialog = page.getByRole("dialog", { name: "นำเข้า Playlist" });
+  const link = dialog.getByLabel("ลิงก์ Playlist ของ Spotify หรือ YouTube");
+  await link.fill(PLAYLIST_URL);
+  await link.press("Enter");
+  await link.fill("https://www.youtube.com/playlist?list=PLOTHER");
+  await expect(dialog.getByText("E2E Mix")).toBeVisible();
+  await dialog.getByLabel("ชื่อ").fill("Kept Link");
+  await dialog.locator("button.ink").dblclick();
+  await expect.soft(dialog.getByRole("button", { name: "กำลังบันทึก" })).toBeDisabled();
+  await expect(dialog).toBeHidden();
+  expect(made).toMatchObject([{ name: "Kept Link", sourceUrl: PLAYLIST_URL }]);
+});
+
+test("a second press while a new playlist is being made makes no second one (#210)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  await page.goto("/library");
+  await slowPlaylists(page, 700, "POST");
+  await page.getByRole("button", { name: "สร้าง Playlist" }).click();
+  const dialog = page.getByRole("dialog", { name: "สร้าง Playlist" });
+  // The database keeps what earlier runs made.
+  const name = `Only One ${Date.now()}`;
+  await dialog.getByLabel("ชื่อ").fill(name);
+  await dialog.locator("button.ink").dblclick();
+  await expect.soft(dialog.getByRole("button", { name: "กำลังบันทึก" })).toBeDisabled();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("link", { name: new RegExp(name) })).toHaveCount(1);
+});
+
+test("what another tab changed before this one was connected still arrives (#218)", async ({ page, context }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  await page.goto("/library");
+  await page.getByRole("button", { name: "นำเข้า Playlist" }).click();
+  const dialog = page.getByRole("dialog", { name: "นำเข้า Playlist" });
+  await dialog.getByLabel("ลิงก์ Playlist ของ Spotify หรือ YouTube").fill(PLAYLIST_URL);
+  await dialog.getByLabel("ลิงก์ Playlist ของ Spotify หรือ YouTube").press("Enter");
+  const name = `Before ${Date.now()}`;
+  await dialog.getByLabel("ชื่อ").fill(name);
+  await dialog.getByRole("button", { name: "บันทึก" }).click();
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  await expect(page.getByTestId("library-track")).toHaveText([/Lemon/, /Idol/]);
+
+  // Two more tabs, which have loaded but whose connection is held back.
+  let connect = () => {};
+  const held = new Promise<void>((done) => {
+    connect = done;
+  });
+  const [list, playlist] = [await context.newPage(), await context.newPage()];
+  for (const tab of [list, playlist])
+    await tab.routeWebSocket(/socket\.io/, async (ws) => {
+      await held;
+      ws.connectToServer();
+    });
+  await list.goto("/library");
+  await playlist.goto(page.url());
+  await expect(list.getByRole("link", { name: new RegExp(name) })).toBeVisible();
+  await expect(list.getByRole("button", { name: "ถูกใจ Idol" })).toHaveCount(0);
+  await expect(playlist.getByRole("heading", { name, level: 1 })).toBeVisible();
+
+  const after = name.replace("Before", "After");
+  await page.getByRole("button", { name: "เปลี่ยนชื่อ" }).click();
+  await page.getByLabel("ชื่อ Playlist").fill(after);
+  await page.getByRole("button", { name: "บันทึกชื่อ" }).click();
+  await expect(page.getByText("เปลี่ยนชื่อแล้ว")).toBeVisible();
+  const liked = page.waitForResponse((res) => res.request().method() !== "GET" && res.url().includes("/likes"));
+  await page.getByRole("button", { name: "ถูกใจ Idol" }).click();
+  expect((await liked).ok()).toBe(true);
+
+  connect();
+  await expect.soft(playlist.getByRole("heading", { name: after, level: 1 })).toBeVisible();
+  await expect.soft(list.getByRole("link", { name: new RegExp(after) })).toBeVisible();
+  await expect.soft(list.getByRole("button", { name: "ถูกใจ Idol" })).toBeVisible();
+
+  const unliked = page.waitForResponse((res) => res.request().method() === "DELETE" && res.url().includes("/likes"));
+  await page.getByRole("button", { name: "ถูกใจ Idol" }).click();
+  expect((await unliked).ok()).toBe(true);
 });

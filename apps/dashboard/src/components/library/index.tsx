@@ -119,12 +119,12 @@ function Playlists() {
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
   const load = useCallback(() => {
-    void listPlaylists().then((list) => setPlaylists(list ?? "failed"));
+    void listPlaylists().then((list) => setPlaylists((shown) => list ?? (Array.isArray(shown) ? shown : "failed")));
   }, []);
   useEffect(load, [load]);
   useLibraryUpdates(
     useCallback(
-      (changed: string) => {
+      (changed?: string) => {
         if (changed !== LIKED_PLAYLIST) load();
       },
       [load],
@@ -198,7 +198,9 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
   const [link, setLink] = useState("");
   const [status, setStatus] = useState<"idle" | "working" | "done" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  /** With the link it is of: the field can change afterwards (#210). */
+  const [preview, setPreview] = useState<(ImportPreview & { link: string }) | null>(null);
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const answer = useFade<HTMLDivElement>(preview);
@@ -223,26 +225,29 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
     }
     setStatus("working");
     setError(null);
-    const result = await previewImport(link.trim());
+    const asked = link.trim();
+    const result = await previewImport(asked);
     if ("error" in result) {
       setStatus("error");
       setError(result.error);
       return;
     }
     setStatus("done");
-    setPreview(result);
+    setPreview({ ...result, link: asked });
     setName(result.playlist.name);
   };
   const save = async () => {
-    if (!preview) return;
+    if (!preview || saving) return;
+    setSaving(true);
     const saved = await createPlaylist({
       name: name.trim() || preview.playlist.name,
       description: description.trim() || null,
       thumbnail: preview.playlist.thumbnail,
       tracks: preview.tracks,
       sourcePlatform: preview.platform,
-      sourceUrl: link.trim(),
+      sourceUrl: preview.link,
     });
+    setSaving(false);
     if (saved) onSaved();
     else setError("บันทึกไม่สำเร็จ ลองอีกครั้ง");
   };
@@ -322,10 +327,10 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
           type="button"
           className="btn ink"
           onClick={() => void save()}
-          disabled={!preview}
+          disabled={!preview || saving}
           aria-describedby={preview ? undefined : "import-wait"}
         >
-          บันทึก
+          {saving ? "กำลังบันทึก" : "บันทึก"}
         </button>
       </div>
     </dialog>
@@ -423,15 +428,22 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
   const [confirming, setConfirming] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
+  /** The edits on their way (#210): sent one after the other, and until the last is answered the page keeps what they make. */
+  const edits = useRef({ waiting: 0, last: Promise.resolve() });
+  /** What the server has, as far as it is known here. */
+  const stored = useRef<Playlist | null>(null);
   const load = useCallback(() => {
-    void getPlaylist(id).then((found) => setPlaylist(found ?? "failed"));
+    void getPlaylist(id).then((found) => {
+      if (found && found !== "missing") stored.current = found;
+      if (edits.current.waiting === 0) setPlaylist(found ?? stored.current ?? "failed");
+    });
   }, [id]);
   useEffect(load, [load]);
   // AC3: a change saved in another tab arrives here.
   useLibraryUpdates(
     useCallback(
-      (changed: string) => {
-        if (changed === id) load();
+      (changed?: string) => {
+        if (!changed || changed === id) load();
       },
       [id, load],
     ),
@@ -455,12 +467,18 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
       </LoadError>
     );
 
-  const save = async (change: Parameters<typeof changePlaylist>[1], done: string) => {
-    const updated = await changePlaylist(id, change);
-    if (updated) {
-      setPlaylist(updated);
-      setToast(toastOf(done));
-    } else setToast(toastOf("บันทึกไม่สำเร็จ ลองอีกครั้ง"));
+  const save = (change: Partial<Pick<Playlist, "name" | "tracks">>, done: string) => {
+    const mine = edits.current;
+    // Shown at once, so the next edit starts from this one.
+    setPlaylist({ ...playlist, ...change });
+    mine.waiting++;
+    mine.last = mine.last.then(async () => {
+      const updated = await changePlaylist(id, change);
+      mine.waiting--;
+      if (updated) stored.current = updated;
+      if (mine.waiting === 0 && stored.current) setPlaylist(stored.current);
+      setToast(toastOf(updated ? done : "บันทึกไม่สำเร็จ ลองอีกครั้ง"));
+    });
   };
   // Spec #89: play-all plays the source playlist, so it is only for an imported one.
   const playAll = () => {
@@ -476,7 +494,7 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
             onSubmit={(e) => {
               e.preventDefault();
               setRenaming(false);
-              void save({ name }, "เปลี่ยนชื่อแล้ว");
+              save({ name }, "เปลี่ยนชื่อแล้ว");
             }}
           >
             <TextField label="ชื่อ Playlist" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
@@ -519,12 +537,12 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
         guildId={guildId}
         onPlay={play}
         onRemove={(index) =>
-          void save({ tracks: playlist.tracks.filter((_, i) => i !== index) }, "ลบเพลงออกจาก Playlist แล้ว")
+          save({ tracks: playlist.tracks.filter((_, i) => i !== index) }, "ลบเพลงออกจาก Playlist แล้ว")
         }
         onMove={(from, to) => {
           // moveTrack inserts before `to` in the list it was taken from.
           const tracks = moveTrack(playlist.tracks, from, to > from ? to + 1 : to);
-          if (tracks) void save({ tracks }, "จัดลำดับแล้ว");
+          if (tracks) save({ tracks }, "จัดลำดับแล้ว");
         }}
       />
       <ConfirmDelete
@@ -544,6 +562,7 @@ function CreateDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (open) {
       setName("");
@@ -556,9 +575,13 @@ function CreateDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void createPlaylist({ name: name.trim(), tracks: [] }).then((saved) =>
-            saved ? onSaved() : setError("สร้างไม่สำเร็จ ลองอีกครั้ง"),
-          );
+          if (saving) return;
+          setSaving(true);
+          void createPlaylist({ name: name.trim(), tracks: [] }).then((saved) => {
+            setSaving(false);
+            if (saved) onSaved();
+            else setError("สร้างไม่สำเร็จ ลองอีกครั้ง");
+          });
         }}
       >
         <h2 id="create-title" className={styles.dialogTitle}>
@@ -574,8 +597,8 @@ function CreateDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
           <button type="button" className="btn" onClick={onClose}>
             ยกเลิก
           </button>
-          <button type="submit" className="btn ink" disabled={!name.trim()}>
-            สร้าง
+          <button type="submit" className="btn ink" disabled={!name.trim() || saving}>
+            {saving ? "กำลังบันทึก" : "สร้าง"}
           </button>
         </div>
       </form>

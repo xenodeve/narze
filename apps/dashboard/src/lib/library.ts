@@ -42,8 +42,11 @@ export async function previewImport(url: string): Promise<ImportPreview | { erro
   return (await parsed<ImportPreview>(res, ImportPreviewSchema)) ?? { error: "โหลด Playlist ไม่สำเร็จ ลองอีกครั้ง" };
 }
 
-/** A user's Library changed in another tab (#107, AC3). */
-export function useLibraryUpdates(onUpdate: (playlistId: string) => void): void {
+/**
+ * A user's Library changed in another tab (#107, AC3). Without an id when the connection is (again) ready: what
+ * changed before that was not heard (#218).
+ */
+export function useLibraryUpdates(onUpdate: (playlistId?: string) => void): void {
   useEffect(
     () =>
       onSocketEvents({
@@ -51,6 +54,7 @@ export function useLibraryUpdates(onUpdate: (playlistId: string) => void): void 
           const id = (raw as { playlistId?: unknown })?.playlistId;
           if (typeof id === "string") onUpdate(id);
         },
+        [SocketEvents.sessionReady]: () => onUpdate(),
       }),
     [onUpdate],
   );
@@ -109,6 +113,7 @@ const subscribe = (listener: () => void) => {
       [SocketEvents.libraryUpdate]: (raw: unknown) => {
         if ((raw as { playlistId?: unknown })?.playlistId === LIKED_PLAYLIST) void loadLikes();
       },
+      [SocketEvents.sessionReady]: () => void loadLikes(),
     });
   }
   return () => {
