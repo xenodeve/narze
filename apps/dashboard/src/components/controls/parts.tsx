@@ -154,10 +154,12 @@ export function LockReason({
   className?: string;
   testId?: string;
 }) {
+  const { voice, reason } = permission;
+  const text = voice ? `เข้าห้องเสียง “${voice}” ก่อน แล้วจะสั่งเพลงได้` : (REASON_TH[reason] ?? reason);
   return (
     <p role="status" className={`${styles.lock} ${className}`} data-testid={testId}>
       <Icon icon={SquareLock01Icon} size={18} />
-      <span>{REASON_TH[permission.reason] ?? permission.reason}</span>
+      <span>{text}</span>
     </p>
   );
 }

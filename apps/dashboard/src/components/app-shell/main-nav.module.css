@@ -9,6 +9,8 @@
   height: calc(100dvh - var(--dock-h));
   padding: 16px 10px;
   border-right: 1px solid var(--line);
+  /* A sticky box is a layer of its own: without a ground its letters lose their subpixel edges. */
+  background: var(--bg);
 }
 
 .link {

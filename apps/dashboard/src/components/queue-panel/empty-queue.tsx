@@ -216,7 +216,8 @@ export function EmptyQueue({
       song={song}
       note={
         <span className={styles.note}>
-          {who ? <span className={styles.who}>{who}</span> : null} <span className="num">{what}</span>
+          {who ? <span className={styles.who}>{who}</span> : null}
+          <span className={styles.what}>{who ? ` ${what}` : what}</span>
         </span>
       }
       onPlay={(target) => addSong({ id: guildId }, target)}

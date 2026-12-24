@@ -13,6 +13,8 @@
   color: var(--ink-2);
   font-family: var(--font-mono);
   font-size: 0.75rem;
+  /* They are over the lower edge of the bar, which is what a press there is for. */
+  pointer-events: none;
 }
 
 /* The place and the look of the slider it stands in for (ui.css), without its thumb. */

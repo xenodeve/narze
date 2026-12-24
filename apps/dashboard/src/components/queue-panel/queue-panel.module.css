@@ -116,7 +116,10 @@
   font-size: 0.8125rem;
 }
 
+/* Over the cover, which its right edge reaches. */
 .grip {
+  position: relative;
+  z-index: 1;
   display: grid;
   flex: none;
   place-items: center;
@@ -161,10 +164,13 @@
   line-height: 1.5;
 }
 
-/* A long name ends in an ellipsis; what comes after it is never cut. */
+/* A long name ends in an ellipsis; what comes after it, and the space between them, is never cut. */
 .note {
   display: flex;
-  gap: 0.35em;
+}
+
+.what {
+  white-space: pre;
 }
 
 .who {
