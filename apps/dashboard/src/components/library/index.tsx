@@ -11,7 +11,7 @@ import {
 import { moveTrack } from "@narze/shared/queue";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardLink } from "@/components/catalog";
 import { SignedIn } from "@/components/catalog/browse";
 import { Thinking } from "@/components/catalog/thinking";
@@ -35,6 +35,9 @@ import {
   useLikes,
   useLikesFailed,
 } from "@/lib/library";
+import { keysOf } from "@/lib/queue-keys";
+import { useFade } from "@/lib/use-fade";
+import { usePageGlide } from "@/lib/use-page-glide";
 import styles from "./library.module.css";
 
 // The supplied LatticeLoader (DESIGN.md): a timed operation with an outcome — here, the import.
@@ -63,31 +66,51 @@ export function LibraryPage() {
               ไปที่ Playlist
             </a>
           </header>
-          <LikedSongs play={play} guildId={guild?.id} />
-          <Playlists />
+          <LikedSongs play={play} guildId={guild?.id}>
+            <Playlists />
+          </LikedSongs>
         </>
       )}
     </SignedIn>
   );
 }
 
-/** Every track the user liked, newest first (AC4). */
-function LikedSongs({ play, guildId }: { play: Play; guildId?: string }) {
+/** The rows of `list` glide to a new place. A PickRow does not say which song it is, so that is put on it here. */
+function useRowGlide(box: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>, keys: string[]): void {
+  useLayoutEffect(() => {
+    for (const [i, key] of keys.entries()) list.current?.children[i]?.setAttribute("data-key", key);
+  });
+  usePageGlide(box, keys);
+}
+
+/** Every track the user liked, newest first (AC4). `children` are what comes under them, and moves with them. */
+function LikedSongs({ play, guildId, children }: { play: Play; guildId?: string; children: ReactNode }) {
   const likes = useLikes();
   const failed = useLikesFailed();
-  if (failed) return <LoadError onRetry={retryLikes}>โหลดเพลงที่ถูกใจไม่ได้</LoadError>;
-  if (likes === null) return <Thinking label="กำลังโหลดเพลงที่ถูกใจ" />;
-  if (likes.length === 0) {
-    return <p className="empty">กดหัวใจที่เพลง แล้วเพลงจะมาอยู่ตรงนี้</p>;
-  }
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const shown = failed ? null : likes;
+  useRowGlide(box, list, shown?.map((t) => t.uri) ?? []);
   return (
-    <ol>
-      {likes.map((t) => (
-        <PickRow key={t.uri} guildId={guildId} song={pickOf(t)} onPlay={play} testId="library-track">
-          <LikeButton track={t} />
-        </PickRow>
-      ))}
-    </ol>
+    <div ref={box} className={styles.glide}>
+      {failed ? (
+        <LoadError onRetry={retryLikes}>โหลดเพลงที่ถูกใจไม่ได้</LoadError>
+      ) : likes === null ? (
+        <Thinking label="กำลังโหลดเพลงที่ถูกใจ" />
+      ) : likes.length === 0 ? (
+        <p className="empty enter">กดหัวใจที่เพลง แล้วเพลงจะมาอยู่ตรงนี้</p>
+      ) : (
+        <ol ref={list} className="enter">
+          {likes.map((t) => (
+            <PickRow key={t.uri} guildId={guildId} song={pickOf(t)} onPlay={play} testId="library-track">
+              <LikeButton track={t} />
+            </PickRow>
+          ))}
+        </ol>
+      )}
+      {/* Not while they load: the first of them are not news. */}
+      <div data-key={shown ? "playlists" : undefined}>{children}</div>
+    </div>
   );
 }
 
@@ -134,9 +157,9 @@ function Playlists() {
           โหลด Playlist ไม่ได้
         </LoadError>
       ) : playlists.length === 0 ? (
-        <p className="empty">ยังไม่มี Playlist สร้างเองหรือนำเข้าจากลิงก์ก็ได้</p>
+        <p className="empty enter">ยังไม่มี Playlist สร้างเองหรือนำเข้าจากลิงก์ก็ได้</p>
       ) : (
-        <ul className={styles.grid}>
+        <ul className={`${styles.grid} enter`}>
           {playlists.map((p) => (
             <li key={p.id}>
               <CardLink
@@ -178,6 +201,7 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const answer = useFade<HTMLDivElement>(preview);
   const spotifyOff = useSources()?.spotify === false;
   useEffect(() => {
     if (open) {
@@ -259,12 +283,12 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
         </div>
       </form>
       {error ? (
-        <p role="alert" className={styles.error}>
+        <p role="alert" className={`${styles.error} enter`}>
           {error}
         </p>
       ) : null}
       {preview ? (
-        <div className={styles.preview}>
+        <div ref={answer} className={styles.preview}>
           <p>
             <strong>{preview.playlist.name}</strong> · {preview.playlist.owner} ·{" "}
             <span className="num">{preview.playlist.trackCount} เพลง</span>
@@ -308,6 +332,8 @@ function ImportDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =
   );
 }
 
+const ARROW = 'button[title^="เลื่อน"]';
+
 /** A playlist's songs, each with what changes the list. */
 function TrackRows({
   tracks,
@@ -323,12 +349,31 @@ function TrackRows({
   /** Moves a row one place: `to` is the index it ends up at. */
   onMove: (from: number, to: number) => void;
 }) {
+  const keys = keysOf(tracks);
+  const list = useRef<HTMLOListElement>(null);
+  useRowGlide(list, list, keys);
+  /** The button pressed last: a row that is moved in the page loses its focus. */
+  const pressed = useRef<HTMLButtonElement | null>(null);
+  const order = keys.join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once the rows have moved
+  useLayoutEffect(() => {
+    const button = pressed.current;
+    if (!button?.isConnected || document.activeElement !== document.body) return;
+    // At either end one of the arrows is off: the other one takes it.
+    const next = button.disabled ? button.parentElement?.querySelector<HTMLElement>(`${ARROW}:enabled`) : button;
+    next?.focus({ preventScroll: true });
+  }, [order]);
   return (
-    <ol className={styles.tracks}>
+    <ol
+      ref={list}
+      className={styles.tracks}
+      onClickCapture={(e) => {
+        pressed.current = (e.target as Element).closest(ARROW);
+      }}
+    >
       {tracks.map((t, i) => (
         <PickRow
-          // biome-ignore lint/suspicious/noArrayIndexKey: a playlist may hold the same track twice; rows are positions
-          key={`${t.uri}-${i}`}
+          key={keys[i]}
           guildId={guildId}
           song={pickOf(t)}
           note={t.album ? `${t.artist}, ${t.album}` : t.artist}
@@ -423,7 +468,7 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
   };
 
   return (
-    <>
+    <div className="enter">
       <header className={styles.detailHead}>
         {renaming ? (
           <form
@@ -491,7 +536,7 @@ function PlaylistBody({ id, play, guildId }: { id: string; play: Play; guildId?:
           else setToast(toastOf("ลบไม่สำเร็จ ลองอีกครั้ง"));
         }}
       />
-    </>
+    </div>
   );
 }
 

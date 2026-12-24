@@ -10,6 +10,12 @@
   justify-content: space-between;
 }
 
+/* Their rows are measured from here (use-glide.ts). */
+.glide,
+.tracks {
+  position: relative;
+}
+
 .playlists {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
