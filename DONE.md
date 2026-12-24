@@ -6,6 +6,17 @@
 
 ---
 
+## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
+
+**Goal:** what the Bot answers as done has happened, also when Discord, Lavalink or Redis answers late.
+
+**Change:**
+- **`/join` to another channel (#213):** the late answer to the leave no longer ends the next Player. `lavalink.ts` matches each voice answer to what the Bot asked for in the last 10 s, so a real kick still counts.
+- **A song being brought back (#213):** pause, skip, seek, previous, volume and play now wait for it, at most 2 s, and are refused when another song is there afterwards.
+- **Redis (#211):** a command that was sent but not answered when Redis went away waited until it was back, because ioredis keeps it in a second queue. Every command now gives up after 1 s.
+
+**Validated:** contract tests seen to fail first, `bun run verify`. **Not checked:** `/join` on a real Discord server. Found on the way and left open: #216.
+
 ## #184 The Dashboard redesign for phone and desktop (2026-12-24, branch `feat/184-redesign`)
 
 **Goal:** the chosen design on every page, a phone version made for one hand, careful motion, and every system tested (#185-#199, #207, #208, #209).
