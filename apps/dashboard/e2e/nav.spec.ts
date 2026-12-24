@@ -169,9 +169,8 @@ test("on a desktop each main page is one click in the left menu, and the current
   const song = menu.getByRole("link", { name: "เพลง" });
   const plain = menu.getByRole("link", { name: "ค้นหา" });
   const look = (l: Locator) => l.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
-  const [on, off] = [await look(song), await look(plain)];
-  expect(on[0]).not.toBe(off[0]);
-  expect(on[1]).not.toBe(off[1]);
+  // Polled: the mark's colours take 160 ms to change over (#208).
+  for (const i of [0, 1]) await expect.poll(async () => (await look(song))[i] === (await look(plain))[i]).toBe(false);
   await page.goBack();
   await expect.poll(() => marks(menu)).toEqual(["ตั้งค่า:page"]);
 
