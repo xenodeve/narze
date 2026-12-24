@@ -208,7 +208,7 @@ export function QueuePanel({
         <h2 ref={heading} id="queue-title" tabIndex={-1}>
           {shown.length > 0 ? (
             <>
-              ถัดไป <span className="num">{shown.length} เพลง</span>
+              ถัดไป<span className="num"> {shown.length} เพลง</span>
             </>
           ) : !canEdit ? (
             "ยังไม่มีเพลงต่อไป"
