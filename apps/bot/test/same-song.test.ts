@@ -25,6 +25,22 @@ test("one is not: a namesake, another song of the artist, a song that happens to
   expect(sameSong(wanted, [])).toBeNull();
 });
 
+test("the artist is a whole name in the author, not letters of another name or of the title", () => {
+  const by = (artist: string, title: string) => ({ title, artists: [artist], durationMs: 187_000 });
+  expect(sameSong(by("V", "Slow Dancing"), [of("Olivia Someone", "Slow Dancing", 240)])).toBeNull();
+  expect(sameSong(by("Bad Company", "Bad Company"), [of("Five Finger Death Punch", "Bad Company", 262)])).toBeNull();
+  expect(sameSong(by("", "Stay"), [of("Anyone", "Stay", 240)])).toBeNull();
+  expect(sameSong(by("Ado", "Show"), [of("Someone & Ado", "Show", 240)])).not.toBeNull();
+  expect(sameSong(by("Tyler, The Creator", "Yonkers"), [of("Tyler, The Creator", "Yonkers", 240)])).not.toBeNull();
+});
+
+test("another song of the artist is not taken because it happens to be as long", () => {
+  expect(sameSong(wanted, [of("BENT KITTITAT", "รักแฟน", 234)])).toBeNull();
+  const remaster = { title: "Song A - Remastered 2011", artists: ["Queen"], durationMs: 200_000 };
+  const right = of("Queen", "Song A (Remastered 2011)", 200);
+  expect(sameSong(remaster, [of("Queen", "Song B", 201), right])).toBe(right);
+});
+
 test("when only the title is known it has to be the same, whatever its case and spaces", () => {
   expect(sameSong({ title: "Lemon" }, [of("A", "Lemon Tree", 100), of("B", " LEMON ", 100)])?.info.author).toBe("B");
   expect(sameSong({ title: "จีบใหม่" }, [of("Mercury Goldfish", "จีบใหม่ (Reboot)", 246)])).toBeNull();

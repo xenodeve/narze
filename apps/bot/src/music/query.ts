@@ -18,7 +18,7 @@ export const playlistDisplayName = (name: string) => name.replace(/^Mix - /, "à¸
 
 /**
  * Turns user input into a Lavalink query. Spotifyâ†’YouTube mirroring (ISRC, then title) happens in
- * LavaSrc on the node, so the Bot only picks the search prefix: Spotify first when the node has it
+ * LavaSrc on the node (for a link it cannot load: `sameSong`, #220), so the Bot only picks the search prefix: Spotify first when the node has it
  * (spec #55), YouTube Music otherwise.
  */
 export function resolveQuery(input: string, sourceManagers: readonly string[]): ResolvedQuery {
@@ -42,5 +42,8 @@ export function resolveQuery(input: string, sourceManagers: readonly string[]): 
     if (isMixList(list)) return { ok: true, query: text };
     return { ok: true, query: list ? `https://music.youtube.com/playlist?list=${list}` : text };
   }
-  return { ok: true, query: text, source: sourceManagers.includes("spotify") ? "spsearch" : "ytmsearch" };
+  // lavalink-client takes "link:" or "ytsearch:" off the front and loads the rest as it stands, past the
+  // checks above. A space in front keeps such text a search.
+  const words = /^[^\s:]+:/.test(text) ? ` ${text}` : text;
+  return { ok: true, query: words, source: sourceManagers.includes("spotify") ? "spsearch" : "ytmsearch" };
 }

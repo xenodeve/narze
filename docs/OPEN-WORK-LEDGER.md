@@ -25,6 +25,7 @@ decision) · 🔴 **UNTRACKED** (MD-only, no GitHub issue — highest miss-risk)
 | Check the redesign on a real phone, with real voice and real Spotify (#200) | 🟡 | a person with the devices | Work through the list in #200 |
 | A publish caught by a Redis drop can hold a server's commands (#211, part 2; part 1 is done on the branch) | 🟢 | merge of #184 | Reproduce first |
 | `/join` to another channel can end with no Player when Discord answers late; commands accepted and ignored while a lost Player comes back (#213, older than the redesign) | 🟢 | merge of #184 | Try `/join` on a real server first |
+| A Spotify song could play another song with the same name (#220) | ✅ | merge, then a rollout that restarts the Bot | Add "จีบใหม่" by BENT KITTITAT on the running Bot |
 | Small faults left after the redesign review (#212) and quick playlist edits that store the wrong thing (#210) | 🟢 | merge of #184 | One test per fault, red first |
 
 ## Track 2 — repo operating layer

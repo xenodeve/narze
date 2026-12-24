@@ -152,7 +152,17 @@ export async function startFakeLavalink(options: FakeLavalinkOptions): Promise<F
     const left = loadFailures[identifier] ?? 0;
     if (left > 0) {
       loadFailures[identifier] = left - 1;
-      return { loadType: "error", data: { message: "Fake source failed", severity: "suspicious", cause: "fake" } };
+      return {
+        loadType: "error",
+        data: {
+          // As LavaSrc on Lavalink 4.2: the reason is only in the stack trace.
+          message: "Something went wrong",
+          severity: "fault",
+          cause: "FriendlyException: Something went wrong",
+          causeStackTrace:
+            "FriendlyException: Something went wrong\n\tat fake.Source\nCaused by: java.lang.IllegalStateException: Fake source answered 503\n\tat fake.Http\n",
+        },
+      };
     }
     const playlist = options.playlists?.find((p) => p.url === identifier);
     if (playlist) {

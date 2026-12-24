@@ -10,9 +10,9 @@
 
 **Goal:** adding a song found on Spotify plays that song (reported: another artist's song with a similar name played).
 
-**Root cause:** the running Lavalink had no Spotify source, so every Spotify track link took the fallback of spec #70: a search by the oEmbed title, which has no artist, and the first result. Nothing said so in the log.
+**Root cause:** when Lavalink cannot load a Spotify track link, the fallback of spec #70 searched by the oEmbed title, which has no artist, and took the first result. Nothing said so in the log. The running node most likely has no Spotify source (read from its config, not asked of the node), and then every Spotify link takes this path.
 
-**Change:** the Bot asks the Spotify Web API which song the link names, searches YouTube Music by title and artist, and takes a result only when two of title, artist and length agree (`same-song.ts`). Without credentials only exactly the same title counts. A failed load is logged, and tried once more when the node has Spotify. No match is "not found".
+**Change:** the Bot asks the Spotify Web API which song the link names, searches YouTube Music by title and artist, and takes a result only when two of title, artist and length agree (`same-song.ts`). Without credentials only exactly the same title counts. A failed load is logged with the reason from its trace, and an error that came fast is tried once more. No match is "not found". Search text that starts with a source prefix stays a search.
 
 **Validated:** tests red first. Against a real Lavalink and Spotify, 40 songs: the old fallback found 38, the new one 40. **Not checked:** the running Bot, until it is rolled out. The reason why a node *with* Spotify would refuse a link was not seen.
 

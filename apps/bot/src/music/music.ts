@@ -143,6 +143,18 @@ interface Cut {
 const warn = (what: string) => (error: unknown) =>
   console.warn(`[bot] ${what}: ${error instanceof Error ? error.message : String(error)}`);
 
+type LoadError = { message?: string; causeStackTrace?: string };
+/** A failed load is tried again only when it failed this fast (#220). */
+const RETRY_WITHIN_MS = 1500;
+
+/** Why a load answered no tracks. Lavalink words every failure of a source the same; the reason is in its trace. */
+function whyNothing(result: object): string {
+  const { loadType, exception } = result as { loadType?: string; exception?: LoadError | null };
+  if (!exception) return loadType === "empty" ? "nothing found" : "the node did not answer the load";
+  const causes = [...(exception.causeStackTrace ?? "").matchAll(/^Caused by: (?:[\w.$]+: )?(.+)$/gm)];
+  return [exception.message, causes.at(-1)?.[1]].filter(Boolean).join(": ");
+}
+
 /** A dying node refuses requests a moment before its socket closes: wait this long to tell why one failed. */
 const NODE_GONE_MS = 1000;
 
@@ -479,18 +491,22 @@ export function createMusic({
     }
   }
 
-  /** The song of a Spotify track link among YouTube Music's results; never another that shares its name (#220). */
+  /**
+   * The song of a Spotify track link among YouTube Music's results (#220). When the Web API does not say
+   * whose song it is, only exactly the same title counts.
+   */
   async function lookFor(player: Player, link: string, requester: Requester): Promise<LavalinkTrack | null> {
     let facts = await spotifyTrack(link);
     if (!facts) {
       const title = await oembedTitle(link);
       facts = title ? { title } : null;
     }
-    // Whoever named the song could have named it after an address: that is not a search, and is not loaded.
+    // Whoever named the song could have named it after an address: that is no search, and is not loaded.
     const text = facts && resolveQuery([facts.title, facts.artists?.[0]].filter(Boolean).join(" "), []);
     if (!facts || !text?.ok || !text.source) return null;
-    const { tracks } = await player.search({ query: text.query, source: text.source }, requester);
-    return sameSong(facts, tracks as LavalinkTrack[]);
+    const found = await player.search({ query: text.query, source: text.source }, requester);
+    if (found.tracks.length === 0) warn(`look for ${JSON.stringify(link)}`)(whyNothing(found));
+    return sameSong(facts, found.tracks as LavalinkTrack[]);
   }
 
   async function search(player: Player, query: string, requester: Requester) {
@@ -505,14 +521,16 @@ export function createMusic({
         )
         .catch((error: unknown) => {
           // lavalink-client refuses a Spotify link outright when the node has no Spotify source.
-          if (isSpotifyLink) return { tracks: [] as unknown[], exception: error as { message?: string } | null };
+          if (isSpotifyLink) return { tracks: [] as unknown[], exception: error as LoadError | null };
           throw error;
         });
+    const asked = performance.now();
     let result = await load();
     if (result.tracks.length === 0 && isSpotifyLink) {
-      const { exception } = result as { exception?: { message?: string } | null };
-      warn(`load ${resolved.query}`)(exception?.message ?? "nothing found");
-      if (sourceManagers().includes("spotify")) result = await load();
+      warn(`load ${JSON.stringify(resolved.query)}`)(whyNothing(result));
+      // Only an error may pass, and whoever pressed play is waiting: a slow one is not tried again.
+      const failed = (result as { loadType?: string }).loadType === "error";
+      if (failed && performance.now() - asked < RETRY_WITHIN_MS) result = await load();
     }
     // Spec #70: a Spotify track link the node cannot resolve is looked for on YouTube Music.
     // A playlist's, album's or artist's title would find some song that shares the name.

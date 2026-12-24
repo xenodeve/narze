@@ -299,6 +299,11 @@ describe("web controls on the engine (#101)", () => {
     });
   });
 
+  test("text with a source prefix reaches the node as a search, never as an address", async () => {
+    await play("link:http://169.254.169.254/latest");
+    expect(fake.searches()).toEqual(["ytmsearch: link:http://169.254.169.254/latest"]);
+  });
+
   test("a Spotify playlist Lavalink cannot load is not found, never a song that shares its name", async () => {
     lavalink.nodeManager.leastUsedNodes()[0]?.info?.sourceManagers.push("spotify");
     expect(await play("https://open.spotify.com/playlist/lemon")).toEqual({ kind: "error", reason: "not-found" });
@@ -351,7 +356,7 @@ describe("a Spotify link that does not load (#220)", () => {
   test("is tried once more, and why it failed is in the log", async () => {
     await rig([TWIN, { ...RIGHT, uri: LINK, sourceName: "spotify" }], 1);
     expect(await play(LINK)).toMatchObject({ kind: "started", track: { author: "BENT KITTITAT", uri: LINK } });
-    expect(warned.join("\n")).toContain("Fake source failed");
+    expect(warned).toEqual([`[bot] load "${LINK}": Something went wrong: Fake source answered 503`]);
   });
 
   test("plays the same song, not one that shares its name", async () => {
@@ -370,9 +375,15 @@ describe("a Spotify link that does not load (#220)", () => {
   });
 
   test("a song named after an address is not loaded from there", async () => {
-    await rig([RIGHT], 9, async () => ({ ...facts, title: "http://169.254.169.254/latest" }));
+    await rig([RIGHT], 9, async () => ({ ...facts, title: "https://example.com/song.mp3" }));
     expect(await play(LINK)).toEqual({ kind: "error", reason: "not-found" });
     expect(node.searches()).toEqual([LINK, LINK]);
+  });
+
+  test("a link the node knows nothing of is not asked for twice", async () => {
+    await rig([RIGHT], 0, async () => facts);
+    await play(LINK);
+    expect(node.searches().filter((search) => search === LINK)).toHaveLength(1);
   });
 
   test("is not found when only its title is known and no result has exactly that title", async () => {
