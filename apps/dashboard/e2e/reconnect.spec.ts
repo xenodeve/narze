@@ -170,7 +170,8 @@ test("a Queue Revision that skips one makes the tab read the Player once, and th
   });
   await page.goto(`/guilds/${GUILD}`);
   await expect(rows(page)).toContainText(["Gurenge"]);
-  await expect.poll(tabs).toBe("1");
+  // The first load, and the read that follows the socket's handshake.
+  await expect.poll(() => reads).toBe(2);
   await page.waitForLoadState("networkidle");
 
   reads = 0;
