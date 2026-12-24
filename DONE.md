@@ -6,6 +6,18 @@
 
 ---
 
+## #210, #218 Playlist edits hold, and the Library catches up (2026-12-25, branch `fix/210-playlist-edits`)
+
+**Goal:** what the Library shows is what is saved, also on a slow line and with two tabs open.
+
+**Change:**
+- **Edits (#210):** each shows at once and starts from the last one. One request is on its way at a time; later edits wait together as one.
+- **Dialogs (#210):** an import stores the link that was previewed, a second press makes no second playlist, and an answer for an earlier opening is ignored.
+- **Connection (#218):** the playlist page, the list and the likes load again when the socket is ready, and an older answer never replaces a newer one (`lib/newest.ts`).
+- **Backend test:** `control.e2e.test.ts` counted the commands of the Bot suite running beside it.
+
+**Validated:** six browser tests, each fault seen to fail first; `bun run verify`. The complete browser suite runs at the merge.
+
 ## #184 The Dashboard redesign for phone and desktop (2026-12-24, branch `feat/184-redesign`)
 
 **Goal:** the chosen design on every page, a phone version made for one hand, careful motion, and every system tested (#185-#199, #207, #208, #209).

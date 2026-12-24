@@ -17,6 +17,7 @@ import {
 } from "@narze/shared";
 import { useEffect, useSyncExternalStore } from "react";
 import { answer, apiGet, apiSend, parsed } from "./api";
+import { newest } from "./newest";
 import { useSession } from "./session";
 import { onSocketEvents } from "./socket";
 
@@ -69,6 +70,7 @@ let failed = false;
 let owner: string | null = null;
 let loading: Promise<void> | null = null;
 let offSocket: (() => void) | null = null;
+const reads = newest();
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const listener of listeners) listener();
@@ -80,11 +82,12 @@ function loadLikes(): Promise<void> {
     failed = false;
     emit();
   }
+  const ask = reads.ask();
   const load: Promise<void> = answer(apiGet("/api/library/likes"))
     .then((res) => parsed<Like[]>(res, LikeSchema.array()))
     .then((list) => {
       // A load that finishes after the user changed belongs to nobody on screen.
-      if (owner !== forUser) return;
+      if (owner !== forUser || (list && !reads.counts(ask))) return;
       if (list) likes = list;
       failed = !list;
       emit();
@@ -158,12 +161,14 @@ export async function toggleLike(track: PlaylistTrack, on: boolean): Promise<voi
   likes = on
     ? [{ ...track, likedAt: new Date().toISOString() }, ...(likes ?? []).filter((l) => l.uri !== track.uri)]
     : (likes ?? []).filter((l) => l.uri !== track.uri);
+  reads.counts(reads.ask());
   emit();
   const res = await answer(
     on
       ? apiSend("PUT", "/api/library/likes", track)
       : apiSend("DELETE", `/api/library/likes?uri=${encodeURIComponent(track.uri)}`),
   );
+  reads.counts(reads.ask());
   if (!res?.ok && likes) {
     // Undo only this track: other hearts toggled meanwhile keep their change.
     const rest = likes.filter((l) => l.uri !== track.uri);
