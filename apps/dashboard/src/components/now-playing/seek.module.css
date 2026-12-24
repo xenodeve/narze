@@ -19,10 +19,17 @@
 
 /* The place and the look of the slider it stands in for (ui.css), without its thumb. */
 .bar {
+  display: grid;
+  align-content: center;
   height: 44px;
   margin: -8px 0;
-  background:
-    linear-gradient(to right, var(--accent) var(--p, 0%), var(--line) var(--p, 0%)) center / 100% 4px no-repeat;
+}
+
+.bar::before {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--line) var(--p, 0%));
+  content: "";
 }
 
 .hair {
