@@ -177,7 +177,7 @@ describe("Redis drops and returns under a running Bot and Backend (#209)", () =>
       link.cut();
       botLink.cut();
       while (bot.status === "ready") await Bun.sleep(5);
-      // Not `.rejects`: Bun waits for it in an event loop of its own, where the client's reconnect can stall.
+      // Not `.rejects`: on a busy machine it took up to 65 s to see a refusal that comes in 0.2 s (Bun waits inside it).
       const during = await announce("during", 2).then(
         () => "written",
         () => "refused",
