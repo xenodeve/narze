@@ -26,6 +26,7 @@ const listeners = new Set<() => void>();
 const adding = new Set<string>();
 /** Counts the users of this tab: an answer to the last one is not for the next. */
 let turn = 0;
+let presses = 0;
 
 function publish(next: Said | null): void {
   said = next;
@@ -55,13 +56,16 @@ export async function addSong(
   if (adding.has(press)) return;
   adding.add(press);
   const mine = turn;
-  const id = Date.now() + Math.random();
+  presses += 1;
+  const id = presses;
   const say = (text: string, undo?: () => void) => {
     if (mine === turn) publish({ id, text, guildId: guild.id, place, undo });
   };
   say(`${how === "now" ? "กำลังเปิด" : "กำลังเพิ่ม"} ${song.title}`);
   const result = await playInGuild(guild.id, song.query, how).finally(() => adding.delete(press));
   if (!result.ok) return say(`${how === "now" ? "เล่น" : "เพิ่ม"}ไม่ได้: ${result.text ?? "ลองอีกครั้ง"}`);
+  // Good news about an older press does not take a newer one's undo away.
+  if (said && said.id > id) return;
   const { undo, place: at } = result;
   // The button stays for a moment while its toast leaves: it works once.
   let used = false;

@@ -376,6 +376,32 @@ test("when the music ends the player goes down out of the way, and the page is t
   expect(moves[gone + 1]).toBeGreaterThan(rest);
 });
 
+test("folded in the timeline, the music that ends takes only the bar: no player comes over the page (#208)", async ({
+  page,
+}) => {
+  await page.evaluate(() => localStorage.setItem("narze.phoneMode", "timeline"));
+  await page.reload();
+  await expect(player(page)).toHaveAttribute("data-face", "timeline");
+  await onSearch(page);
+  const seen = await tops(page);
+  await publish(null);
+  await expect(bar(page)).toHaveCount(0);
+  expect(await seen()).toEqual([null]);
+});
+
+test("folded on its server's page and then turned wide: that page, with one set of controls (#208)", async ({
+  page,
+}) => {
+  await fold(page).click();
+  await expect(player(page)).toHaveCount(0);
+  await expect(page).toHaveURL("/");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page).toHaveURL(`/guilds/${HERE}`);
+  await expect(page.getByTestId("now-title")).toHaveText("Lemon");
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.getByTestId("seek")).toHaveCount(1);
+});
+
 test("another server picked with the Queue up keeps it up, with nothing of the last one under the new name (#207)", async ({
   page,
 }) => {

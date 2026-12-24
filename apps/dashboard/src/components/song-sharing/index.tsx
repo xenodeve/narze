@@ -42,8 +42,10 @@ export function SongSharing() {
     setSaving(true);
     setShared(next);
     const saved = await saveSongSharing({ shared: next });
+    // Only the answer may have been lost: what is stored is asked for before the switch goes back.
+    const stored = saved ?? (await songSharing());
     setSaving(false);
-    setShared(saved?.shared ?? !next);
+    setShared(stored?.shared ?? !next);
     setNote(saved ? "saved" : "failed");
   };
   return (

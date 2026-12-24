@@ -72,11 +72,11 @@ export async function playInGuild(
 ): Promise<{ ok: boolean; text: string | null; undo?: string; place?: number }> {
   const send = (voiceChannelId: string | null) =>
     sendCommand(guildId, { action: "play", query, next: how === "next", now: how === "now", voiceChannelId });
-  const chooser = voiceChannelOf(guildId);
-  let ack = await send(chooser?.chosen ?? null);
+  let ack = await send(voiceChannelOf(guildId)?.chosen ?? null);
   // Neither the Bot nor the user is in voice: an owner says where it should go, and the song goes there.
   if (!ack.ok && ack.error === "voice-channel-required") {
-    const channel = await chooser?.ask();
+    // Asked for again: its page may have gone while the answer was on its way.
+    const channel = await voiceChannelOf(guildId)?.ask();
     if (channel) ack = await send(channel);
   }
   return ack.ok ? { ok: true, text: null, undo: ack.undo, place: ack.place } : { ok: false, text: explain(ack) };

@@ -58,6 +58,7 @@ interface Seen {
   started: boolean;
   songPage: boolean;
   left: boolean;
+  wide: boolean;
   /** The last one with a song. */
   last: Ready | undefined;
 }
@@ -77,13 +78,16 @@ export function Room({ guildId, userId, playing, arriving, songPage, server, onC
   // of what shows it may come later.
   const seen = useRef<Seen>(undefined);
   const before = seen.current?.guildId === guildId ? seen.current : undefined;
+  /** A turned phone shows the same song in another place: no news. */
+  const turned = before !== undefined && before.wide !== wide;
   /** The music began here, and was not found playing. */
-  const started = track !== null && before !== undefined && (!before.song || before.started);
+  const started = track !== null && before !== undefined && !turned && (!before.song || before.started);
   /** The song page had the song until now. */
-  const left = !songPage && before !== undefined && (before.songPage || before.left);
+  const left = !songPage && before !== undefined && !turned && (before.songPage || before.left);
   useEffect(() => {
     if (!ready) return;
-    seen.current = { guildId, song: track !== null, started, songPage, left, last: track ? ready : before?.last };
+    const last = track ? ready : before?.last;
+    seen.current = { guildId, song: track !== null, started, songPage, left, wide, last };
   });
   // When the music ends, the last song is what goes.
   const kept = usePresence(track ? guildId : null, LEAVE_MS).value === guildId;

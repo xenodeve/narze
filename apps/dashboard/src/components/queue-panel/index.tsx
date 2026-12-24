@@ -175,6 +175,11 @@ export function QueuePanel({
     setDrag({ from, to, key });
   };
 
+  // Out of the voice channel in the middle of a drag: the handle goes, and never says that it was let go.
+  useEffect(() => {
+    if (!canEdit) endDrag.current?.();
+  }, [canEdit]);
+
   const onHandleKey = (index: number) => (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowUp" && index > 0) {
       e.preventDefault();

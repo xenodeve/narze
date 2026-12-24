@@ -12,7 +12,7 @@
   border-top: 1px solid var(--line);
 }
 
-/* It rises from the bottom edge, and goes back there with the music (DESIGN.md §7 `dock`). */
+/* It rises from the bottom edge, and goes back there with the music (DESIGN.md §7). */
 :is(.now, .mini)[data-enter] {
   transition: transform var(--t2) var(--ease);
 }

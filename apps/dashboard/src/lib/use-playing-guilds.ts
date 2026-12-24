@@ -96,7 +96,7 @@ export function retryPlayingGuilds(userId: string): void {
 
 /**
  * Which of the user's Mutual Guilds have a current song, paused included, kept live (#199). GuildSummary's
- * `playing` cannot say: it is false while paused, and nothing sends it when a Player is gone.
+ * `playing` cannot say: it is false while paused.
  */
 export function usePlayingGuilds(userId: string): PlayingGuilds {
   const subscribe = useCallback(

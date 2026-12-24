@@ -11,6 +11,8 @@ import styles from "./seek.module.css";
 const NEVER = Number.NEGATIVE_INFINITY;
 /** A seek the server never tells of again is not shown for longer than this. */
 const HOLD_MS = 5000;
+/** Nor for longer than this once the Bot has done it: two seeks can be too close together to tell apart. */
+const DONE_MS = 1000;
 /** The same `lastSeekAt` reads a few ms off in every event (use-player.ts): it takes more to be another seek. */
 const SAME_SEEK_MS = 250;
 /** Keys that move a slider. */
@@ -166,7 +168,10 @@ export function Seek({ state, onSeek }: { state: PlayerState; onSeek?: (position
     const one = hold(to, before);
     const ack = await onSeek?.(to);
     if (!ack?.ok) return letGo(one, one.before);
+    if (sent.current !== one) return;
     one.done = true;
+    clearTimeout(one.timer);
+    one.timer = setTimeout(() => letGo(one), DONE_MS);
     settle();
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: news of a seek

@@ -111,7 +111,8 @@ export function PhonePlayer({
   const [was, setWas] = useState({ open, leaving });
   if (was.open !== open || was.leaving !== leaving) {
     setWas({ open, leaving });
-    setBoth(true);
+    // Folded, only the bar is there to leave.
+    if (open || was.open) setBoth(true);
   }
   const root = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLElement>(null);

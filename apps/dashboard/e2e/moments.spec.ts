@@ -247,6 +247,29 @@ test("an arrow key moves the song, however long it is held", async ({ page }) =>
   expect(command?.action === "seek" ? command.positionMs : 0).toBeGreaterThanOrEqual(before + 5000);
 });
 
+test("two seeks close together: the song goes on from the second, and stays there while paused (#208)", async ({
+  page,
+}) => {
+  await tell({ paused: true, positionMs: 100_000 });
+  await open(page);
+  // The Bot stamps both within what the page takes for one seek.
+  const at = Date.now();
+  let count = 0;
+  answer = async (command) => {
+    if (command.action === "seek") await tell({ positionMs: command.positionMs, lastSeekAt: at + 100 * count++ });
+    return { ok: true };
+  };
+  await page.getByTestId("seek").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => commands.length).toBe(1);
+  await page.waitForTimeout(150);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("elapsed")).toHaveText("1:42");
+  // Past every hold.
+  await page.waitForTimeout(5500);
+  await expect(page.getByTestId("elapsed")).toHaveText("1:42");
+});
+
 test("one press to add is one message, whose words change; after its undo it still leaves by itself", async ({
   page,
 }) => {

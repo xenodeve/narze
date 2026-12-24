@@ -50,7 +50,7 @@ Theme: system / light / dark, stored under `narze.theme`, applied by a pre-paint
 - **Main pages (#185):** four, always one tap or click away: Home (`/`, หน้าแรก on a phone; on a wide screen the left menu has เพลง in its place, and `/` leads on to the current server), Search (`/search`), Liked (`/library`), History (`/sessions`). Settings (`/settings`), at most 560px wide, holds in this order: the song page's layout on a wide screen (#199), whether others see which songs I played (#195), each server's settings, the account with sign-out, and the Admin entry for Admins.
   - **Left menu** (> 900px): four icon and label rows, then the servers (`RoomList`: icon, name, the song playing or ว่าง, moving bars while it plays), then the account and Settings at the foot, a 1px line on its right. Only the servers scroll; on a screen too short for that (≤ 520px high) the whole menu does. The เพลง row goes to the current server's player.
   - **Bottom menu** (≤ 900px): the four pages, on solid `--bg` so its small labels stay readable over artwork, fixed to the bottom edge with a 1px line on top. Settings is reached from the account picture. Anything else that docks there, and the end of every page, clears it with `--dock-h`.
-- **Playing bar (#187):** the song playing in the current server, on every page but that server's own, fixed to the bottom edge (on the bottom menu at ≤ 900px), solid `--bg` with a 1px line on top. Absent when nothing plays. Wide: cover, title, artist and heart · all five controls over the seek bar · volume. ≤ 900px: cover, title and artist · pause and skip, with progress as a 2px line on its top edge. A press on the song opens its page, or at ≤ 900px unfolds the phone player over the page. Without Control Permission the reason takes the controls' place; at ≤ 900px they are just gone, and the player it unfolds says why (#207); a refused command says why there too, for 5 s. It says nothing about the Bot being offline.
+- **Playing bar (#187):** the song playing in the current server, on every page but that server's own, fixed to the bottom edge (on the bottom menu at ≤ 900px), solid `--bg` (at ≤ 900px `--surface` at 88% over a 16px blur) with a 1px line on top. Absent when nothing plays. Wide: cover, title, artist and heart · all five controls over the seek bar · volume. ≤ 900px: cover, title and artist · pause and skip, with progress as a 2px line on its top edge. A press on the song opens its page, or at ≤ 900px unfolds the phone player over the page. Without Control Permission the reason takes the controls' place; at ≤ 900px they are just gone, and the player it unfolds says why (#207); a refused command says why there too, for 5 s. It says nothing about the Bot being offline.
 - **Queue column (#187, #207):** at the right of every page above 900px but Settings, sticky, scrolling on its own, a hairline on its left. On top is **the one field that adds a song** (`Finder`: "เพิ่มเพลง ค้นหาหรือวางลิงก์", with the microphone of Voice Command at its end); what it finds takes the Queue's place while something is typed, and emptying it brings the Queue back as it was. A pasted link gets a button that plays it. Artists, albums and the choice of source are on the Search page, where the column is the Queue alone, so that a page never has two search fields. The song page has a button that hides and shows the column (ซ่อนคิว / เปิดคิว), always there, with or without a song; the choice is kept in this browser and changes no other page (#189). At ≤ 900px the Queue is a sheet in the phone player. The bar and the column are in the app shell, outside the page motion, so they stay as they are while pages change.
   - **Current page:** ink and weight 600, with a `--fill` row behind it in the left menu; never the accent. `aria-current` says it: `page` on the page itself, `true` on a page under it (a server under Home, a session under History).
   - Every menu target is at least 44px.
@@ -147,7 +147,7 @@ Supplied components — `bot-avatars` and `thinking-orbs` are npm packages; the 
 
 ## 7. Motion recipes
 
-Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unless a row says otherwise; a few moments keep the time written in their row. Only `transform`, `scale`, `rotate`, `translate`, `opacity` and colours move; the blurs and the one height below are older and get no company. What arrives fades or rises, what leaves is cut, unless a row says so. Nothing bounces, nothing makes a press wait, and nothing plays again because someone else did something. Reduced motion shows the end state at once (the toast keeps its short fade). `ui.css` has the shared classes; a script moves things only through `lib/slide.ts`, `lib/use-fade.ts` and `lib/use-glide.ts`, which start from the place on screen now.
+Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unless a row says otherwise; a few moments keep the time written in their row. Only `transform`, `scale`, `rotate`, `translate`, `opacity` and colours move; the blurs below are older and get no company. What arrives fades or rises, what leaves is cut, unless a row says so. Nothing bounces, nothing makes a press wait, and nothing plays again because someone else did something. Reduced motion shows the end state at once (the toast, the rows of the Queue and the voice sheet keep a short fade). `ui.css` has the shared classes; a script moves things only through `lib/slide.ts`, `lib/use-fade.ts` and `lib/use-glide.ts`, the phone player's own `slide.ts`, and `motion/react` for the toast, the Queue's rows and the voice sheet. All start from the place on screen now.
 
 | Moment | Recipe |
 |---|---|
@@ -157,13 +157,15 @@ Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unl
 | One button, two icons (play and pause, repeat and repeat one, plus and tick) | `IconPair`: opacity 0 → 1 and scale .8 → 1 in one place, the other in reverse, 160 ms; it turns round from where it is |
 | Heart, bell | the fill fades, 160 ms |
 | Slider held | its thumb at 1.25, 160 ms |
-| Seek let go | no motion, a hold: the bar and the time stay where they were let go until the server says the song is there. A refusal, or 5 s without an answer, puts them back |
+| Seek let go | no motion, a hold: the bar and the time stay where they were let go until the server says the song is there. A refusal, or 5 s without an answer, puts them back; 1 s after the answer they go on by the clock |
 | A box that is shown | `.enter`: opacity, 160 ms; `.rise`: also 8px up, 320 ms. One box, never its rows |
 | Words that change in place | `useFade`: opacity, 160 ms, once per change; never on load, nor when a hidden parent is shown |
 | A list whose rows changed place | `useGlide`: each row in view glides 320 ms to its place, a new one enters as `row`. For someone who has scrolled past the top of it nothing moves: the page scrolls by as much (`usePageGlide`). The Queue has its own (below) |
 | Waiting for content | shimmer: a light band moves across, 1.4 s, linear; still with reduced motion |
 | Toast | in 240 ms, 8px from the edge it is near, scale .98 → 1; out 160 ms, 4px back to that edge. One pill for one operation: its words change with `useFade` (กำลังเพิ่ม → เพิ่มแล้ว → its undo). When the controls near it move, it glides to its new place, 320 ms |
-| Route change | `page`: 260 ms, blur 6px → 0, scale .985 → 1 |
+| Route change | `page`: 260 ms, blur 6px → 0, scale .985 → 1. At ≤ 900px opacity in place of the blur, and nothing under the open player |
+| Playing bar comes or goes with the music | up from the bottom edge 320 ms; back down 160 ms |
+| Phone player with the first song, and after the last | rises 420 ms; leaves downwards 320 ms. Folded, only the bar leaves |
 | Phone player folds or unfolds | slides 420 ms `--ease` between the screen and the playing bar; follows the finger during a swipe, and let go it takes only the time the way left needs, 160 ms at least |
 | Queue sheet opens or closes | slides 420 ms `--ease`; follows the finger during a swipe, and let go it takes only the time the way left needs, 160 ms at least |
 | Song changes: its words | title, artist and requester together: opacity, with blur 6px → 0 on a large title, 280 ms |
@@ -176,7 +178,6 @@ Times are 160 ms (`--t1`), 320 (`--t2`) and 420 (`--t-glide`), with `--ease` unl
 | Queue beside the song hides or shows | the song glides to its new middle, 420 ms `--ease-soft`; the Queue comes 24px from the right, 320 ms, and leaves in a cut. Only for the one who pressed |
 | Account and Settings in the side menu | glide when the playing bar comes or goes, 320 ms |
 | Idle ↔ playing | `phase`: 420 ms `--ease-soft`, 8px and blur 4px, the words 60 ms after the picture. Only while the page is open: never on load or when the server changes |
-| Collapse / expand | `grid-template-rows 0fr → 1fr`, 420 ms `--ease-soft` |
 | Status indicator swap | `orb`: 450 ms, blur 3px, scale .82 → 1 |
 | Sign-in pictures | `drift`: one third of the row in 90 s, linear, without end; the second row in reverse |
 
@@ -249,7 +250,7 @@ Narze v7 ใช้ภาษาดีไซน์แบบ **Strata-xeno** (ต�
 - **หน้าหลัก (#185):** มีสี่หน้า แตะหรือคลิกครั้งเดียวถึงเสมอ คือ Home (`/` บนมือถือเขียนว่า หน้าแรก ส่วนจอกว้าง เมนูซ้ายมี เพลง แทน และ `/` จะพาไปเซิร์ฟเวอร์ปัจจุบัน), ค้นหา (`/search`), ที่ถูกใจ (`/library`), ประวัติ (`/sessions`) ส่วนหน้าตั้งค่า (`/settings`) กว้างไม่เกิน 560px เรียงตามนี้: เลย์เอาต์หน้าเพลงบนจอกว้าง (#199), ให้คนอื่นเห็นเพลงที่ฉันเปิดหรือไม่ (#195), ตั้งค่าของแต่ละเซิร์ฟเวอร์, บัญชีกับปุ่มออกจากระบบ และทางเข้าแอดมินสำหรับ Admin
   - **เมนูซ้าย** (> 900px): แถวไอคอนคู่กับชื่อสี่แถว ตามด้วยรายการเซิร์ฟเวอร์ (`RoomList`: ไอคอน, ชื่อ, เพลงที่เล่นอยู่หรือ ว่าง, แท่งที่ขยับตอนมีเพลงเล่น) แล้วเป็นบัญชีกับตั้งค่าอยู่ล่างสุด มีเส้น 1px ทางขวา เลื่อนเฉพาะรายการเซิร์ฟเวอร์ ถ้าจอเตี้ยเกินไป (สูงไม่เกิน 520px) จะเลื่อนทั้งเมนู แถว เพลง พาไปหน้า player ของเซิร์ฟเวอร์ปัจจุบัน
   - **เมนูล่าง** (≤ 900px): สี่หน้าหลัก พื้นทึบสี `--bg` ให้อ่านชื่อเล็ก ๆ ได้แม้มีภาพเลื่อนอยู่ข้างใต้ ติดขอบล่าง มีเส้น 1px ด้านบน ไปหน้าตั้งค่าได้จากรูปบัญชี อะไรที่เกาะขอบล่างเพิ่ม และท้ายของทุกหน้า ต้องเว้นที่ให้เมนูนี้ด้วย `--dock-h`
-- **แถบเพลงที่กำลังเล่น (#187):** เพลงที่เล่นอยู่ในเซิร์ฟเวอร์ปัจจุบัน มีทุกหน้ายกเว้นหน้าของเซิร์ฟเวอร์นั้นเอง ติดขอบล่าง (ที่ ≤ 900px อยู่บนเมนูล่าง) พื้นทึบสี `--bg` มีเส้น 1px ด้านบน ถ้าไม่มีเพลงเล่นก็ไม่มีแถบ จอกว้าง: ปก ชื่อเพลง ศิลปิน และหัวใจ · ปุ่มควบคุมครบห้าปุ่มอยู่เหนือแถบเลื่อนเวลา · เสียง ส่วน ≤ 900px: ปก ชื่อเพลงและศิลปิน · พักและข้าม โดยความคืบหน้าเป็นเส้น 2px ที่ขอบบน กดที่เพลงแล้วเปิดหน้าเพลง ส่วนที่ ≤ 900px จะกางหน้าเพลงบนมือถือขึ้นมาทับหน้าเดิม ถ้าไม่มี Control Permission จะแสดงเหตุผลแทนปุ่มควบคุม (ที่ ≤ 900px มีแค่ปุ่มที่หายไป หน้าเพลงที่กางออกเป็นคนบอกเหตุผล #207) คำสั่งที่ถูกปฏิเสธก็บอกเหตุผลตรงนั้น 5 วินาที แถบนี้ไม่พูดถึงเรื่องบอทออฟไลน์
+- **แถบเพลงที่กำลังเล่น (#187):** เพลงที่เล่นอยู่ในเซิร์ฟเวอร์ปัจจุบัน มีทุกหน้ายกเว้นหน้าของเซิร์ฟเวอร์นั้นเอง ติดขอบล่าง (ที่ ≤ 900px อยู่บนเมนูล่าง) พื้นทึบสี `--bg` (ที่ ≤ 900px เป็น `--surface` 88% บนเบลอ 16px) มีเส้น 1px ด้านบน ถ้าไม่มีเพลงเล่นก็ไม่มีแถบ จอกว้าง: ปก ชื่อเพลง ศิลปิน และหัวใจ · ปุ่มควบคุมครบห้าปุ่มอยู่เหนือแถบเลื่อนเวลา · เสียง ส่วน ≤ 900px: ปก ชื่อเพลงและศิลปิน · พักและข้าม โดยความคืบหน้าเป็นเส้น 2px ที่ขอบบน กดที่เพลงแล้วเปิดหน้าเพลง ส่วนที่ ≤ 900px จะกางหน้าเพลงบนมือถือขึ้นมาทับหน้าเดิม ถ้าไม่มี Control Permission จะแสดงเหตุผลแทนปุ่มควบคุม (ที่ ≤ 900px มีแค่ปุ่มที่หายไป หน้าเพลงที่กางออกเป็นคนบอกเหตุผล #207) คำสั่งที่ถูกปฏิเสธก็บอกเหตุผลตรงนั้น 5 วินาที แถบนี้ไม่พูดถึงเรื่องบอทออฟไลน์
 - **คอลัมน์คิว (#187, #207):** อยู่ทางขวาของทุกหน้าที่กว้างกว่า 900px ยกเว้นหน้าตั้งค่า ติดจออยู่กับที่ เลื่อนในตัวเอง มีเส้นบางทางซ้าย บนสุดคือ **ช่องเดียวที่ใช้เพิ่มเพลง** (`Finder`: "เพิ่มเพลง ค้นหาหรือวางลิงก์" มีไมโครโฟนสำหรับสั่งด้วยเสียงอยู่ท้ายช่อง) ระหว่างที่พิมพ์ ผลที่เจอจะมาแทนที่คิว ลบคำค้นแล้วคิวกลับมาเหมือนเดิม ถ้าวางลิงก์จะมีปุ่มให้เล่นลิงก์นั้น ส่วนศิลปิน อัลบั้ม และการเลือกแหล่งเพลงอยู่ที่หน้าค้นหา ซึ่งคอลัมน์นี้มีแต่คิว หน้าหนึ่งจึงไม่มีช่องค้นหาสองช่อง หน้าเพลงมีปุ่มซ่อนและเปิดคอลัมน์ (ซ่อนคิว / เปิดคิว) อยู่ตลอดไม่ว่ามีเพลงหรือไม่ เบราว์เซอร์นี้จำค่าที่เลือกไว้ และไม่มีผลกับหน้าอื่น (#189) ที่ ≤ 900px คิวเป็นแผ่นเลื่อนในหน้าเพลงบนมือถือ แถบเพลงกับคอลัมน์นี้อยู่ในโครงแอป นอกการเคลื่อนไหวตอนเปลี่ยนหน้า จึงอยู่นิ่งขณะที่หน้าเปลี่ยน
   - **หน้าที่เปิดอยู่:** ใช้สี ink กับน้ำหนัก 600 และมีพื้น `--fill` หลังแถวในเมนูซ้าย ไม่ใช้สี accent บอก screen reader ด้วย `aria-current` เป็น `page` เมื่ออยู่หน้านั้นพอดี และเป็น `true` เมื่ออยู่หน้าย่อยของมัน (เซิร์ฟเวอร์อยู่ใต้ Home, เซสชันอยู่ใต้ประวัติ)
   - ทุกปุ่มในเมนูสูงอย่างน้อย 44px
@@ -346,7 +347,7 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 
 ## 7. สูตรการเคลื่อนไหว
 
-เวลามีสามค่า คือ 160 ms (`--t1`), 320 (`--t2`) และ 420 (`--t-glide`) ใช้ `--ease` ถ้าแถวนั้นไม่ได้บอกเป็นอย่างอื่น มีบางจังหวะที่ใช้เวลาตามที่เขียนไว้ในแถวของมัน สิ่งที่ขยับได้มีแค่ `transform`, `scale`, `rotate`, `translate`, `opacity` และสี ส่วนเบลอและความสูงหนึ่งจุดในตารางเป็นของเดิม ไม่เพิ่มอีก ของที่เข้ามาจะค่อย ๆ ปรากฏหรือลอยขึ้น ของที่ออกไปหายทันที เว้นแต่แถวนั้นบอกไว้ ไม่มีอะไรเด้ง ไม่มีอะไรทำให้การกดต้องรอ และไม่มีอะไรเล่นซ้ำเพราะคนอื่นทำอะไร เมื่อผู้ใช้ตั้งลดการเคลื่อนไหวไว้ จะเห็นสภาพสุดท้ายทันที (toast ยังจางเข้าออกสั้น ๆ) class ที่ใช้ร่วมกันอยู่ใน `ui.css` ส่วน script ขยับของผ่าน `lib/slide.ts`, `lib/use-fade.ts` และ `lib/use-glide.ts` เท่านั้น ซึ่งเริ่มจากตำแหน่งที่อยู่บนจอตอนนั้น
+เวลามีสามค่า คือ 160 ms (`--t1`), 320 (`--t2`) และ 420 (`--t-glide`) ใช้ `--ease` ถ้าแถวนั้นไม่ได้บอกเป็นอย่างอื่น มีบางจังหวะที่ใช้เวลาตามที่เขียนไว้ในแถวของมัน สิ่งที่ขยับได้มีแค่ `transform`, `scale`, `rotate`, `translate`, `opacity` และสี ส่วนเบลอในตารางเป็นของเดิม ไม่เพิ่มอีก ของที่เข้ามาจะค่อย ๆ ปรากฏหรือลอยขึ้น ของที่ออกไปหายทันที เว้นแต่แถวนั้นบอกไว้ ไม่มีอะไรเด้ง ไม่มีอะไรทำให้การกดต้องรอ และไม่มีอะไรเล่นซ้ำเพราะคนอื่นทำอะไร เมื่อผู้ใช้ตั้งลดการเคลื่อนไหวไว้ จะเห็นสภาพสุดท้ายทันที (toast แถวในคิว และแผ่นห้องเสียงยังจางเข้าออกสั้น ๆ) class ที่ใช้ร่วมกันอยู่ใน `ui.css` ส่วน script ขยับของผ่าน `lib/slide.ts`, `lib/use-fade.ts` และ `lib/use-glide.ts`, `slide.ts` ของหน้าเพลงบนมือถือเอง และ `motion/react` สำหรับ toast แถวในคิว และแผ่นห้องเสียงเท่านั้น ทั้งหมดเริ่มจากตำแหน่งที่อยู่บนจอตอนนั้น
 
 | จังหวะ | สูตร |
 |---|---|
@@ -356,13 +357,15 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | ปุ่มเดียวสองไอคอน (เล่นกับหยุด, วนซ้ำกับวนเพลงเดียว, บวกกับติ๊กถูก) | `IconPair`: opacity 0 → 1 และ scale .8 → 1 ในที่เดียวกัน อีกตัวทำกลับกัน 160 ms กดซ้ำกลางทางก็วกกลับจากตรงนั้น |
 | หัวใจ, กระดิ่ง | สีข้างในค่อย ๆ เข้มหรือจาง 160 ms |
 | จับแถบเลื่อนอยู่ | ปุ่มจับโตเป็น 1.25 ใน 160 ms |
-| ปล่อยแถบเวลาเพลง | ไม่มีการเคลื่อนไหว แต่ค้างไว้: แถบกับเวลาอยู่ตรงที่ปล่อยจนกว่าเซิร์ฟเวอร์จะบอกว่าเพลงไปถึงแล้ว ถ้าถูกปฏิเสธ หรือไม่มีคำตอบใน 5 วินาที จะกลับไปที่เดิม |
+| ปล่อยแถบเวลาเพลง | ไม่มีการเคลื่อนไหว แต่ค้างไว้: แถบกับเวลาอยู่ตรงที่ปล่อยจนกว่าเซิร์ฟเวอร์จะบอกว่าเพลงไปถึงแล้ว ถ้าถูกปฏิเสธ หรือไม่มีคำตอบใน 5 วินาที จะกลับไปที่เดิม เมื่อได้คำตอบแล้ว 1 วินาทีจะเดินต่อตามนาฬิกา |
 | กล่องที่ถูกแสดง | `.enter`: opacity 160 ms ส่วน `.rise`: ลอยขึ้น 8px ด้วย 320 ms ใช้กับกล่องเดียว ไม่ใช้กับทีละแถว |
 | ตัวหนังสือที่เปลี่ยนอยู่กับที่ | `useFade`: opacity 160 ms หนึ่งครั้งต่อการเปลี่ยนหนึ่งครั้ง ไม่เล่นตอนโหลดหน้า และไม่เล่นเมื่อกล่องแม่ที่ซ่อนอยู่กลับมาแสดง |
 | รายการที่แถวเปลี่ยนตำแหน่ง | `useGlide`: แถวที่มองเห็นอยู่เลื่อนไปที่ของมันใน 320 ms แถวใหม่เข้ามาแบบ `row` ถ้าคนอ่านเลื่อนเลยหัวรายการไปแล้ว จะไม่มีอะไรขยับ: หน้าเลื่อนตามให้เท่ากันแทน (`usePageGlide`) ส่วนคิวมีของตัวเอง (ด้านล่าง) |
 | กำลังรอเนื้อหา | shimmer: แถบสว่างเลื่อนผ่าน 1.4 วินาที ความเร็วคงที่ อยู่นิ่งเมื่อตั้งลดการเคลื่อนไหว |
 | Toast | เข้า 240 ms จาก 8px ฝั่งขอบจอที่อยู่ใกล้, scale .98 → 1 ออก 160 ms ถอย 4px กลับไปทางขอบเดิม งานหนึ่งครั้งมี pill เดียว: ข้อความเปลี่ยนด้วย `useFade` (กำลังเพิ่ม → เพิ่มแล้ว → ผลของการเลิกทำ) เมื่อปุ่มควบคุมใกล้ ๆ ขยับ มันเลื่อนไปที่ใหม่ใน 320 ms |
-| เปลี่ยนหน้า | `page`: 260 ms, เบลอ 6px → 0, scale .985 → 1 |
+| เปลี่ยนหน้า | `page`: 260 ms, เบลอ 6px → 0, scale .985 → 1 ที่ ≤ 900px ใช้ opacity แทนเบลอ และไม่ขยับเลยเมื่ออยู่ใต้หน้าเพลงที่กางอยู่ |
+| แถบเพลงมาหรือไปพร้อมเพลง | ขึ้นจากขอบล่าง 320 ms กลับลงไป 160 ms |
+| หน้าเพลงบนมือถือตอนเพลงแรกมา และหลังเพลงสุดท้าย | ลอยขึ้น 420 ms ออกทางด้านล่าง 320 ms ถ้าย่ออยู่ มีแค่แถบที่ออกไป |
 | ย่อหรือกางหน้าเพลงบนมือถือ | เลื่อน 420 ms ด้วย `--ease` ระหว่างเต็มจอกับแถบเพลง ระหว่างปัดเลื่อนตามนิ้ว พอปล่อยใช้เวลาเท่าระยะที่เหลือ ไม่ต่ำกว่า 160 ms |
 | เปิดหรือปิดแผ่นคิว | เลื่อน 420 ms ด้วย `--ease` ระหว่างปัดเลื่อนตามนิ้ว พอปล่อยใช้เวลาเท่าระยะที่เหลือ ไม่ต่ำกว่า 160 ms |
 | เปลี่ยนเพลง: ตัวหนังสือ | ชื่อเพลง ศิลปิน และคนขอเปลี่ยนพร้อมกัน: opacity และชื่อตัวใหญ่เบลอ 6px → 0 ด้วย 280 ms |
@@ -375,7 +378,6 @@ component ที่รับมา (`bot-avatars` กับ `thinking-orbs` เ�
 | ซ่อนหรือเปิดคิวข้างหน้าเพลง | เพลงเลื่อนไปอยู่กลางที่ใหม่ 420 ms `--ease-soft` คิวเข้ามาจากขวา 24px ใน 320 ms และออกแบบตัดทันที เล่นเฉพาะกับคนที่กด |
 | บัญชีและตั้งค่าในเมนูข้าง | เลื่อนเมื่อแถบเพลงมาหรือไป 320 ms |
 | ว่าง ↔ มีเพลงเล่น | `phase`: 420 ms `--ease-soft`, เลื่อน 8px และเบลอ 4px ตัวหนังสือตามหลังปก 60 ms เล่นเฉพาะตอนที่เปิดหน้าอยู่ ไม่เล่นตอนโหลดหน้าหรือเปลี่ยนเซิร์ฟเวอร์ |
-| พับ / กาง | `grid-template-rows 0fr → 1fr`, 420 ms `--ease-soft` |
 | สลับไฟสถานะ | `orb`: 450 ms, เบลอ 3px, scale .82 → 1 |
 | ภาพในหน้าเข้าสู่ระบบ | `drift`: เลื่อนหนึ่งในสามของแถวใน 90 วินาที ความเร็วคงที่ วนไม่จบ แถวที่สองเลื่อนกลับทาง |
 
