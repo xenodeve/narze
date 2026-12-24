@@ -1,6 +1,7 @@
 /*
- * Docked above whatever is at the bottom edge. The height of both is --bar-h, which tokens.css adds to
- * --dock-h while one is on screen, so the end of a page, toasts and the left menu all clear it.
+ * Docked above whatever is at the bottom edge. The height of both is --bar-h (the wide one writes its own),
+ * which tokens.css adds to --dock-h while one is on screen, so the end of a page, toasts and the left menu
+ * all clear it.
  */
 .now,
 .mini {
@@ -8,7 +9,6 @@
   inset: auto 0 var(--menu-h);
   /* Like the bottom menu: under the top bar, whose voice sheet opens over the page. */
   z-index: 5;
-  height: var(--bar-h);
   border-top: 1px solid var(--line);
 }
 
@@ -20,8 +20,19 @@
   gap: 24px;
   max-width: var(--max);
   margin-inline: auto;
-  padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+  padding: 8px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
   background: var(--bg);
+}
+
+/* The seek bar has the lowest 8px of the buttons: they are made up for above them. */
+.mid :is(button, div) {
+  position: relative;
+}
+
+.mid button::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0 0;
 }
 
 @media (min-width: 1441px) {
@@ -52,6 +63,7 @@
 }
 
 .mini {
+  height: var(--bar-h);
   display: flex;
   align-items: center;
   gap: 4px;
