@@ -415,6 +415,48 @@ test("12: a session that ends without a song leaves the open list", async ({ pag
   }).toPass({ timeout: 6000 });
 });
 
+test("12: a session that ends while the list is read again is not live in it", async ({ page }) => {
+  await signIn(page);
+  const start = Date.now() - 600_000;
+  const session: ListeningSession = {
+    id: `${G}-1700000000002`,
+    guildId: G,
+    guildName: "Small Club",
+    channelId: VOICE,
+    startTime: start,
+    endTime: null,
+    isActive: true,
+    tracks: [{ ...lemon, thumbnail: null, playedAt: start }],
+    participants: [{ ...requester, joinedAt: start }],
+  };
+  const { track: _, ...listed } = sessionEvent(session);
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/sessions**", async (route) => {
+    // What a search finds was read before the end, and arrives after it.
+    if (new URL(route.request().url()).searchParams.has("q")) await held;
+    await route.fulfill({ json: [listed] });
+  });
+  await page.goto("/sessions?view=mine");
+  const live = page.getByTestId("session-card").getByText("Live");
+  await expect(live).toHaveCount(1);
+  const asked = page.waitForRequest(/api\/sessions\?q=/);
+  await page.getByRole("searchbox", { name: "ค้นหาเซสชัน" }).fill("small");
+  await asked;
+  await expect(async () => {
+    await event(GuildEventTypes.sessionEnd, sessionEvent({ ...session, isActive: false, endTime: Date.now() }));
+    await expect(live).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 6000 });
+  const answered = page.waitForResponse(/api\/sessions\?q=/);
+  release();
+  await answered;
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("session-card")).toHaveCount(1);
+  expect(await live.count()).toBe(0);
+});
+
 test("11: the live connection comes back by itself after its code failed to load once", async ({ page }) => {
   await signIn(page);
   // Away until the page has given up on it, also if it asks twice in a row.

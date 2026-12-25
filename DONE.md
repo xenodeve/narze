@@ -13,6 +13,7 @@
 **Change:**
 - **Parts that load late:** when such a file could not be had, because the network was away or a deploy took the old ones, the whole page became "This page couldn't load". Every one now has a wall around it (`components/part.tsx`): one with a place in the page says so there, one that lies over it says so where a toast is, a drawing is only missing. What else a page throws stays in the page's place (`error.tsx`), so the menu and the Queue go on. The button loads the page again.
 - **Hearts:** one without an answer is given up after 10 s, and the liked songs are read again.
+- **Late answers, once more:** a session that ends while the list of sessions is read again no longer comes back as live.
 
 **Not Next's `catchError`:** it adds 3 KB to every page, over the song page's limit.
 

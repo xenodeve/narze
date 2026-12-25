@@ -99,28 +99,24 @@ function SessionList() {
   const [query, setQuery] = useState("");
   // Bumped when the socket is (re)connected: events sent while it was down are not replayed.
   const [epoch, setEpoch] = useState(0);
-  // Live sessions that arrive while the list is still loading; that list may predate them.
-  const early = useRef<SessionSummary[]>([]);
+  const reads = useRef(readsWithNews<SessionSummary>());
   /** The search whose sessions are shown. */
   const shown = useRef("");
   // The search runs on the server (server name, people, tracks), a moment after typing stops.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `epoch` only asks for a fresh read
   useEffect(() => {
     let live = true;
-    const timer = setTimeout(
-      () => {
-        void listSessions(query).then((list) => {
-          // Overtaken by a later search.
-          if (!live) return;
-          // The same search again, after a reconnect: what it found before is still worth showing.
-          if (!list) return setSessions((now) => (Array.isArray(now) && shown.current === query ? now : "failed"));
-          shown.current = query;
-          const waiting = early.current.splice(0);
-          setSessions(waiting.reduce((all, s) => upsert(all, s, Boolean(query.trim())), list));
-        });
-      },
-      query ? 250 : 0,
-    );
+    const load = async () => {
+      const answer = await reads.current.read(() => listSessions(query));
+      // Overtaken by a later search.
+      if (!live || !answer) return;
+      const { found, since } = answer;
+      // The same search again, after a reconnect: what it found before is still worth showing.
+      if (!found) return setSessions((now) => (Array.isArray(now) && shown.current === query ? now : "failed"));
+      shown.current = query;
+      setSessions(since.reduce((all, s) => upsert(all, s, Boolean(query.trim())), found));
+    };
+    const timer = setTimeout(() => void load(), query ? 250 : 0);
     return () => {
       live = false;
       clearTimeout(timer);
@@ -131,11 +127,8 @@ function SessionList() {
     useCallback(
       (event: SessionEvent) => {
         const summary = summaryOf(event);
-        setSessions((list) => {
-          if (Array.isArray(list)) return upsert(list, summary, Boolean(query.trim()));
-          early.current.push(summary);
-          return list;
-        });
+        reads.current.tell(summary);
+        setSessions((list) => (Array.isArray(list) ? upsert(list, summary, Boolean(query.trim())) : list));
       },
       [query],
     ),
