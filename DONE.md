@@ -6,6 +6,14 @@
 
 ---
 
+## #226 One user can sign in from several windows at the same moment (2026-12-25, branch `fix/226-sign-in-twice`)
+
+**Root cause:** `replace_user_guilds` deletes the user's rows and inserts new ones. Two calls at once both deleted first, so the second insert failed on the primary key and that sign-in answered 500.
+
+**Change:** the function locks the user's row first, so the second call waits for the first (migration `20261225100000`).
+
+**Validated:** a test with four sign-ins at once, seen to fail first. **The hosted database still needs this migration.**
+
 ## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
 
 **Goal:** what the Bot answers as done has happened, also when Discord, Lavalink or Redis answers late.
