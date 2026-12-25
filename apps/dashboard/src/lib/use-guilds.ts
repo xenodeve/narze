@@ -4,6 +4,7 @@ import type { GuildSummary } from "@narze/shared";
 import { SocketEvents } from "@narze/shared/channels";
 import { useCallback, useSyncExternalStore } from "react";
 import { apiGet } from "./api";
+import { readsWithNews } from "./newest";
 import { onSocketEvents } from "./socket";
 
 export type GuildsView = { status: "loading" } | { status: "failed" } | { status: "ready"; guilds: GuildSummary[] };
@@ -13,6 +14,9 @@ function isGuildSummary(value: unknown): value is GuildSummary {
   const v = value as Partial<GuildSummary> | null;
   return typeof v?.id === "string" && typeof v.playing === "boolean" && typeof v.queueLength === "number";
 }
+
+const withSummary = (guilds: GuildSummary[], summary: GuildSummary): GuildSummary[] =>
+  guilds.map((g) => (g.id === summary.id ? summary : g));
 
 const LOADING: GuildsView = { status: "loading" };
 
@@ -48,12 +52,15 @@ function set(store: Store, view: GuildsView): void {
 
 function start(store: Store): () => void {
   let live = true;
+  const reads = readsWithNews<GuildSummary>();
   const load = async () => {
     try {
-      const res = await apiGet("/api/me/guilds");
-      if (!res.ok) throw new Error(String(res.status));
-      const guilds = (await res.json()) as GuildSummary[];
-      if (live) set(store, { status: "ready", guilds });
+      const answer = await reads.read(async () => {
+        const res = await apiGet("/api/me/guilds");
+        if (!res.ok) throw new Error(String(res.status));
+        return (await res.json()) as GuildSummary[];
+      });
+      if (live && answer) set(store, { status: "ready", guilds: answer.since.reduce(withSummary, answer.found) });
     } catch {
       // A refresh that fails keeps the list already shown; only a first load reports the failure.
       if (live && store.view.status !== "ready") set(store, { status: "failed" });
@@ -67,8 +74,10 @@ function start(store: Store): () => void {
   const off = onSocketEvents({
     // A Player change arrives as one GuildSummary and replaces its row.
     [SocketEvents.guildSummary]: (summary: unknown) => {
-      if (!isGuildSummary(summary) || store.view.status !== "ready") return;
-      set(store, { status: "ready", guilds: store.view.guilds.map((g) => (g.id === summary.id ? summary : g)) });
+      if (!isGuildSummary(summary)) return;
+      reads.tell(summary);
+      if (store.view.status === "ready")
+        set(store, { status: "ready", guilds: withSummary(store.view.guilds, summary) });
     },
     // A new handshake (reconnect after a drop) refetches the list.
     [SocketEvents.sessionReady]: () => void load(),

@@ -71,6 +71,8 @@ let owner: string | null = null;
 let loading: Promise<void> | null = null;
 let offSocket: (() => void) | null = null;
 const reads = newest();
+/** Hearts whose answer has not come; its own for each user, as one may never come. */
+let pressed = { hearts: 0 };
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const listener of listeners) listener();
@@ -87,7 +89,8 @@ function loadLikes(): Promise<void> {
     .then((res) => parsed<Like[]>(res, LikeSchema.array()))
     .then((list) => {
       // A load that finishes after the user changed belongs to nobody on screen.
-      if (owner !== forUser || (list && !reads.counts(ask))) return;
+      // One that finishes while a heart is on its way may not have it yet; the heart's answer loads them again (#212).
+      if (owner !== forUser || pressed.hearts > 0 || (list && !reads.counts(ask))) return;
       if (list) likes = list;
       failed = !list;
       emit();
@@ -104,6 +107,7 @@ function setOwner(userId: string | null): void {
   likes = null;
   failed = false;
   loading = null;
+  pressed = { hearts: 0 };
   emit();
   void loadLikes();
 }
@@ -161,13 +165,17 @@ export async function toggleLike(track: PlaylistTrack, on: boolean): Promise<voi
   likes = on
     ? [{ ...track, likedAt: new Date().toISOString() }, ...(likes ?? []).filter((l) => l.uri !== track.uri)]
     : (likes ?? []).filter((l) => l.uri !== track.uri);
-  reads.counts(reads.ask());
   emit();
+  const mine = pressed;
+  mine.hearts += 1;
   const res = await answer(
     on
       ? apiSend("PUT", "/api/library/likes", track)
       : apiSend("DELETE", `/api/library/likes?uri=${encodeURIComponent(track.uri)}`),
   );
+  mine.hearts -= 1;
+  // Someone else signed in meanwhile: these are not the likes it was about.
+  if (mine !== pressed) return;
   reads.counts(reads.ask());
   if (!res?.ok && likes) {
     // Undo only this track: other hearts toggled meanwhile keep their change.
@@ -176,5 +184,5 @@ export async function toggleLike(track: PlaylistTrack, on: boolean): Promise<voi
     emit();
   }
   // What was read before this answer was dropped, and with it what another tab changed.
-  void loadLikes();
+  if (mine.hearts === 0) void loadLikes();
 }

@@ -6,6 +6,26 @@
 
 ---
 
+## #212 The small faults the redesign's reviews found (2026-12-25, branch `fix/212-small-faults`)
+
+**Goal:** close the faults 1-12 of #212, each reproduced by a test first.
+
+**Change:**
+- **Past songs (1):** the Bot says when the song started (`startedAt`), so a song played twice in a row is two rows.
+- **Slow answers (4, 5, 6):** the server list, an open session and the likes keep news that came while they were loading (`readsWithNews` in `lib/newest.ts`); likes that finish loading while a heart is on its way are left out.
+- **Words and buttons (2, 8, 9, 10):** an owner outside voice is told of both ways to choose a channel; who may only watch has no play button for a link, an album or a whole playlist; undo keeps the keyboard on the page; a message said twice is read out twice.
+- **Connection (11):** the code of the live connection is asked for again every 3 s until it loads.
+- **Bot (7, 12):** a paused song's position is the Bot's own, and a restart no longer counts the playing song twice. An ended session without songs, which that can leave, is not listed.
+- **From the review:** a heart that never answers does not keep the next user's likes away; the buttons to play a link, an album or a playlist stay until it is known that the user may not; a failed second read does not hide a session that was read; the phone's list of servers loads when it is first opened, which keeps the song page within its JavaScript limit.
+
+**From a second review:** a part of the page opened between two tries of the live connection waits for the next try with the others; a song's row keeps its buttons until it is known that the user may not play; a session that ends without a song leaves an open list.
+
+**The page that scrolled by one row (#224):** it was the test, not the site. While the rows glide, Playwright tries its click again and scrolls the page at the fourth try. That test now presses the heart in mid-glide, which it had never done.
+
+**Left as it is (3):** the "in voice" mark of the server list is read only once, right after sign-in, to choose the first server.
+
+**Validated:** see the pull request. 13 and 14 are the developer's to decide.
+
 ## #211 (part 2), #213 Late answers from Discord and Redis no longer lose a Player or hold a command (2026-12-25, branch `fix/213-join-late-voice`)
 
 **Goal:** what the Bot answers as done has happened, also when Discord, Lavalink or Redis answers late.

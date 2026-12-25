@@ -16,10 +16,10 @@ import { useUserId } from "@/lib/session";
 import { useGuildSettings } from "@/lib/settings";
 import { useFade } from "@/lib/use-fade";
 import { useFocusHandover } from "@/lib/use-focus-handover";
-import { useGuildSongs } from "@/lib/use-guild-songs";
+import { playOf, useGuildSongs } from "@/lib/use-guild-songs";
 import { retryGuilds } from "@/lib/use-guilds";
 import { usePageGlide } from "@/lib/use-page-glide";
-import { usePlayer } from "@/lib/use-player";
+import { useLocked, usePlayer } from "@/lib/use-player";
 import { useWide } from "@/lib/use-wide";
 import styles from "./timeline.module.css";
 
@@ -80,10 +80,10 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
   const wide = useWide();
   const player = usePlayer(guildId, userId);
   const playing = player.status === "ready" ? (player.state?.current ?? null) : null;
-  const locked = player.status === "ready" && !player.permission.canControl;
+  const locked = useLocked(guildId);
   const { songs, retry, older, loadOlder } = useGuildSongs(
     guildId,
-    player.status === "ready" ? (playing?.uri ?? "") : undefined,
+    player.status === "ready" ? playOf(player.state) : undefined,
   );
   useMidnight();
 
@@ -103,7 +103,7 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
       </>
     );
   }
-  // The newest play is the one that plays now. Player State does not name a play, so it is known by its address.
+  // The newest play is the one that plays now. History keeps no name for a play, so it is known by its address.
   const past = playing && songs.songs[0]?.uri === playing.uri ? songs.songs.slice(1) : songs.songs;
   return (
     <Line now={playing?.uri} card={card} songs={past} wide={wide} play={locked ? null : play}>

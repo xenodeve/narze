@@ -5,6 +5,7 @@ import { GuildEventTypes, SocketEvents } from "@narze/shared/channels";
 import { EMPTY_SNAPSHOT, type PlayerSnapshot, reducePlayer } from "@narze/shared/queue";
 import { useCallback, useSyncExternalStore } from "react";
 import { apiGet } from "./api";
+import { useUserId } from "./session";
 import { onSocketEvents } from "./socket";
 
 export type PlayerView =
@@ -225,4 +226,10 @@ export function usePlayer(guildId: string, userId: string): PlayerView {
   );
   const snapshot = useCallback(() => stores.get(key)?.view ?? LOADING, [key]);
   return useSyncExternalStore(subscribe, snapshot, () => LOADING);
+}
+
+/** Whether this user may only watch in this Guild; not said before it is known, which can be after the Player (#187). */
+export function useLocked(guildId: string): boolean {
+  const player = usePlayer(guildId, useUserId());
+  return player.status === "ready" && player.permission !== UNKNOWN && !player.permission.canControl;
 }

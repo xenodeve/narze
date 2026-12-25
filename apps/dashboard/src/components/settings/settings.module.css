@@ -18,6 +18,11 @@
   max-width: 100%;
 }
 
+/* Nothing said yet: no gap for it either. */
+.page section > [role="status"]:empty {
+  margin-top: -12px;
+}
+
 .page section > :global(.field),
 .channels,
 .outfit {

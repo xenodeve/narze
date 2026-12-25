@@ -178,8 +178,15 @@ test("an unliked song leaves the list and the ones under it glide up, the playli
   await heart("Lemon").click();
   await expect(rows).toHaveText([/Idol/, /Flower/, /Yoru/]);
   expect((await glides()).filter((where) => where === "library-track")).toHaveLength(3);
-  // Another one before they have arrived.
-  await heart("Idol").click();
+  // Another one before they have arrived. Not `click()`: it waits until the row stands still, and scrolls the page
+  // when it has tried a few times (#224).
+  const onItsWay = await heart("Idol").evaluate((button: HTMLElement) => {
+    const row = button.closest("li");
+    const gliding = row?.getAnimations().some((a) => a.playState === "running");
+    button.click();
+    return gliding;
+  });
+  expect(onItsWay).toBe(true);
   await expect(rows).toHaveText([/Flower/, /Yoru/]);
   await expect.poll(async () => (await moving(page)).filter(([, where]) => where === "library-track")).toEqual([]);
   expect((await rows.nth(1).boundingBox())?.y).toBeCloseTo((third?.y ?? 0) - 64, 0);
@@ -482,6 +489,54 @@ test("a heart pressed while the likes load again keeps what another tab liked (#
   await rows.first().getByRole("button", { name: /^ถูกใจ/ }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toHaveCount(3, { timeout: 8000 });
+});
+
+test("two hearts pressed quickly both hold while the second is on its way (#212)", async ({ page }) => {
+  await setFakeDiscordUser(wen, [{ id: G_LIB, name: "Library Club", icon: null, owner: false }]);
+  await signInThroughPopup(page, "Wen");
+  let liked = songs.slice(0, 3);
+  let answered = 0;
+  await page.route("**/api/library/likes", (route) => route.fulfill({ json: liked }));
+  await page.route("**/api/library/likes?**", async (route) => {
+    const uri = new URL(route.request().url()).searchParams.get("uri");
+    await new Promise((done) => setTimeout(done, uri === songs[1]?.uri ? 6000 : 800));
+    liked = liked.filter((song) => song.uri !== uri);
+    answered += 1;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/library");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveCount(3);
+  // Both at once: a click by the test waits for the list to stand still, longer than the first answer takes.
+  await rows.getByRole("button", { name: /^ถูกใจ/ }).evaluateAll((hearts) => {
+    for (const heart of hearts.slice(0, 2)) (heart as HTMLElement).click();
+  });
+  await expect.poll(() => answered).toBe(1);
+  await page.waitForTimeout(700);
+  // Now, not in a while: the second answer would hide it.
+  expect([answered, await rows.count()]).toEqual([1, 1]);
+  await expect.poll(() => answered, { timeout: 10_000 }).toBe(2);
+  await expect(rows).toHaveCount(1);
+});
+
+test("a heart that never answers does not keep the next user's likes away (#212)", async ({ page }) => {
+  await setFakeDiscordUser(wen, []);
+  await signInThroughPopup(page, "Wen");
+  await page.route("**/api/library/likes", (route) => route.fulfill({ json: songs.slice(0, 2) }));
+  // Never answered.
+  await page.route("**/api/library/likes?**", () => {});
+  await page.goto("/library");
+  const rows = page.getByTestId("library-track");
+  await expect(rows).toHaveCount(2);
+  await rows.first().getByRole("button", { name: /^ถูกใจ/ }).click();
+  await expect(rows).toHaveCount(1);
+
+  // Same tab, no reload.
+  await signOut(page);
+  await setFakeDiscordUser(kai, []);
+  await signInHere(page, "Kai");
+  await page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ที่ถูกใจ" }).click();
+  await expect(rows).toHaveCount(2);
 });
 
 test("the Library catches up when its connection is ready, at first and after it was lost (#218)", async ({

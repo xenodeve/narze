@@ -8,6 +8,8 @@ let socket: Promise<Socket> | undefined;
 /** The Bot status this connection was last told: the Backend sends it on connect, then only on a change. */
 let botStatus: unknown;
 let signedIn: { userId: string; accessToken: string } | null = null;
+const RETRY_MS = 3_000;
+let nextTry: Promise<void> | undefined;
 
 /**
  * One Socket.io connection per tab, shared by every component (ADR-0007).
@@ -15,6 +17,8 @@ let signedIn: { userId: string; accessToken: string } | null = null;
  * The handshake carries the current access token, if any; the Backend verifies it (ADR-0005).
  */
 export function getSocket(): Promise<Socket> {
+  // Whoever is waiting for the next try is to hear the connection start as well (#212).
+  if (nextTry) return nextTry.then(getSocket);
   socket ??= import("socket.io-client").then(({ io }) => {
     const s = io(BACKEND_URL, {
       transports: ["websocket"],
@@ -74,18 +78,37 @@ export const isRehandshake = (reason: string) => reason === "io client disconnec
 
 type Handler = (...args: never[]) => void;
 
+/** The next try to load the client library: one for the whole page, so that nobody hears the socket start late. */
+const tryAgain = (): Promise<void> => {
+  nextTry ??= new Promise((done) =>
+    setTimeout(() => {
+      nextTry = undefined;
+      done();
+    }, RETRY_MS),
+  );
+  return nextTry;
+};
+
 /** Subscribes to socket events once the shared socket exists; the returned function unsubscribes. */
 export function onSocketEvents(handlers: Record<string, Handler>): () => void {
   let detached = false;
   let off = () => {};
-  void getSocket().then((s) => {
+  const attach = (): Promise<void> | undefined => {
     if (detached) return;
-    const entries = Object.entries(handlers) as Array<[string, (...args: unknown[]) => void]>;
-    for (const [event, handler] of entries) s.on(event, handler);
-    off = () => {
-      for (const [event, handler] of entries) s.off(event, handler);
-    };
-  });
+    return getSocket().then(
+      (s) => {
+        if (detached) return;
+        const entries = Object.entries(handlers) as Array<[string, (...args: unknown[]) => void]>;
+        for (const [event, handler] of entries) s.on(event, handler);
+        off = () => {
+          for (const [event, handler] of entries) s.off(event, handler);
+        };
+      },
+      // Its code did not load (#212): this part of the page still wants it.
+      () => tryAgain().then(attach),
+    );
+  };
+  void attach();
   return () => {
     detached = true;
     off();

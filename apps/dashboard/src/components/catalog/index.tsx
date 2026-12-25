@@ -19,7 +19,7 @@ import { useUserId } from "@/lib/session";
 import { isLink, useCatalogSearch } from "@/lib/use-catalog-search";
 import { useFade } from "@/lib/use-fade";
 import { useFocusHandover } from "@/lib/use-focus-handover";
-import { usePlayer } from "@/lib/use-player";
+import { useLocked, usePlayer } from "@/lib/use-player";
 import styles from "./catalog.module.css";
 import { LinkPlay } from "./link-play";
 import { Thinking } from "./thinking";
@@ -319,6 +319,7 @@ export function CatalogSearch({
 }) {
   const player = usePlayer(guildId ?? "", useUserId());
   const permission = player.status === "ready" ? player.permission : null;
+  const locked = useLocked(guildId ?? "");
   const sources = useSources();
   // #157: without Spotify its two sources are left out, and search opens on YouTube Music.
   const spotifyOff = sources?.spotify === false;
@@ -374,9 +375,9 @@ export function CatalogSearch({
         </SearchField>
       </div>
       {!text && tips.length > 0 && permission?.canControl ? <Tips words={tips} onPick={setQuery} /> : null}
-      {top && permission?.canControl === false ? <LockReason permission={permission} /> : null}
+      {top && locked && permission ? <LockReason permission={permission} /> : null}
 
-      {link ? <LinkPlay link={text} onPlay={onPlay} /> : null}
+      {link ? <LinkPlay link={text} locked={locked} onPlay={onPlay} /> : null}
       {best ? (
         <TopHit result={best} guildId={guildId ?? ""} onPlay={onPlay} />
       ) : top && meanwhile ? (

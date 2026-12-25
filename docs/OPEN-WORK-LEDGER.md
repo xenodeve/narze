@@ -26,7 +26,7 @@ decision) · 🔴 **UNTRACKED** (MD-only, no GitHub issue — highest miss-risk)
 | Late answers from Discord and Redis (#211 part 2, #213) on `fix/213-join-late-voice` | 🟡 | the merge of its PR | Try `/join` to another channel on a real server |
 | A voice drop undoes pause and seek; Queue edits lost when a restore gives up (#216) | 🟢 | #213 | One test per fault, red first |
 | The Dashboard build crashes on comments in `.env` with Node 21.7.1 (#215) | 🟢 | — | Find the comment that triggers it |
-| Small faults left after the redesign review (#212) | 🟢 | — | One test per fault, red first |
+| Scrolling the Queue while dragging, and undo after remove, clear and shuffle (#212, 13 and 14; 1-12 are done) | 🟡 | the developer decides after using the new Queue | Ask once the rollout has been used for some days |
 
 ## Track 2 — repo operating layer
 
