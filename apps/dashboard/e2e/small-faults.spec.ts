@@ -297,13 +297,50 @@ test("8: who may play keeps the button while it is not known yet", async ({ page
   await page.getByRole("searchbox", { name: "ค้นหาเพลง ศิลปิน หรืออัลบั้ม" }).fill(lemon.uri);
   const link = page.getByRole("button", { name: "เล่นลิงก์นี้" });
   await expect(link).toBeVisible();
-  await page.waitForTimeout(1500);
-  await plays({ volume: 20 });
-  await page.waitForTimeout(700);
+  // The Player is told of before the answer about the permission is there.
+  const news = async (title: string) => {
+    await expect(async () => {
+      await plays({ current: { ...lemon, uri: `${lemon.uri}-${title}`, title } });
+      await expect(page.getByText(title).first()).toBeVisible({ timeout: 500 });
+    }).toPass();
+  };
+  await news("News One");
   // Now, not in a while: the answer would bring it back.
   expect(await link.count()).toBe(1);
   release();
   await expect(link).toBeVisible();
+});
+
+test("8: a song's row keeps its buttons too while it is not known yet", async ({ page }) => {
+  await plays();
+  await enter(page, true);
+  const song = {
+    title: "Idol",
+    artist: "YOASOBI",
+    duration: 213_000,
+    thumbnail: null,
+    uri: "https://www.youtube.com/watch?v=idol",
+    likedAt: "2026-12-25T00:00:00+00:00",
+  };
+  await page.route("**/api/library/likes", (route) => route.fulfill({ json: [song] }));
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(`**/api/guilds/${G}/player`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/library");
+  const row = page.getByTestId("library-track");
+  await expect(row).toContainText("Idol");
+  // The row says so only once the Player is known.
+  await expect(async () => {
+    await plays({ queue: [{ ...lemon, uri: song.uri, title: "Idol" }] });
+    await expect(row).toContainText("คิว", { timeout: 500 });
+  }).toPass();
+  expect(await row.getByRole("button", { name: "เพิ่ม Idol ต่อคิว" }).count()).toBe(1);
+  release();
 });
 
 test("9: pressing undo by keyboard keeps the keyboard on the page", async ({ page }) => {
@@ -320,24 +357,73 @@ test("9: pressing undo by keyboard keeps the keyboard on the page", async ({ pag
   await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("MAIN");
 });
 
-test("11: the live connection comes back by itself after its code failed to load once", async ({ page }) => {
-  await signIn(page);
-  // The network is away for this file until the page has given up on it, also if it asks twice in a row.
-  let away = true;
-  let failed = 0;
+/** The code of the live connection cannot be had while `away`; `failed` counts the tries. */
+async function noSocketCode(page: Page) {
+  const net = { failed: 0, away: true };
   await page.route("**/_next/static/**/*.js*", async (route) => {
     const response = await route.fetch();
-    if (away && (await response.text()).includes("xhr poll error")) {
-      failed += 1;
+    if (net.away && (await response.text()).includes("xhr poll error")) {
+      net.failed += 1;
       return route.abort();
     }
     return route.fulfill({ response });
   });
+  return net;
+}
+
+test("11: a part of the page opened before the next try does not keep the start of the connection from the others", async ({
+  page,
+}) => {
+  await signIn(page);
+  await summary("Old Song");
+  const net = await noSocketCode(page);
+  await page.goto("/sessions");
+  await expect(servers(page)).toContainText("Old Song");
+  // Right after a try that failed, so that the next one is seconds away.
+  const tries = net.failed;
+  await expect.poll(() => net.failed, { intervals: [20], timeout: 10_000 }).toBeGreaterThan(tries);
+  await page.waitForTimeout(200);
+  net.away = false;
+  // Nobody hears this one: the list has it only when it reads again as the connection starts.
+  await summary("Live Song");
+  await page.getByText("ที่ฉันฟัง", { exact: true }).click();
+  await expect(servers(page)).toContainText("Live Song", { timeout: 8000 });
+});
+
+test("12: a session that ends without a song leaves the open list", async ({ page }) => {
+  await signIn(page);
+  const start = Date.now() - 600_000;
+  const session: ListeningSession = {
+    id: `${G}-1700000000001`,
+    guildId: G,
+    guildName: "Small Club",
+    channelId: VOICE,
+    startTime: start,
+    endTime: null,
+    isActive: true,
+    tracks: [],
+    participants: [{ ...requester, joinedAt: start }],
+  };
+  const { track: _, ...listed } = sessionEvent(session);
+  await page.route("**/api/sessions", (route) => route.fulfill({ json: [listed] }));
+  await page.goto("/sessions?view=mine");
+  const card = page.getByTestId("session-card");
+  await expect(card).toHaveCount(1);
+  await expect(async () => {
+    await event(GuildEventTypes.sessionEnd, sessionEvent({ ...session, isActive: false, endTime: Date.now() }));
+    await expect(card).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 6000 });
+});
+
+test("11: the live connection comes back by itself after its code failed to load once", async ({ page }) => {
+  await signIn(page);
+  // Away until the page has given up on it, also if it asks twice in a row.
+  const net = await noSocketCode(page);
   await page.goto("/library");
   await expect(servers(page).getByRole("button", { name: /Small Club/ })).toBeVisible();
-  await expect.poll(() => failed).toBeGreaterThan(0);
+  await expect.poll(() => net.failed).toBeGreaterThan(0);
   await page.waitForTimeout(1500);
-  away = false;
+  net.away = false;
   await page.waitForTimeout(5000);
   await summary("Live Song");
   await expect(servers(page)).toContainText("Live Song");

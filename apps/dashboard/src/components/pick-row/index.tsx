@@ -9,7 +9,7 @@ import { formatTime } from "@/lib/format";
 import { useUserId } from "@/lib/session";
 import { useFade } from "@/lib/use-fade";
 import { useFocusHandover } from "@/lib/use-focus-handover";
-import { usePlayer } from "@/lib/use-player";
+import { useLocked, usePlayer } from "@/lib/use-player";
 
 export interface PickSong {
   title: string;
@@ -32,7 +32,7 @@ export function useSongPlace(guildId: string, song: Pick<PickSong, "title" | "ur
   return {
     ready,
     current,
-    locked: ready && !player.permission.canControl,
+    locked: useLocked(guildId),
     // Not known yet: a song goes in a Queue, which is true either way.
     busy: !ready || current !== null,
     playing: current !== null && same(current),

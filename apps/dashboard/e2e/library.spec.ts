@@ -180,8 +180,13 @@ test("an unliked song leaves the list and the ones under it glide up, the playli
   expect((await glides()).filter((where) => where === "library-track")).toHaveLength(3);
   // Another one before they have arrived. Not `click()`: it waits until the row stands still, and scrolls the page
   // when it has tried a few times (#224).
-  expect((await moving(page)).filter(([, where]) => where === "library-track")).not.toEqual([]);
-  await heart("Idol").dispatchEvent("click");
+  const onItsWay = await heart("Idol").evaluate((button: HTMLElement) => {
+    const row = button.closest("li");
+    const gliding = row?.getAnimations().some((a) => a.playState === "running");
+    button.click();
+    return gliding;
+  });
+  expect(onItsWay).toBe(true);
   await expect(rows).toHaveText([/Flower/, /Yoru/]);
   await expect.poll(async () => (await moving(page)).filter(([, where]) => where === "library-track")).toEqual([]);
   expect((await rows.nth(1).boundingBox())?.y).toBeCloseTo((third?.y ?? 0) - 64, 0);

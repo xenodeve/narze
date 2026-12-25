@@ -84,11 +84,12 @@ function History({ play }: { play: (target: PlayTarget) => void }) {
   );
 }
 
-/** Puts a live session into the list (newest first); while searching, only sessions already shown. */
+/** Puts a live session into the list (newest first), or takes out one that ended without a song, as the server does. While searching, only sessions already shown. */
 function upsert(list: SessionSummary[], summary: SessionSummary, searching: boolean): SessionSummary[] {
   const known = list.some((s) => s.id === summary.id);
   if (!known && searching) return list;
   const rest = list.filter((s) => s.id !== summary.id);
+  if (!summary.isActive && summary.trackCount === 0) return rest;
   return [summary, ...rest].sort((a, b) => b.startTime - a.startTime);
 }
 

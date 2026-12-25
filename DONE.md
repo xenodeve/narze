@@ -18,6 +18,8 @@
 - **Bot (7, 12):** a paused song's position is the Bot's own, and a restart no longer counts the playing song twice. An ended session without songs, which that can leave, is not listed.
 - **From the review:** a heart that never answers does not keep the next user's likes away; the buttons to play a link, an album or a playlist stay until it is known that the user may not; a failed second read does not hide a session that was read; the phone's list of servers loads when it is first opened, which keeps the song page within its JavaScript limit.
 
+**From a second review:** a part of the page opened between two tries of the live connection waits for the next try with the others; a song's row keeps its buttons until it is known that the user may not play; a session that ends without a song leaves an open list.
+
 **The page that scrolled by one row (#224):** it was the test, not the site. While the rows glide, Playwright tries its click again and scrolls the page at the fourth try. That test now presses the heart in mid-glide, which it had never done.
 
 **Left as it is (3):** the "in voice" mark of the server list is read only once, right after sign-in, to choose the first server.

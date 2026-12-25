@@ -19,7 +19,7 @@ import { useFocusHandover } from "@/lib/use-focus-handover";
 import { playOf, useGuildSongs } from "@/lib/use-guild-songs";
 import { retryGuilds } from "@/lib/use-guilds";
 import { usePageGlide } from "@/lib/use-page-glide";
-import { usePlayer } from "@/lib/use-player";
+import { useLocked, usePlayer } from "@/lib/use-player";
 import { useWide } from "@/lib/use-wide";
 import styles from "./timeline.module.css";
 
@@ -80,7 +80,7 @@ function Timeline({ guildId, userId, play }: { guildId: string; userId: string; 
   const wide = useWide();
   const player = usePlayer(guildId, userId);
   const playing = player.status === "ready" ? (player.state?.current ?? null) : null;
-  const locked = player.status === "ready" && !player.permission.canControl;
+  const locked = useLocked(guildId);
   const { songs, retry, older, loadOlder } = useGuildSongs(
     guildId,
     player.status === "ready" ? playOf(player.state) : undefined,
