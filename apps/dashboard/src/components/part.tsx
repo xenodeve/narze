@@ -9,8 +9,8 @@ const LOST = "โหลดส่วนนี้ไม่สำเร็จ";
 export const lost = <LoadError>{LOST}</LoadError>;
 
 /** Not Next's `catchError`, which adds 3 KB to every page (#140). */
-export class Wall extends Component<{ instead: ReactNode; children: ReactNode }, { broken: boolean }> {
-  override state = { broken: false };
+export class Wall extends Component<{ instead: ReactNode; children: ReactNode }, { broken?: boolean }> {
+  override state: { broken?: boolean } = {};
   static getDerivedStateFromError = () => ({ broken: true });
   override render() {
     return this.state.broken ? this.props.instead : this.props.children;
@@ -19,16 +19,17 @@ export class Wall extends Component<{ instead: ReactNode; children: ReactNode },
 
 /** What lies over the page can be closed; whoever opened it may wait for that. */
 interface Closes {
+  open?: boolean;
   onClose?: () => void;
 }
 
 /** Where a toast is. In place of something that closes, it leaves like one with a button, and closes it. */
-function Over({ onClose }: Closes) {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: counted from when it came
+function Over({ open, onClose }: Closes) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: counted from when it was opened, also once more while it leaves
   useEffect(() => {
     const timer = onClose && setTimeout(onClose, 10_000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [open]);
   return (
     <div className={toast.region} role="alert">
       <div className={toast.toast}>
@@ -50,7 +51,7 @@ const walled =
   (Instead: ComponentType<Closes>) =>
   <P extends object>(Late: ComponentType<P>) =>
   (props: P & Closes) => (
-    <Wall instead={<Instead onClose={props.onClose} />}>
+    <Wall instead={<Instead {...props} />}>
       <Late {...props} />
     </Wall>
   );

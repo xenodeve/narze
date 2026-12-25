@@ -16,14 +16,14 @@
 - **Late answers, once more:** a session that ends while the list of sessions is read again no longer comes back as live.
 
 **What a review of it found, also fixed:**
-- A song that waited for the choice of voice channel waited for ever when that part was lost. The message now leaves after 10 s and the song is refused, so it can be pressed again; the list of servers can be opened again too.
+- A song that waited for the choice of voice channel waited for ever when that part was lost. The message now leaves after 10 s and the song is refused, so it can be pressed again; the list of servers can be opened again too. A second review: opened once more just while the message leaves, it is counted from there.
 - The phone's Queue said it under its own edge, where the button could not be pressed, and a toast covered the other message.
 - The history page and the admin's server page stayed empty: their Suspense was in the page's own file, and waited for ever. It is in the component now.
 - `a11y.spec.ts` and `voice.spec.ts` listened only for errors that leave the page; a walled part's error is in the console, so they read that too.
 
-**Left as it is:** "ลองอีกครั้ง" while offline loads the page again, and shows the browser's own error page.
+**Left as it is:** "ลองอีกครั้ง" while offline loads the page again, and shows the browser's own error page. A phone's player that is lost keeps its message for as long as the song plays: nothing else says that it is missing.
 
-**Not Next's `catchError`:** it adds 3 KB to every page, over the song page's limit.
+**Not Next's `catchError`:** it adds 3 KB to every page, over the song page's limit. That page is now a few bytes under it at 1440px: the next thing added there has to take something away.
 
 **Tests:** `e2e/lost-part.spec.ts`, nine, and "12:" in `small-faults.spec.ts`, each seen to fail first. A message beside a toast, and the admin's server page, have no test of their own.
 

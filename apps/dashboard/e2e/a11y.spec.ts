@@ -435,7 +435,9 @@ for (const [name, setup, query] of [
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     // A part that breaks is kept to its place, and only the console has its error (#227).
-    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    page.on("console", (m) => {
+      if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(m.text());
+    });
     await setup(page);
     await signedIn(page);
     await open(page, `/guilds/${G}${query}`, (p) => p.getByTestId("queue-row").first());

@@ -99,6 +99,8 @@ test.afterAll(async () => {
 });
 
 test("the phone's list of servers that cannot load leaves the page, and can be tried again", async ({ page }) => {
+  // The message leaves three times.
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await enter(page, "/library");
   const heading = page.getByRole("heading", { level: 1 });
@@ -109,6 +111,16 @@ test("the phone's list of servers that cannot load leaves the page, and can be t
   await expect(alert).toBeVisible();
   await expect(heading).toBeVisible();
   // It does not lie over the page for ever, and another press says it again.
+  await expect(alert).toHaveCount(0, { timeout: 14_000 });
+  await currentGuild(page).click();
+  await expect(alert).toBeVisible();
+  // Also pressed just while it leaves: that one goes again too.
+  await page.waitForTimeout(9000);
+  for (let i = 0; i < 20; i++) {
+    await currentGuild(page).evaluate((button: HTMLElement) => button.click());
+    await page.waitForTimeout(100);
+  }
+  await expect(alert).toBeVisible();
   await expect(alert).toHaveCount(0, { timeout: 14_000 });
   await currentGuild(page).click();
   await expect(alert).toBeVisible();
