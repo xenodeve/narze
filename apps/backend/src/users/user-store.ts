@@ -21,13 +21,17 @@ export class UserStore {
   constructor(@Inject(SUPABASE) private readonly db: SupabaseClient) {}
 
   async upsertUser(identity: Identity): Promise<void> {
-    const { error } = await this.db.from("users").upsert({
-      discord_id: identity.discordId,
-      auth_user_id: identity.authUserId,
-      name: identity.name,
-      avatar_url: identity.avatarUrl,
-      updated_at: new Date().toISOString(),
-    });
+    const write = () =>
+      this.db.from("users").upsert({
+        discord_id: identity.discordId,
+        auth_user_id: identity.authUserId,
+        name: identity.name,
+        avatar_url: identity.avatarUrl,
+        updated_at: new Date().toISOString(),
+      });
+    let { error } = await write();
+    // Another first sign-in of this user was faster (#226): its row is there now, so this one updates it.
+    if (error?.code === "23505") ({ error } = await write());
     assertOk("upsert user", error);
   }
 
