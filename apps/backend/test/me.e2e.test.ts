@@ -101,6 +101,24 @@ describe("signing in and listing servers (#99)", () => {
     expect(data).toEqual({ discord_id: alice.id, name: "Alice" });
   });
 
+  test("a user who signs in from several windows at the same moment gets in from each of them (#226)", async () => {
+    for (let round = 0; round < 5; round++) {
+      const answers = await Promise.all(Array.from({ length: 4 }, () => sync(aliceSession)));
+      expect(answers.map((res) => res.status)).toEqual([204, 204, 204, 204]);
+    }
+    const res = await api("/api/me/guilds", { token: aliceSession.access_token });
+    expect(((await res.json()) as GuildSummary[]).map((g) => g.id)).toEqual([G_OWNED, G_MEMBER]);
+  });
+
+  test("the same goes for a user's first sign-in ever (#226)", async () => {
+    for (let round = 0; round < 30; round++) {
+      const { error } = await db().from("users").delete().eq("discord_id", alice.id);
+      expect(error).toBeNull();
+      const answers = await Promise.all([sync(aliceSession), sync(aliceSession)]);
+      expect(answers.map((res) => res.status)).toEqual([204, 204]);
+    }
+  }, 20_000);
+
   test("a request without a valid token is refused", async () => {
     expect((await api("/api/me/guilds")).status).toBe(401);
     expect((await api("/api/me/guilds", { token: "not-a-jwt" })).status).toBe(401);
