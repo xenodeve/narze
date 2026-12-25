@@ -107,7 +107,7 @@ const PLAYLIST = "playlist";
 /** Track userData: the resolved picture (spec #62/#63), null when none checked out. */
 const ARTWORK = "artworkUrl";
 const LAST_SEEK = "narze.lastSeekAt";
-/** While a dropped voice connection comes back: the song, and where it goes on. A seek moves the place (#216). */
+/** While a dropped voice connection comes back: the current play, and where it goes on. A seek moves that (#216). */
 const DROPPED = "narze.dropped";
 type Dropped = { song: LavalinkTrack; positionMs: number };
 /** When the current play began (#212). A song that goes on, after a cut or a restart, keeps it. */
@@ -611,8 +611,9 @@ export function createMusic({
     player.set(RESUMED, undefined);
     player.set(RECOVERING, false);
     player.set(LOST_AT, undefined);
-    // A new play: it is not the one the voice drop cut.
-    player.set(DROPPED, undefined);
+    // It begins without a voice connection: once that is back, this play goes on from here (#216).
+    const from = resumed || recovered ? positionOf(player) : 0;
+    player.set(DROPPED, reconnecting.has(player.guildId) ? { song: track, positionMs: from } : undefined);
     if (player.get<boolean | undefined>(START_PAUSED)) {
       player.paused = true;
       player.playing = false;
@@ -697,7 +698,6 @@ export function createMusic({
       await player.connect();
       await Bun.sleep(voiceRetryMs[1]);
       if (!alive()) throw new Error("player-gone");
-      // Only the play that dropped goes back to where it was; one skipped to meanwhile starts fresh.
       const song = player.queue.current;
       const dropped = player.get<Dropped | undefined>(DROPPED);
       const place = dropped && dropped.song === song ? dropped.positionMs : undefined;
@@ -706,10 +706,10 @@ export function createMusic({
       // A live stream has no place to go back to.
       if (place && song?.info.isSeekable && !song.info.isStream) {
         await player.seek(place);
-        // Paused: it stays so, and the Dashboard learns the place it went back to (#216).
-        if (player.paused) await publish(player);
+        // The Dashboard's clock ran on, or stands where it was paused: it learns the place the song went back to.
+        await publish(player);
       }
-      const resumed = place !== undefined && !player.paused;
+      const resumed = Boolean(place) && !player.paused;
       const positionMs = place ?? positionOf(player);
       const title = player.queue.current?.info.title ?? null;
       await voiceEvent(guildId, GuildEventTypes.voiceReconnected, { resumed, positionMs, title });

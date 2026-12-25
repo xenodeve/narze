@@ -1335,8 +1335,8 @@ describe("voice-drop recovery (#103, spec #28)", () => {
   });
 
   const slow = () => {
-    // One engine per Lavalink manager, as in the Bot: the one from beforeEach stops listening.
-    lavalink.removeAllListeners("playerSocketClosed");
+    // One engine per Lavalink manager, as in the Bot: those from beforeEach stop listening.
+    lavalink.removeAllListeners();
     return createMusic({
       lavalink,
       publisher: {
@@ -1347,7 +1347,8 @@ describe("voice-drop recovery (#103, spec #28)", () => {
       },
       announce: async () => {},
       now: () => clock,
-      voiceRetryMs: [60, 0],
+      // Wide enough for what the tests do meanwhile, also on a busy machine.
+      voiceRetryMs: [300, 0],
     });
   };
 
@@ -1407,6 +1408,46 @@ describe("voice-drop recovery (#103, spec #28)", () => {
     await music.skip(GUILD);
     expect((await reconnected())?.data).toMatchObject({ resumed: false });
     expect(fake.player(GUILD)?.position ?? 0).toBeLessThan(40_000);
+  });
+
+  test("a seek in the song that was skipped to while reconnecting holds (#216)", async () => {
+    music = slow();
+    await playingAt(40_000);
+    await play("idol");
+    fake.closeVoice(GUILD, 4006, false);
+    await dropped();
+    await music.skip(GUILD);
+    await eventually(stored, (s) => s?.current?.title === "Idol");
+    await music.seek(GUILD, 90_000);
+    const lost = fake.player(GUILD);
+    if (lost) lost.position = 0;
+    await reconnected();
+    expect(fake.player(GUILD)?.position).toBeGreaterThanOrEqual(90_000);
+    // The Dashboard's clock starts again where the node stands.
+    expect((await stored())?.positionMs).toBeLessThanOrEqual(90_050);
+  });
+
+  test("a song that an undo brings back while reconnecting goes on where it was cut (#216)", async () => {
+    music = slow();
+    await playingAt(60_000);
+    const cut = await music.play({
+      guildId: GUILD,
+      voiceChannelId: VOICE,
+      textChannelId: TEXT,
+      query: "idol",
+      requester: dee,
+      skipplay: true,
+    });
+    if (!("undo" in cut) || !cut.undo) throw new Error("nothing to undo");
+    await eventually(stored, (s) => s?.current?.title === "Idol");
+    fake.closeVoice(GUILD, 4006, false);
+    await dropped();
+    expect(await music.undo(GUILD, cut.undo)).toBe("ok");
+    await eventually(stored, (s) => s?.current?.title === "Lemon");
+    const lost = fake.player(GUILD);
+    if (lost) lost.position = 0;
+    await reconnected();
+    expect(fake.player(GUILD)?.position).toBeGreaterThanOrEqual(60_000);
   });
 
   test("a live stream, which has no place to go back to, still counts as reconnected (#216)", async () => {

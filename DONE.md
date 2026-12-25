@@ -14,9 +14,9 @@
 
 **Change:** a seek during the reconnect moves the place to go back to, and a paused song stays paused. A song still to be brought back is saved with its place, and one that never started is saved as waiting in the Queue.
 
-**From the review:** a song that was paused at the drop keeps a seek or resume too; another copy of the same song starts from the beginning; a live stream no longer ends a good reconnect as failed; a song that an undo was bringing back keeps its place when the node goes away.
+**From the review:** a song that was paused at the drop keeps a seek or resume too; another copy of the same song starts from the beginning; a song that was skipped to, or brought back by an undo, while the voice is away keeps its place too; a live stream no longer ends a good reconnect as failed; a song that an undo was bringing back keeps its place when the node goes away.
 
-**Validated:** ten contract tests, each seen to fail first; all Bot tests pass. Not tried on a real Discord server.
+**Validated:** twelve contract tests, each seen to fail first; all Bot tests pass. Not tried on a real Discord server.
 
 ## #212 The small faults the redesign's reviews found (2026-12-25, branch `fix/212-small-faults`)
 
