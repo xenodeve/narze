@@ -3,7 +3,7 @@
 import { type AdminGuildRow, MESSAGE_PAGE, type SessionSummary, type TopPlayed } from "@narze/shared";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
 import { Cover } from "@/components/cover";
 import { GuildIcon } from "@/components/guild-icon";
@@ -129,7 +129,12 @@ type Tab = (typeof TABS)[number]["value"];
 
 /** Spec #111: one server — overview, channels (read-only viewer), sessions, history; tab and channel in the URL. */
 export function AdminGuildDetail({ id }: { id: string }) {
-  return <AdminArea>{() => <GuildDetail id={id} />}</AdminArea>;
+  // For useSearchParams, and here for the same reason as in SessionsPage (#227).
+  return (
+    <Suspense>
+      <AdminArea>{() => <GuildDetail id={id} />}</AdminArea>
+    </Suspense>
+  );
 }
 
 function GuildDetail({ id }: { id: string }) {

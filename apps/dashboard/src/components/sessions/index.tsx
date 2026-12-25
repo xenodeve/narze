@@ -3,7 +3,7 @@
 import { type ListeningSession, type SessionEvent, type SessionSummary, SocketEvents } from "@narze/shared";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { SignedIn } from "@/components/catalog/browse";
 import { Thinking } from "@/components/catalog/thinking";
 import { GuildIcon } from "@/components/guild-icon";
@@ -60,7 +60,13 @@ const VIEWS = [
 
 /** History (#197): what was played in the Current Guild, or the sessions I took part in; which one is in the URL. */
 export function SessionsPage() {
-  return <SignedIn>{(play) => <History play={play} />}</SignedIn>;
+  // useSearchParams needs a boundary. Not in the page's own file: there it waits for ever when this one cannot
+  // be had, and the error of that is never said (#227).
+  return (
+    <Suspense>
+      <SignedIn>{(play) => <History play={play} />}</SignedIn>
+    </Suspense>
+  );
 }
 
 function History({ play }: { play: (target: PlayTarget) => void }) {

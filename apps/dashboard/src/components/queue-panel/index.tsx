@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Cover } from "@/components/cover";
 import { Icon, IconButton } from "@/components/icon";
-import { around, inPlace } from "@/components/part";
+import { inPlace, Wall } from "@/components/part";
 import { SkeletonRows } from "@/components/skeleton";
 import { explain, sendCommand } from "@/lib/control";
 import { formatTime, thaiTime } from "@/lib/format";
@@ -28,13 +28,11 @@ const JUMP = { opacity: 0, y: -12, scale: 0.98, transition: { duration: 0.32, ea
 const HOME = { opacity: 1, y: 0, scale: 1 };
 
 // Touch: swipe a row to remove it (the supplied SwipeRow); client-only, like every supplied canvas/gesture.
-const SwipeRow = around(
-  dynamic(() => import("@/components/vendor/swipe-row/SwipeRow"), {
-    ssr: false,
-    // As high as the row it stands for: without it the songs lie on each other, then glide apart under the finger.
-    loading: () => <div className="row" />,
-  }),
-);
+const SwipeRow = dynamic(() => import("@/components/vendor/swipe-row/SwipeRow"), {
+  ssr: false,
+  // As high as the row it stands for: without it the songs lie on each other, then glide apart under the finger.
+  loading: () => <div className="row" />,
+});
 
 // A Queue with songs never loads it (#187).
 const EmptyQueue = inPlace(
@@ -345,21 +343,23 @@ export function QueuePanel({
                   className={styles.item}
                 >
                   {canEdit ? (
-                    <SwipeRow
-                      key={refused[key]}
-                      direction="left"
-                      height={i === shown.length - 1 ? 64 : 63}
-                      radius={0}
-                      rowColor="var(--row, var(--bg))"
-                      drawerColor={danger}
-                      actionColor={danger}
-                      textColor="var(--ink)"
-                      label={track.title}
-                      actions={[{ id: "remove", label: "ลบ" }]}
-                      onCommit={() => void removeTrack(i)}
-                    >
-                      {row}
-                    </SwipeRow>
+                    <Wall instead={row}>
+                      <SwipeRow
+                        key={refused[key]}
+                        direction="left"
+                        height={i === shown.length - 1 ? 64 : 63}
+                        radius={0}
+                        rowColor="var(--row, var(--bg))"
+                        drawerColor={danger}
+                        actionColor={danger}
+                        textColor="var(--ink)"
+                        label={track.title}
+                        actions={[{ id: "remove", label: "ลบ" }]}
+                        onCommit={() => void removeTrack(i)}
+                      >
+                        {row}
+                      </SwipeRow>
+                    </Wall>
                   ) : (
                     row
                   )}

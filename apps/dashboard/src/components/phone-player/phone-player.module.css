@@ -276,6 +276,11 @@
   font-size: 0.8125rem;
 }
 
+/* What is said when its code cannot be had (#227), clear of the edge that lies over the top. */
+.queue > [role="alert"] {
+  padding: 60px var(--px) 0;
+}
+
 .queueBody {
   display: flex;
   flex-direction: column;

@@ -434,6 +434,8 @@ for (const [name, setup, query] of [
   test(`${name}: the player page renders fully, no errors (#114)`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // A part that breaks is kept to its place, and only the console has its error (#227).
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     await setup(page);
     await signedIn(page);
     await open(page, `/guilds/${G}${query}`, (p) => p.getByTestId("queue-row").first());

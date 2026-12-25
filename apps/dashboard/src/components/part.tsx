@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, type ComponentType, type ReactNode } from "react";
+import { Component, type ComponentType, type ReactNode, useEffect } from "react";
 import { LoadError, reload } from "@/components/load-error";
 import toast from "@/components/toast/toast.module.css";
 
@@ -9,12 +9,36 @@ const LOST = "โหลดส่วนนี้ไม่สำเร็จ";
 export const lost = <LoadError>{LOST}</LoadError>;
 
 /** Not Next's `catchError`, which adds 3 KB to every page (#140). */
-class Wall extends Component<{ instead: ReactNode; children: ReactNode }, { broken: boolean }> {
+export class Wall extends Component<{ instead: ReactNode; children: ReactNode }, { broken: boolean }> {
   override state = { broken: false };
   static getDerivedStateFromError = () => ({ broken: true });
   override render() {
     return this.state.broken ? this.props.instead : this.props.children;
   }
+}
+
+/** What lies over the page can be closed; whoever opened it may wait for that. */
+interface Closes {
+  onClose?: () => void;
+}
+
+/** Where a toast is. In place of something that closes, it leaves like one with a button, and closes it. */
+function Over({ onClose }: Closes) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: counted from when it came
+  useEffect(() => {
+    const timer = onClose && setTimeout(onClose, 10_000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className={toast.region} role="alert">
+      <div className={toast.toast}>
+        <span>{LOST}</span>
+        <button type="button" className={toast.action} onClick={reload}>
+          ลองอีกครั้ง
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /*
@@ -23,31 +47,19 @@ class Wall extends Component<{ instead: ReactNode; children: ReactNode }, { brok
  * the page again: React does not ask a second time for a part that failed.
  */
 const walled =
-  (instead?: ReactNode) =>
+  (Instead: ComponentType<Closes>) =>
   <P extends object>(Late: ComponentType<P>) =>
-  (props: P & { children?: ReactNode }) => (
-    <Wall instead={instead === undefined ? props.children : instead}>
+  (props: P & Closes) => (
+    <Wall instead={<Instead onClose={props.onClose} />}>
       <Late {...props} />
     </Wall>
   );
 
 /** It has a place in the page: said there. */
-export const inPlace = walled(lost);
+export const inPlace = walled(() => lost);
 
-/** It lies over the page: said where a toast is. */
-export const floating = walled(
-  <div className={toast.region} role="alert">
-    <div className={toast.toast}>
-      <span>{LOST}</span>
-      <button type="button" className={toast.action} onClick={reload}>
-        ลองอีกครั้ง
-      </button>
-    </div>
-  </div>,
-);
+/** It lies over the page: said there too. */
+export const floating = walled(Over);
 
 /** A drawing, or an extra that nothing depends on: it is only not there. */
-export const extra = walled(null);
-
-/** It only adds to what is in it, which stays without it. */
-export const around = walled();
+export const extra = walled(() => null);

@@ -85,6 +85,11 @@ async function pageFor(
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // A part that breaks is kept to its place, and only the console has its error (#227). A refused request is there
+  // too, and is not one.
+  page.on("console", (m) => {
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(m.text());
+  });
   await setFakeDiscordUser(user, [{ id: GUILD, name: "Voice Room", icon: null, owner: user === owner }]);
   await signInThroughPopup(page, user.globalName);
   await page.goto(`/guilds/${GUILD}`);

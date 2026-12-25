@@ -15,9 +15,17 @@
 - **Hearts:** one without an answer is given up after 10 s, and the liked songs are read again.
 - **Late answers, once more:** a session that ends while the list of sessions is read again no longer comes back as live.
 
+**What a review of it found, also fixed:**
+- A song that waited for the choice of voice channel waited for ever when that part was lost. The message now leaves after 10 s and the song is refused, so it can be pressed again; the list of servers can be opened again too.
+- The phone's Queue said it under its own edge, where the button could not be pressed, and a toast covered the other message.
+- The history page and the admin's server page stayed empty: their Suspense was in the page's own file, and waited for ever. It is in the component now.
+- `a11y.spec.ts` and `voice.spec.ts` listened only for errors that leave the page; a walled part's error is in the console, so they read that too.
+
+**Left as it is:** "ลองอีกครั้ง" while offline loads the page again, and shows the browser's own error page.
+
 **Not Next's `catchError`:** it adds 3 KB to every page, over the song page's limit.
 
-**Tests:** `e2e/lost-part.spec.ts`, six, each seen to fail first.
+**Tests:** `e2e/lost-part.spec.ts`, nine, and "12:" in `small-faults.spec.ts`, each seen to fail first. A message beside a toast, and the admin's server page, have no test of their own.
 
 ## #212 The small faults the redesign's reviews found (2026-12-25, branch `fix/212-small-faults`)
 
