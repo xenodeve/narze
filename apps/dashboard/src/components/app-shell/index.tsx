@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigati
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { Account } from "@/components/account";
 import { LoadError } from "@/components/load-error";
+import { extra, floating, inPlace } from "@/components/part";
 import { QueueColumn } from "@/components/queue-column";
 import { RoomList } from "@/components/room-list";
 import { setCurrentGuild, useCurrentGuild } from "@/lib/current-guild";
@@ -22,11 +23,11 @@ import { BottomNav, SideNav } from "./main-nav";
 import { Room, SHEET_MS } from "./room";
 
 // Its own chunk: a signed-in user never downloads the sign-in page.
-const SignIn = dynamic(() => import("@/components/sign-in").then((m) => m.SignIn));
+const SignIn = inPlace(dynamic(() => import("@/components/sign-in").then((m) => m.SignIn)));
 // Only for a page of a server that is not the user's own.
-const VisitedGuild = dynamic(() => import("./visited-guild").then((m) => m.VisitedGuild), { ssr: false });
+const VisitedGuild = extra(dynamic(() => import("./visited-guild").then((m) => m.VisitedGuild), { ssr: false }));
 // Only on a phone (#140), and loaded when it is first asked for (#212).
-const ServerSheet = dynamic(() => import("./server-sheet").then((m) => m.ServerSheet), { ssr: false });
+const ServerSheet = floating(dynamic(() => import("./server-sheet").then((m) => m.ServerSheet), { ssr: false }));
 
 function Sidebar({
   userId,

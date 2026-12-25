@@ -12,7 +12,12 @@ export function apiGet(path: string, signal?: AbortSignal): Promise<Response> {
 }
 
 /** POST / PUT / DELETE to the Backend as the signed-in user, with a JSON body when given. */
-export function apiSend(method: "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<Response> {
+export function apiSend(
+  method: "POST" | "PUT" | "DELETE",
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
   return fetch(`${BACKEND_URL}${path}`, {
     method,
     headers: {
@@ -20,6 +25,7 @@ export function apiSend(method: "POST" | "PUT" | "DELETE", path: string, body?: 
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
 }
 

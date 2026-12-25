@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Thinking } from "@/components/catalog/thinking";
+import { extra } from "@/components/part";
 import { getStats, powerBot, useAdminRole, useAdminRoom } from "@/lib/admin";
 import { kb } from "@/lib/format";
 import { duration } from "@/lib/history";
@@ -16,7 +17,7 @@ import { usePresence } from "@/lib/use-presence";
 import styles from "./admin.module.css";
 
 // The supplied SloshGauge (DESIGN.md): read-only CPU / memory meters here.
-const SloshGauge = dynamic(() => import("@/components/vendor/slosh-gauge/SloshGauge"), { ssr: false });
+const SloshGauge = extra(dynamic(() => import("@/components/vendor/slosh-gauge/SloshGauge"), { ssr: false }));
 
 /**
  * The admin area's gate (#110, spec #97): signed in but not on the whitelist is sent home (the

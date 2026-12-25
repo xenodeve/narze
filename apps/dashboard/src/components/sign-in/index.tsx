@@ -4,13 +4,14 @@ import { DiscordIcon, PauseIcon, PlayIcon } from "@hugeicons/core-free-icons";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { extra } from "@/components/part";
 import { ART_ROWS, hasArt } from "@/lib/art";
 import { signIn } from "@/lib/session";
 import { useFade } from "@/lib/use-fade";
 import styles from "./sign-in.module.css";
 
 // Only drawn when there are no pictures; canvas, client-only.
-const BotAvatar = dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false });
+const BotAvatar = extra(dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false }));
 
 type Step = "ready" | "waiting" | "failed";
 const POSE = { ready: "default", waiting: "working", failed: "sleeping" } as const;

@@ -3,13 +3,14 @@
 import dynamic from "next/dynamic";
 import { BotStatusCard } from "@/components/bot-status-card";
 import { NowPlaying } from "@/components/now-playing";
+import { inPlace } from "@/components/part";
 import { useCurrentGuild } from "@/lib/current-guild";
 import { useSongLayout } from "@/lib/song-layout";
 import styles from "./guild-view.module.css";
 
 // Each layout is its own chunk, loaded only when it is the chosen one (#199).
-const Split = dynamic(() => import("@/components/song-layouts/split").then((m) => m.Split), { ssr: false });
-const Rooms = dynamic(() => import("@/components/song-layouts/rooms").then((m) => m.Rooms), { ssr: false });
+const Split = inPlace(dynamic(() => import("@/components/song-layouts/split").then((m) => m.Split), { ssr: false }));
+const Rooms = inPlace(dynamic(() => import("@/components/song-layouts/rooms").then((m) => m.Rooms), { ssr: false }));
 
 /** Now Playing on a wide screen, in the layout chosen in Settings (#199). */
 export function WideGuild({ guildId, userId }: { guildId: string; userId: string }) {

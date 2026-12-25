@@ -2,11 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { extra } from "@/components/part";
 import { useBotStatus } from "@/lib/use-bot-status";
 import styles from "./bot-status-card.module.css";
 
 // The avatar draws on a canvas; it loads after first paint and never blocks it.
-const BotAvatar = dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false });
+const BotAvatar = extra(dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false }));
 
 /** How long a page may take to connect before that is a problem worth showing. */
 const CONNECT_MS = 5000;

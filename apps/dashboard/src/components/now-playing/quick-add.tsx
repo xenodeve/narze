@@ -2,15 +2,18 @@
 
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
+import { inPlace } from "@/components/part";
 import type { PlayTarget } from "@/components/select-server";
 import { SkeletonRows } from "@/components/skeleton";
 import { addSong } from "@/lib/add-song";
 
 // Loaded when it is first shown: most visits only read the Queue (#140).
-const CatalogSearch = dynamic(() => import("@/components/catalog").then((m) => m.CatalogSearch), {
-  ssr: false,
-  loading: () => <SkeletonRows rows={3} />,
-});
+const CatalogSearch = inPlace(
+  dynamic(() => import("@/components/catalog").then((m) => m.CatalogSearch), {
+    ssr: false,
+    loading: () => <SkeletonRows rows={3} />,
+  }),
+);
 
 /**
  * The quick-add of spec #85: a search whose pick goes straight into this server's Queue. `idle` is what

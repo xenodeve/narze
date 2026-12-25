@@ -2,13 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { type ReactNode, useState } from "react";
+import { extra, inPlace } from "@/components/part";
 import { SearchField } from "@/components/search-field";
 import styles from "./finder.module.css";
 import { Waiting } from "./waiting";
 
 // Most visits only read what is under the field (#140).
-const Found = dynamic(() => import("./found").then((m) => m.Found), { ssr: false, loading: Waiting });
-const VoiceControl = dynamic(() => import("@/components/voice").then((m) => m.VoiceControl), { ssr: false });
+const Found = inPlace(dynamic(() => import("./found").then((m) => m.Found), { ssr: false, loading: Waiting }));
+const VoiceControl = extra(dynamic(() => import("@/components/voice").then((m) => m.VoiceControl), { ssr: false }));
 
 /**
  * The one field that adds a song to a Guild's Queue (#207): what is typed takes the place of `children`,

@@ -18,6 +18,7 @@ import { Thinking } from "@/components/catalog/thinking";
 import { Icon, IconButton } from "@/components/icon";
 import { LikeButton } from "@/components/like-button";
 import { LoadError } from "@/components/load-error";
+import { extra } from "@/components/part";
 import { PickRow, type PickSong } from "@/components/pick-row";
 import type { PlayTarget } from "@/components/select-server";
 import { TextField } from "@/components/text-field";
@@ -43,7 +44,7 @@ import { useLocked } from "@/lib/use-player";
 import styles from "./library.module.css";
 
 // The supplied LatticeLoader (DESIGN.md): a timed operation with an outcome — here, the import.
-const LatticeLoader = dynamic(() => import("@/components/vendor/lattice-loader/LatticeLoader"), { ssr: false });
+const LatticeLoader = extra(dynamic(() => import("@/components/vendor/lattice-loader/LatticeLoader"), { ssr: false }));
 
 type Play = (target: PlayTarget) => void;
 

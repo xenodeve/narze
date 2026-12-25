@@ -3,15 +3,18 @@
 import dynamic from "next/dynamic";
 import { Finder } from "@/components/finder";
 import { LoadError } from "@/components/load-error";
+import { inPlace } from "@/components/part";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
 import { useQueueHidden } from "@/lib/queue-hidden";
 import { retryPlayer, usePlayer } from "@/lib/use-player";
 import styles from "./queue-column.module.css";
 
-const QueuePanel = dynamic(() => import("@/components/queue-panel").then((m) => m.QueuePanel), {
-  ssr: false,
-  loading: () => <SkeletonRows rows={3} />,
-});
+const QueuePanel = inPlace(
+  dynamic(() => import("@/components/queue-panel").then((m) => m.QueuePanel), {
+    ssr: false,
+    loading: () => <SkeletonRows rows={3} />,
+  }),
+);
 
 interface QueueColumnProps {
   /** Empty while the Current Guild is not known yet: the column keeps its place. */

@@ -8,6 +8,7 @@ import { Idle } from "@/components/now-playing/idle";
 import { VoiceChoice } from "@/components/now-playing/voice-choice";
 import { VoiceLine } from "@/components/now-playing/voice-line";
 import { Often } from "@/components/often";
+import { inPlace } from "@/components/part";
 import { RoomList } from "@/components/room-list";
 import { Skeleton, SkeletonRows } from "@/components/skeleton";
 import { SongSharing } from "@/components/song-sharing";
@@ -19,7 +20,7 @@ import { retryPlayer, usePlayer } from "@/lib/use-player";
 import styles from "./home.module.css";
 
 // Only for the Queue of a Player that stands still with songs in it.
-const QueuePanel = dynamic(() => import("@/components/queue-panel").then((m) => m.QueuePanel), { ssr: false });
+const QueuePanel = inPlace(dynamic(() => import("@/components/queue-panel").then((m) => m.QueuePanel), { ssr: false }));
 
 /**
  * Home (#207), and what a phone's player lies over on a server's page (#188): how the server in use is,

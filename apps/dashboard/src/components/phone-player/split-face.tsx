@@ -7,6 +7,7 @@ import { useCover } from "@/components/cover";
 import { QuickAdd } from "@/components/now-playing/quick-add";
 import { Seek } from "@/components/now-playing/seek";
 import { Often } from "@/components/often";
+import { inPlace } from "@/components/part";
 import { QueuePanel } from "@/components/queue-panel";
 import { SkeletonRows } from "@/components/skeleton";
 import { Tabs } from "@/components/tabs";
@@ -21,10 +22,12 @@ import { SongBeside } from "./song-strip";
 import styles from "./split-face.module.css";
 
 // Loaded when its tab is first chosen (#140).
-const ChartPanel = dynamic(() => import("@/components/charts").then((m) => m.ChartPanel), {
-  ssr: false,
-  loading: () => <SkeletonRows rows={4} />,
-});
+const ChartPanel = inPlace(
+  dynamic(() => import("@/components/charts").then((m) => m.ChartPanel), {
+    ssr: false,
+    loading: () => <SkeletonRows rows={4} />,
+  }),
+);
 
 type Half = "queue" | "add" | "chart" | "past";
 

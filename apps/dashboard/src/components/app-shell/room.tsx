@@ -4,6 +4,7 @@ import type { Track } from "@narze/shared";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { floating } from "@/components/part";
 import { loadFace } from "@/components/phone-player/faces";
 import { useTrackNotifications } from "@/lib/notifications";
 import { readPhoneMode } from "@/lib/phone-mode";
@@ -14,16 +15,20 @@ import { useWide } from "@/lib/use-wide";
 import styles from "./room.module.css";
 
 // Not on the song page, so that page does not load it (#140).
-const NowBar = dynamic(() => import("@/components/playing-bar").then((m) => m.NowBar), { ssr: false });
+const NowBar = floating(dynamic(() => import("@/components/playing-bar").then((m) => m.NowBar), { ssr: false }));
 // Not next/dynamic: what stands in for it while it loads depends on the page. With the code of the mode this
 // browser keeps (#198), at the same time.
-const PhonePlayer = lazy(async () => {
-  const [player] = await Promise.all([import("@/components/phone-player"), loadFace(readPhoneMode())]);
-  return { default: player.PhonePlayer };
-});
+const PhonePlayer = floating(
+  lazy(async () => {
+    const [player] = await Promise.all([import("@/components/phone-player"), loadFace(readPhoneMode())]);
+    return { default: player.PhonePlayer };
+  }),
+);
 
 // Loaded when it is first asked for: most looks at the song add nothing (#140, #209).
-const AddSheet = dynamic(() => import("@/components/phone-player/add-sheet").then((m) => m.AddSheet), { ssr: false });
+const AddSheet = floating(
+  dynamic(() => import("@/components/phone-player/add-sheet").then((m) => m.AddSheet), { ssr: false }),
+);
 
 /** Mounted once the Player is known, so the song already playing then is not news. */
 function TrackNotifier({ guildId, track }: { guildId: string; track: Track | null }) {

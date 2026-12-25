@@ -15,6 +15,7 @@ import {
 } from "react";
 import { IconButton } from "@/components/icon";
 import { VoiceLine, voiceOf } from "@/components/now-playing/voice-line";
+import { inPlace } from "@/components/part";
 import { Mini } from "@/components/playing-bar/mini";
 import { SkeletonRows } from "@/components/skeleton";
 import { type PhoneMode, setPhoneMode, usePhoneMode } from "@/lib/phone-mode";
@@ -39,7 +40,9 @@ const QueueWaiting = () => (
 );
 
 // Loaded when the Queue is first pulled up: most looks at the song never do (#140).
-const QueueBody = dynamic(() => import("./queue-body").then((m) => m.QueueBody), { ssr: false, loading: QueueWaiting });
+const QueueBody = inPlace(
+  dynamic(() => import("./queue-body").then((m) => m.QueueBody), { ssr: false, loading: QueueWaiting }),
+);
 
 type Ready = Extract<PlayerView, { status: "ready" }>;
 

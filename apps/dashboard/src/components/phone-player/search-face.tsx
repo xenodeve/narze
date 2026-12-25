@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { CatalogSearch } from "@/components/catalog";
 import { LockReason } from "@/components/controls/parts";
 import { artistsOf, OftenList, useOften } from "@/components/often";
+import { inPlace } from "@/components/part";
 import { Sheet } from "@/components/sheet";
 import { SkeletonRows } from "@/components/skeleton";
 import { addSong } from "@/lib/add-song";
@@ -16,10 +17,12 @@ import styles from "./search-face.module.css";
 import { SongStrip } from "./song-strip";
 
 // Loaded when the Queue is first opened (#140).
-const QueueAndKeys = dynamic(() => import("./queue-body").then((m) => m.QueueAndKeys), {
-  ssr: false,
-  loading: () => <SkeletonRows rows={4} />,
-});
+const QueueAndKeys = inPlace(
+  dynamic(() => import("./queue-body").then((m) => m.QueueAndKeys), {
+    ssr: false,
+    loading: () => <SkeletonRows rows={4} />,
+  }),
+);
 
 /** What the server plays most, before anything is typed. */
 const SHOWN = 6;

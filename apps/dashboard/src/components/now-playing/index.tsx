@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import type { CSSProperties, MouseEvent } from "react";
 import { Icon } from "@/components/icon";
 import { LoadError } from "@/components/load-error";
+import { extra } from "@/components/part";
 import { Skeleton } from "@/components/skeleton";
 import { setQueueHidden, useQueueHidden } from "@/lib/queue-hidden";
 import { useGuildSettings } from "@/lib/settings";
@@ -16,7 +17,7 @@ import { Stage, type StageLayout } from "./stage";
 import { VoiceChoice } from "./voice-choice";
 
 // Only while nothing plays (#140).
-const Often = dynamic(() => import("@/components/often").then((m) => m.Often), { ssr: false });
+const Often = extra(dynamic(() => import("@/components/often").then((m) => m.Often), { ssr: false }));
 
 /** The song page while its Player loads (#172): the real stage's place, so nothing moves when it lands. */
 function PlayerSkeleton({ layout = "sheet" }: { layout?: StageLayout }) {

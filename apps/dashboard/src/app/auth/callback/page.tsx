@@ -2,13 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { extra } from "@/components/part";
 import { BACKEND_URL } from "@/lib/config";
 import { announceSignIn, takeReturnUrl } from "@/lib/session";
 import { getSupabase } from "@/lib/supabase";
 import styles from "./callback.module.css";
 
 // The avatar faces the user on this waiting/failed screen (DESIGN.md §2 rule 7); canvas, client-only.
-const BotAvatar = dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false });
+const BotAvatar = extra(dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false }));
 
 /**
  * Where Supabase Auth returns after Discord. Exchanges the PKCE code (a code minted for another

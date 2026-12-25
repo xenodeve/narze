@@ -73,6 +73,8 @@ let offSocket: (() => void) | null = null;
 const reads = newest();
 /** Hearts whose answer has not come; its own for each user, as one may never come. */
 let pressed = { hearts: 0 };
+/** How long a heart waits for its answer. */
+const HEART_MS = 10_000;
 const listeners = new Set<() => void>();
 const emit = () => {
   for (const listener of listeners) listener();
@@ -168,10 +170,12 @@ export async function toggleLike(track: PlaylistTrack, on: boolean): Promise<voi
   emit();
   const mine = pressed;
   mine.hearts += 1;
+  // The likes are not read again while a heart is on its way: one without an answer must end (#227).
+  const signal = AbortSignal.timeout(HEART_MS);
   const res = await answer(
     on
-      ? apiSend("PUT", "/api/library/likes", track)
-      : apiSend("DELETE", `/api/library/likes?uri=${encodeURIComponent(track.uri)}`),
+      ? apiSend("PUT", "/api/library/likes", track, signal)
+      : apiSend("DELETE", `/api/library/likes?uri=${encodeURIComponent(track.uri)}`, undefined, signal),
   );
   mine.hearts -= 1;
   // Someone else signed in meanwhile: these are not the likes it was about.

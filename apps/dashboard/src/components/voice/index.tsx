@@ -6,6 +6,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { extra } from "@/components/part";
 import { ERROR_TH, explain, sendCommand } from "@/lib/control";
 import { canAnimate } from "@/lib/motion";
 import { useFade } from "@/lib/use-fade";
@@ -13,8 +14,8 @@ import { type SpeechProblem, setVoiceSheetOpen, speechSupported, useSpeech } fro
 import styles from "./voice.module.css";
 
 // Supplied components (DESIGN.md): the microphone at the end of a search field, the strands inside the sheet.
-const VoicePill = dynamic(() => import("@/components/vendor/voice-pill/VoicePill"), { ssr: false });
-const Strands = dynamic(() => import("@/components/vendor/strands/Strands"), { ssr: false });
+const VoicePill = extra(dynamic(() => import("@/components/vendor/voice-pill/VoicePill"), { ssr: false }));
+const Strands = extra(dynamic(() => import("@/components/vendor/strands/Strands"), { ssr: false }));
 
 /** What an allowed command did, said back in the sheet. */
 const LOOP_DONE = { off: "เลิกวนแล้ว", track: "วนเพลงนี้แล้ว", queue: "วนทั้งคิวแล้ว" } as const;

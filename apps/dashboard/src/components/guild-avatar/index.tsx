@@ -2,8 +2,9 @@
 
 import { type AvatarOutfit, DEFAULT_OUTFIT } from "@narze/shared";
 import dynamic from "next/dynamic";
+import { extra } from "@/components/part";
 
-const BotAvatar = dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false });
+const BotAvatar = extra(dynamic(() => import("bot-avatars").then((m) => m.BotAvatar), { ssr: false }));
 
 /**
  * A Guild's Bot Avatar in its outfit (#106) — the Bot's own identity: Now Playing and the
