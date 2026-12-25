@@ -1372,13 +1372,51 @@ describe("voice-drop recovery (#103, spec #28)", () => {
     await playingAt(40_000);
     fake.closeVoice(GUILD, 4006, false);
     await dropped();
+    await Bun.sleep(30);
     await music.togglePause(GUILD, true);
     const lost = fake.player(GUILD);
     if (lost) lost.position = 0;
     await reconnected();
     expect(fake.player(GUILD)?.paused).toBe(true);
     expect(fake.player(GUILD)?.position).toBeGreaterThanOrEqual(40_000);
-    expect(await stored()).toMatchObject({ paused: true });
+    // The Dashboard shows where the node stands, not where the song was when it was paused.
+    expect(await stored()).toMatchObject({ paused: true, positionMs: Math.round(fake.player(GUILD)?.position ?? 0) });
+  });
+
+  test("a song that was paused at the drop keeps a seek and a resume made while reconnecting (#216)", async () => {
+    music = slow();
+    await playingAt(40_000);
+    await music.togglePause(GUILD, true);
+    fake.closeVoice(GUILD, 4006, false);
+    await dropped();
+    await music.seek(GUILD, 90_000);
+    await music.togglePause(GUILD, false);
+    const lost = fake.player(GUILD);
+    if (lost) lost.position = 0;
+    expect((await reconnected())?.data).toMatchObject({ resumed: true });
+    expect(fake.player(GUILD)?.paused).toBe(false);
+    expect(fake.player(GUILD)?.position).toBeGreaterThanOrEqual(90_000);
+  });
+
+  test("a skip to another copy of the song while reconnecting starts it from the beginning (#216)", async () => {
+    music = slow();
+    await playingAt(40_000);
+    await play("lemon");
+    fake.closeVoice(GUILD, 4006, false);
+    await dropped();
+    await music.skip(GUILD);
+    expect((await reconnected())?.data).toMatchObject({ resumed: false });
+    expect(fake.player(GUILD)?.position ?? 0).toBeLessThan(40_000);
+  });
+
+  test("a live stream, which has no place to go back to, still counts as reconnected (#216)", async () => {
+    music = slow();
+    await playingAt(40_000);
+    const song = lavalink.getPlayer(GUILD)?.queue.current;
+    if (song) Object.assign(song.info, { isStream: true, isSeekable: false });
+    fake.closeVoice(GUILD, 4006, false);
+    expect((await reconnected())?.data).toMatchObject({ resumed: true });
+    expect(events.map((e) => e.type)).not.toContain(GuildEventTypes.voiceReconnectFailed);
   });
 
   test("a seek while reconnecting holds (#216)", async () => {

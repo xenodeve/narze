@@ -824,6 +824,39 @@ describe("a Bot that starts with a node that fails its requests (#211)", () => {
     expect(fake.player(PLAYING)?.position).toBeLessThan(5000);
   }, 30_000);
 
+  test("a song that an undo was bringing back keeps its place when the node goes away (#216)", async () => {
+    await threeGuilds();
+    const played = await bot.music.play({
+      guildId: PLAYING,
+      voiceChannelId: VOICE,
+      textChannelId: "71",
+      query: "pretender",
+      requester: dee,
+      skipplay: true,
+    });
+    if (!("undo" in played) || !played.undo) throw new Error("nothing to undo");
+    await until("Pretender starts", () => bot.started.some((s) => s.title === "Pretender"));
+    const request = globalThis.fetch;
+    // The node goes away at the moment it is asked for the cut song.
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "PATCH" && String(init.body).includes('"encoded":"')) fake.stop();
+      return request(url, init);
+    }) as typeof fetch;
+    try {
+      await bot.music.undo(PLAYING, played.undo).catch(() => {});
+      await away();
+    } finally {
+      globalThis.fetch = request;
+    }
+    await bot.music.flush();
+    await bot.kill();
+    await startNode();
+    bot = await startBot(port, snapshots);
+    await until("Lemon plays", () => bot.started.some((s) => s.guildId === PLAYING), 8000);
+    expect(bot.started.find((s) => s.guildId === PLAYING)).toMatchObject({ title: "Lemon", recovered: true });
+    expect(fake.player(PLAYING)?.position).toBeGreaterThanOrEqual(60_000);
+  }, 15_000);
+
   test("an edit while the node is away is there after a restart of the Bot (#216)", async () => {
     await threeGuilds();
     await bot.music.flush();
