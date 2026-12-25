@@ -1421,10 +1421,11 @@ describe("voice-drop recovery (#103, spec #28)", () => {
     await music.seek(GUILD, 90_000);
     const lost = fake.player(GUILD);
     if (lost) lost.position = 0;
+    clock += 1500;
     await reconnected();
     expect(fake.player(GUILD)?.position).toBeGreaterThanOrEqual(90_000);
-    // The Dashboard's clock starts again where the node stands.
-    expect((await stored())?.positionMs).toBeLessThanOrEqual(90_050);
+    // The Dashboard's clock ran on without the song: it starts again where the node stands.
+    expect((await stored())?.syncedAt).toBe(clock);
   });
 
   test("a song that an undo brings back while reconnecting goes on where it was cut (#216)", async () => {
